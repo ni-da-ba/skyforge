@@ -686,6 +686,11 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             throw new IllegalStateException("SF-IMP-0054 full-surface preflight found an island without surface chunks: forest="
                     + forestProofChunkKeys.size() + ", provider=" + providerProofChunkKeys.size());
         }
+        if (SkyforgeRuntimePerformanceMetrics.enabled()) {
+            LOGGER.log(System.Logger.Level.INFO,
+                    "SF-IMP-1526 generation performance evidence: "
+                            + SkyforgeRuntimePerformanceMetrics.evidence());
+        }
         return true;
     }
 

@@ -1043,6 +1043,7 @@ neoForge {
             systemProperty("skyforge.dev.biomePopulation", "true")
             systemProperty("skyforge.dev.biomePopulation.upperBiome", "biomesoplenty:rocky_shrubland")
             systemProperty("skyforge.dev.biomePopulation.providerBiome", "true")
+            systemProperty("skyforge.dev.performanceMetrics", "true")
             taskBefore(tasks.named(development.processResourcesTaskName))
         }
 
