@@ -6,6 +6,8 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ChunkPos;
@@ -21,6 +23,9 @@ import net.minecraft.world.level.chunk.ChunkAccess;
  */
 public final class MinecraftNativeSurfaceTopAdapter {
     private static final int CHUNK_WIDTH = 16;
+    private static final int RELIEF_FOOTPRINT_TILE_WIDTH = 32;
+    private static final int MAX_CACHED_RELIEF_FOOTPRINT_TILES = 64;
+    private static final int RELIEF_FOOTPRINT_CACHE_TRIM_TARGET = 48;
     static final int MAX_PROVIDER_SURFACE_RISE_BLOCKS = 64;
     static final int PROVIDER_RELIEF_CURVE_REFERENCE_BLOCKS = 160;
     // A 64-block fade consumed most of the provider relief in the treatment's 32-block
@@ -28,6 +33,9 @@ public final class MinecraftNativeSurfaceTopAdapter {
     // island interior to retain the relief measured by the A/B acceptance.
     static final int PROVIDER_RELIEF_EDGE_BLEND_RADIUS_BLOCKS = 32;
     static final String PROVIDER_RELIEF_MAPPING = "bounded_signed_linear_160";
+    private final ConcurrentHashMap<ReliefFootprintTileKey, ProviderReliefFootprint> reliefFootprintTiles =
+            new ConcurrentHashMap<>();
+    private final AtomicBoolean trimmingReliefFootprintTiles = new AtomicBoolean();
 
     /**
      * Compatibility overload for isolated tests and direct adapter usage.
@@ -137,7 +145,7 @@ public final class MinecraftNativeSurfaceTopAdapter {
                 ProviderReliefFootprint footprint = providerReliefFootprintsForChunk.get(ownerId);
                 if (footprint == null) {
                     long footprintStart = SkyforgeRuntimePerformanceMetrics.start();
-                    footprint = ProviderReliefFootprint.capture(
+                    footprint = providerReliefFootprintForChunk(
                             adapter, ownerId, volumeBounds, materialization.chunkPos());
                     SkyforgeRuntimePerformanceMetrics.recordSince(
                             "terrain.providerSnapshot.reliefFootprint", footprintStart);
@@ -404,27 +412,64 @@ public final class MinecraftNativeSurfaceTopAdapter {
                 maximumLayerCount * providerReliefInfluenceAtFootprintEdge(interiorDistance, blendRadius));
     }
 
-    /**
-     * Exact horizontal distance-to-edge field for one Skyforge island. It is built once per
-     * runtime-bound volume so the broad transition band does not repeat support queries per chunk.
-     */
+    private ProviderReliefFootprint providerReliefFootprintForChunk(
+            SkyforgeNeoForge1211ChunkAdapter adapter,
+            SkyIslandWorldVolumeId volumeId,
+            WorldBounds bounds,
+            ChunkPos targetChunk) {
+        int tileMinimumX = Math.floorDiv(targetChunk.getMinBlockX(), RELIEF_FOOTPRINT_TILE_WIDTH)
+                * RELIEF_FOOTPRINT_TILE_WIDTH;
+        int tileMinimumZ = Math.floorDiv(targetChunk.getMinBlockZ(), RELIEF_FOOTPRINT_TILE_WIDTH)
+                * RELIEF_FOOTPRINT_TILE_WIDTH;
+        ReliefFootprintTileKey key = new ReliefFootprintTileKey(volumeId, tileMinimumX, tileMinimumZ);
+        java.util.concurrent.atomic.AtomicBoolean created = new java.util.concurrent.atomic.AtomicBoolean();
+        ProviderReliefFootprint footprint = reliefFootprintTiles.computeIfAbsent(
+                key,
+                ignored -> {
+                    created.set(true);
+                    return ProviderReliefFootprint.capture(adapter, volumeId, bounds, tileMinimumX, tileMinimumZ);
+                });
+        SkyforgeRuntimePerformanceMetrics.recordSample(
+                created.get()
+                        ? "terrain.providerSnapshot.reliefFootprintTileCacheMisses"
+                        : "terrain.providerSnapshot.reliefFootprintTileCacheHits",
+                1L);
+        trimReliefFootprintTiles();
+        return footprint;
+    }
+
+    private void trimReliefFootprintTiles() {
+        if (reliefFootprintTiles.size() <= MAX_CACHED_RELIEF_FOOTPRINT_TILES
+                || !trimmingReliefFootprintTiles.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            var keys = reliefFootprintTiles.keySet().iterator();
+            while (reliefFootprintTiles.size() > RELIEF_FOOTPRINT_CACHE_TRIM_TARGET && keys.hasNext()) {
+                reliefFootprintTiles.remove(keys.next());
+            }
+        } finally {
+            trimmingReliefFootprintTiles.set(false);
+        }
+    }
+
+    private record ReliefFootprintTileKey(SkyIslandWorldVolumeId volumeId, int minimumX, int minimumZ) {}
+
+    /** Exact horizontal distance-to-edge field for a bounded Skyforge island tile. */
     private static final class ProviderReliefFootprint {
         private final int minimumX;
         private final int minimumZ;
-        private final int width;
-        private final int height;
+        private final int tileWidth;
         private final double[] interiorDistances;
 
         private ProviderReliefFootprint(
                 int minimumX,
                 int minimumZ,
-                int width,
-                int height,
+                int tileWidth,
                 double[] interiorDistances) {
             this.minimumX = minimumX;
             this.minimumZ = minimumZ;
-            this.width = width;
-            this.height = height;
+            this.tileWidth = tileWidth;
             this.interiorDistances = interiorDistances;
         }
 
@@ -432,53 +477,72 @@ public final class MinecraftNativeSurfaceTopAdapter {
                 SkyforgeNeoForge1211ChunkAdapter adapter,
                 SkyIslandWorldVolumeId volumeId,
                 WorldBounds bounds,
-                ChunkPos targetChunk) {
+                int tileMinimumX,
+                int tileMinimumZ) {
             int radius = PROVIDER_RELIEF_EDGE_BLEND_RADIUS_BLOCKS;
             int supportMinimumX = ceilToInt(bounds.minimumX());
             int supportMaximumX = floorToInt(bounds.maximumX());
             int supportMinimumZ = ceilToInt(bounds.minimumZ());
             int supportMaximumZ = floorToInt(bounds.maximumZ());
-            // The influence saturates at radius, so a target chunk only needs an exact support
-            // window extending that far in each direction. Scanning the entire island bounds
-            // before its first visible chunk made startup cost grow with province-scale area.
-            int minimumX = Math.subtractExact(targetChunk.getMinBlockX(), radius);
-            int minimumZ = Math.subtractExact(targetChunk.getMinBlockZ(), radius);
-            int width = CHUNK_WIDTH + radius * 2;
-            int height = CHUNK_WIDTH + radius * 2;
-            int cellCount = Math.multiplyExact(width, height);
-            boolean[] unsupported = new boolean[cellCount];
-            int supportWidth = supportMaximumX - supportMinimumX + 1;
-            int supportHeight = supportMaximumZ - supportMinimumZ + 1;
-            for (int gridZ = 0; gridZ < height; gridZ++) {
-                int worldZ = minimumZ + gridZ;
-                int supportZ = worldZ - supportMinimumZ;
-                for (int gridX = 0; gridX < width; gridX++) {
-                    int worldX = minimumX + gridX;
-                    int supportX = worldX - supportMinimumX;
-                    boolean insideBounds = supportX >= 0
-                            && supportX < supportWidth
-                            && supportZ >= 0
-                            && supportZ < supportHeight;
-                    boolean supported = insideBounds
-                            && adapter.integerSolidRange(volumeId, worldX, worldZ).isPresent();
-                    unsupported[gridX + width * gridZ] = !supported;
-                }
-            }
-
-            // The exact squared Euclidean distance transform avoids the square contours produced
-            // by an unweighted 8-neighbor flood fill. Values saturate at the transition radius.
-            double[] distances = euclideanDistanceToUnsupported(unsupported, width, height, radius);
-            return new ProviderReliefFootprint(minimumX, minimumZ, width, height, distances);
+            int tileWidth = RELIEF_FOOTPRINT_TILE_WIDTH;
+            double[] distances = captureTileInteriorDistances(
+                    tileMinimumX,
+                    tileMinimumZ,
+                    tileWidth,
+                    radius,
+                    (worldX, worldZ) -> worldX >= supportMinimumX
+                            && worldX <= supportMaximumX
+                            && worldZ >= supportMinimumZ
+                            && worldZ <= supportMaximumZ
+                            && adapter.integerSolidRange(volumeId, worldX, worldZ).isPresent());
+            return new ProviderReliefFootprint(tileMinimumX, tileMinimumZ, tileWidth, distances);
         }
 
         double interiorDistance(int worldX, int worldZ) {
             int gridX = worldX - minimumX;
             int gridZ = worldZ - minimumZ;
-            if (gridX < 0 || gridX >= width || gridZ < 0 || gridZ >= height) {
+            if (gridX < 0 || gridX >= tileWidth || gridZ < 0 || gridZ >= tileWidth) {
                 return 0.0d;
             }
-            return interiorDistances[gridX + width * gridZ];
+            return interiorDistances[gridX + tileWidth * gridZ];
         }
+    }
+
+    /** Builds exact capped distance values for a tile core using a radius-sized support halo. */
+    static double[] captureTileInteriorDistances(
+            int tileMinimumX,
+            int tileMinimumZ,
+            int tileWidth,
+            int radius,
+            SupportAt supportedAt) {
+        Objects.requireNonNull(supportedAt, "supportedAt");
+        if (tileWidth <= 0 || radius <= 0) {
+            throw new IllegalArgumentException("tile width and relief radius must be positive");
+        }
+        int minimumX = Math.subtractExact(tileMinimumX, radius);
+        int minimumZ = Math.subtractExact(tileMinimumZ, radius);
+        int paddedWidth = Math.addExact(tileWidth, radius * 2);
+        boolean[] unsupported = new boolean[Math.multiplyExact(paddedWidth, paddedWidth)];
+        for (int gridZ = 0; gridZ < paddedWidth; gridZ++) {
+            int worldZ = minimumZ + gridZ;
+            for (int gridX = 0; gridX < paddedWidth; gridX++) {
+                int worldX = minimumX + gridX;
+                unsupported[gridX + paddedWidth * gridZ] = !supportedAt.test(worldX, worldZ);
+            }
+        }
+        double[] paddedDistances = euclideanDistanceToUnsupported(
+                unsupported, paddedWidth, paddedWidth, radius);
+        double[] coreDistances = new double[Math.multiplyExact(tileWidth, tileWidth)];
+        for (int z = 0; z < tileWidth; z++) {
+            int sourceOffset = (z + radius) * paddedWidth + radius;
+            System.arraycopy(paddedDistances, sourceOffset, coreDistances, z * tileWidth, tileWidth);
+        }
+        return coreDistances;
+    }
+
+    @FunctionalInterface
+    interface SupportAt {
+        boolean test(int worldX, int worldZ);
     }
 
     /**

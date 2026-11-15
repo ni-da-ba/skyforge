@@ -158,6 +158,52 @@ final class MinecraftNativeSurfaceTopAdapterTest {
     }
 
     @Test
+    void sharedReliefTileMatchesIndependentPerChunkDistanceFields() {
+        int tileMinimumX = -32;
+        int tileMinimumZ = 32;
+        int tileWidth = 32;
+        int radius = MinecraftNativeSurfaceTopAdapter.PROVIDER_RELIEF_EDGE_BLEND_RADIUS_BLOCKS;
+        MinecraftNativeSurfaceTopAdapter.SupportAt supportedAt = (x, z) -> {
+            int centeredX = x + 8;
+            int centeredZ = z - 72;
+            boolean islandBody = centeredX * centeredX + centeredZ * centeredZ <= 70 * 70;
+            boolean inlet = x > -9 && x < 2 && z > 65 && z < 91;
+            return islandBody && !inlet;
+        };
+
+        double[] tileDistances = MinecraftNativeSurfaceTopAdapter.captureTileInteriorDistances(
+                tileMinimumX, tileMinimumZ, tileWidth, radius, supportedAt);
+        int paddedWidth = CHUNK_WIDTH + radius * 2;
+        for (int chunkOffsetZ : new int[] {0, 16}) {
+            for (int chunkOffsetX : new int[] {0, 16}) {
+                int chunkMinimumX = tileMinimumX + chunkOffsetX;
+                int chunkMinimumZ = tileMinimumZ + chunkOffsetZ;
+                boolean[] unsupported = new boolean[paddedWidth * paddedWidth];
+                int supportMinimumX = chunkMinimumX - radius;
+                int supportMinimumZ = chunkMinimumZ - radius;
+                for (int z = 0; z < paddedWidth; z++) {
+                    for (int x = 0; x < paddedWidth; x++) {
+                        unsupported[x + paddedWidth * z] = !supportedAt.test(
+                                supportMinimumX + x, supportMinimumZ + z);
+                    }
+                }
+                double[] chunkDistances = MinecraftNativeSurfaceTopAdapter.euclideanDistanceToUnsupported(
+                        unsupported, paddedWidth, paddedWidth, radius);
+                for (int z = 0; z < CHUNK_WIDTH; z++) {
+                    for (int x = 0; x < CHUNK_WIDTH; x++) {
+                        double tileDistance = tileDistances[
+                                chunkOffsetX + x + tileWidth * (chunkOffsetZ + z)];
+                        double chunkDistance = chunkDistances[
+                                radius + x + paddedWidth * (radius + z)];
+                        assertEquals(chunkDistance, tileDistance, 0.0d,
+                                "tile halo must preserve the per-chunk capped Euclidean field");
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     void providerReliefFadesAcrossTheIslandFootprintEdge() {
         int radius = MinecraftNativeSurfaceTopAdapter.PROVIDER_RELIEF_EDGE_BLEND_RADIUS_BLOCKS;
         assertEquals(0, MinecraftNativeSurfaceTopAdapter.blendProviderReliefAtFootprintEdge(64, 0, radius));
