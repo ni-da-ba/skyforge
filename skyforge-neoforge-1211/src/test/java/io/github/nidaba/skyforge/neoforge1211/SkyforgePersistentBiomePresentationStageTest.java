@@ -21,7 +21,10 @@ final class SkyforgePersistentBiomePresentationStageTest {
         keys[15 + 16 * 8 + 256 * 19] = SkyforgeMinecraftBlockPalette.STONE;
         keys[15 + 16 * 8 + 256 * 3] = SkyforgeMinecraftBlockPalette.STONE;
         var terrain = new MinecraftChunkMaterialization(new ChunkPos(-1, 2), -8, 32, keys, 1);
-        var ground = new SkyforgeClusterGround(owner, terrain, new MinecraftChunkWriteResult(2, 2, 1));
+        var written = new java.util.BitSet();
+        written.set(15 + 16 * 8 + 256 * 19);
+        written.set(15 + 16 * 8 + 256 * 3);
+        var ground = new SkyforgeClusterGround(owner, terrain, new MinecraftChunkWriteResult(2, 2, 1), written);
         assertEquals(new BlockPos(-1, 11, 40), ground.sample(owner, -1, 2, 10).orElseThrow());
         assertEquals(new BlockPos(-1, 11, 40), ground.sample(owner, -1, 3, 10).orElseThrow());
         assertEquals(new BlockPos(-1, -5, 40), ground.sample(owner, -1, -1, 10).orElseThrow());
@@ -32,7 +35,11 @@ final class SkyforgePersistentBiomePresentationStageTest {
         assertThrows(IllegalArgumentException.class, () -> ground.sample(
                 new SkyIslandWorldVolumeId(42L, "other", 0, 0, 18L), -1, 2, 10));
         assertThrows(IllegalStateException.class, () -> new SkyforgeClusterGround(
-                owner, terrain, new MinecraftChunkWriteResult(1, 1, 1)));
+                owner, terrain, new MinecraftChunkWriteResult(1, 1, 1), written));
+        written.clear(15 + 16 * 8 + 256 * 19);
+        var partial = new SkyforgeClusterGround(owner, terrain, new MinecraftChunkWriteResult(1, 1, 1), written);
+        assertTrue(partial.sample(owner, -1, 2, 10).isEmpty());
+        assertTrue(ground.sample(owner, -1, 2, 10).isPresent());
     }
 
     @Test

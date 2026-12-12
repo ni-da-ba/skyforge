@@ -309,11 +309,37 @@ public final class SkyforgeNeoForge1211ChunkWriter {
         return threadBean.getCurrentThreadCpuTime();
     }
 
+    MinecraftChunkWriteResult writeClusterOverlay(
+            ChunkAccess chunk,
+            MinecraftChunkMaterialization materialization,
+            Map<Long, SkyIslandWorldVolumeId> providerClaims,
+            boolean enforcePhysicalAdmission,
+            java.util.BitSet written) {
+        validateOwnership(chunk, materialization);
+        try (AutoCloseable scope = SkyforgeNativeTerrainWriteAuthority.open(providerClaims)) {
+            Objects.requireNonNull(scope, "provider write-authority scope");
+            return writeInternal(chunk, materialization, true, enforcePhysicalAdmission, written);
+        } catch (RuntimeException failure) {
+            throw failure;
+        } catch (Exception failure) {
+            throw new IllegalStateException("cluster terrain write-authority scope failed", failure);
+        }
+    }
+
     private MinecraftChunkWriteResult writeInternal(
             ChunkAccess chunk,
             MinecraftChunkMaterialization materialization,
             boolean solidOverlayOnly,
             boolean enforcePhysicalAdmission) {
+        return writeInternal(chunk, materialization, solidOverlayOnly, enforcePhysicalAdmission, null);
+    }
+
+    private MinecraftChunkWriteResult writeInternal(
+            ChunkAccess chunk,
+            MinecraftChunkMaterialization materialization,
+            boolean solidOverlayOnly,
+            boolean enforcePhysicalAdmission,
+            java.util.BitSet written) {
         long maximumYExclusive = (long) materialization.minimumY() + materialization.height();
         int minimumX = materialization.chunkPos().getMinBlockX();
         int minimumZ = materialization.chunkPos().getMinBlockZ();
@@ -378,6 +404,9 @@ public final class SkyforgeNeoForge1211ChunkWriter {
                     assigned++;
                     if (!state.isAir()) {
                         solid++;
+                        if (written != null) {
+                            written.set(localX + 16 * (localZ + 16 * (worldY - materialization.minimumY())));
+                        }
                         if (providerOwner.isPresent()) {
                             providerWrites++;
                         }

@@ -58,6 +58,13 @@ launch_server() {
   setsid bash -c 'exec timeout 28m ./gradlew "$1" --no-daemon --stacktrace' _ "$task" \
     >"$task_log" 2>&1 &
   server_pid=$!
+  while kill -0 "$server_pid" 2>/dev/null; do
+    if grep -Eq 'ReportedException: Exception generating new chunk|SKYFORGE AUTOMATED ACCEPTANCE SERVER FAIL' "$task_log"; then
+      echo "Fatal server failure during $task" >&2
+      return 1
+    fi
+    sleep 5
+  done
   if ! wait "$server_pid"; then
     cat "$task_log"
     return 1

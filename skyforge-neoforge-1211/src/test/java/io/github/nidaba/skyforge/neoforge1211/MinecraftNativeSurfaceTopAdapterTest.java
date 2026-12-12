@@ -19,8 +19,11 @@ final class MinecraftNativeSurfaceTopAdapterTest {
     private static SkyforgeClusterGround reviewGround(
             io.github.nidaba.skyforge.world.SkyIslandWorldVolumeId owner,
             MinecraftChunkMaterialization terrain) {
-        int count = terrain.solidBlockCount();
-        return new SkyforgeClusterGround(owner, terrain, new MinecraftChunkWriteResult(count, count, 1));
+        var written = new java.util.BitSet();
+        var chunk = MinecraftTestChunkFactory.protoChunk(terrain.chunkPos());
+        var writer = new SkyforgeNeoForge1211ChunkWriter(new MinecraftBlockStateResolver());
+        var result = writer.writeClusterOverlay(chunk, terrain, java.util.Map.of(), false, written);
+        return new SkyforgeClusterGround(owner, terrain, result, written);
     }
 
     @Test

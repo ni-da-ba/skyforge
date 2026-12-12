@@ -6,12 +6,12 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
 
-/** Pre-decoration occupancy of a fully written single-owner alpha review chunk. */
+/** Confirmed writes before decoration of a single-owner alpha review chunk. */
 final class SkyforgeClusterGround {
     private final SkyIslandWorldVolumeId owner;
     private final ChunkPos chunk;
     private final int minimumY;
-    private final BitSet solids = new BitSet();
+    private final BitSet solids;
     private final QuartSupport[] support = new QuartSupport[16];
 
     static final class QuartSupport {
@@ -30,7 +30,7 @@ final class SkyforgeClusterGround {
     }
 
     SkyforgeClusterGround(SkyIslandWorldVolumeId owner, MinecraftChunkMaterialization terrain,
-            MinecraftChunkWriteResult result) {
+            MinecraftChunkWriteResult result, BitSet written) {
         if (terrain.candidateVolumeReferences() != 1 || result.candidateVolumeReferences() != 1) {
             throw new IllegalArgumentException("cluster ground requires a single terrain owner");
         }
@@ -38,16 +38,17 @@ final class SkyforgeClusterGround {
         chunk = terrain.chunkPos();
         minimumY = terrain.minimumY();
         java.util.Arrays.setAll(support, ignored -> new QuartSupport());
-        for (int i = 0; i < terrain.height() * 256; i++) {
-            if (!SkyforgeMinecraftBlockPalette.AIR.equals(terrain.blockKeyAtLinearIndex(i))) {
-                solids.set(i);
-                int localX = i & 15;
-                int localZ = (i >> 4) & 15;
-                support[localX / 4 + 4 * (localZ / 4)].include(minimumY + (i >> 8));
-            }
-        }
+        solids = (BitSet) written.clone();
         if (solids.cardinality() != result.solidBlockCount()) {
-            throw new IllegalStateException("partial terrain write cannot establish cluster ground at " + chunk);
+            throw new IllegalStateException("cluster ground write accounting mismatch at " + chunk);
+        }
+        for (int i = solids.nextSetBit(0); i >= 0; i = solids.nextSetBit(i + 1)) {
+            if (SkyforgeMinecraftBlockPalette.AIR.equals(terrain.blockKeyAtLinearIndex(i))) {
+                throw new IllegalStateException("unexpected cluster ground write at " + chunk);
+            }
+            int localX = i & 15;
+            int localZ = (i >> 4) & 15;
+            support[localX / 4 + 4 * (localZ / 4)].include(minimumY + (i >> 8));
         }
     }
 

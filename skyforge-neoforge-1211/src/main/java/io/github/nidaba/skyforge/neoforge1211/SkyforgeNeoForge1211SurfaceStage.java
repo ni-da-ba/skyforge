@@ -123,7 +123,11 @@ public final class SkyforgeNeoForge1211SurfaceStage {
                 exactAdmissionFastPath ? 1L : 0L);
         stageStart = SkyforgeRuntimePerformanceMetrics.start();
         MinecraftChunkWriteResult result;
-        if (exactAdmissionFastPath && providerWriteClaims.isEmpty()) {
+        var written = binding.clusterGround() == null ? null : new java.util.BitSet();
+        if (written != null) {
+            result = binding.writer().writeClusterOverlay(
+                    chunk, materialization, providerWriteClaims, !exactAdmissionFastPath, written);
+        } else if (exactAdmissionFastPath && providerWriteClaims.isEmpty()) {
             result = binding.writer().writeAdmittedExactSolidOverlay(chunk, materialization);
         } else if (exactAdmissionFastPath) {
             result = binding.writer().writeAdmittedProviderTerrainOverlay(
@@ -138,7 +142,7 @@ public final class SkyforgeNeoForge1211SurfaceStage {
             if (candidates.size() != 1) {
                 throw new IllegalStateException("ambiguous alpha review footprint at " + chunk.getPos());
             }
-            var ground = new SkyforgeClusterGround(candidates.getFirst().id(), materialization, result);
+            var ground = new SkyforgeClusterGround(candidates.getFirst().id(), materialization, result, written);
             binding.clusterGround().put(chunk.getPos().toLong(), ground);
         }
         applyHydrology(chunk, binding);
