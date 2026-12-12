@@ -137,7 +137,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
 
         try {
             requireTectonicProviderStack();
-            if (!advanceProviderBiomeCandidates(level)) {
+            if (!SkyforgeRuntimePerformanceMetrics.measure(
+                    "cluster.biomePreflightBatch", () -> advanceProviderBiomeCandidates(level))) {
                 return;
             }
             if (providerProofChunkKeys.isEmpty() || providerReviewSpawn == null) {
@@ -514,10 +515,13 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             return;
         }
         long digest = 0xcbf29ce484222325L;
+        var forest = new SurfaceBiomeAudit(Biomes.FOREST);
+        var shrubland = new SurfaceBiomeAudit(UPPER_BIOME);
         for (long key : allProofChunkKeys().stream().sorted(chunkKeyOrder()).toList()) {
             LevelChunk chunk = Objects.requireNonNull(
                     level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key)),
                     "missing cluster chunk during biome verification");
+            (forestProofChunkKeys.contains(key) ? forest : shrubland).sample(chunk);
             digest = (digest ^ key) * 0x100000001b3L;
             for (var section : chunk.getSections()) {
                 for (int cell = 0; cell < 64; cell++) {
@@ -528,6 +532,48 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
         }
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("clusterBiomeDigest", Long.toUnsignedString(digest)));
+        forest.record("forest");
+        shrubland.record("shrubland");
+    }
+
+    // Inspect actual exposed ground after decoration, independent of the authored height.
+    // These are stored biome cells, before Minecraft's biome zoom at the player's position.
+    private static final class SurfaceBiomeAudit {
+        private final ResourceKey<Biome> expected;
+        private int samples;
+        private int matches;
+
+        SurfaceBiomeAudit(ResourceKey<Biome> expected) {
+            this.expected = expected;
+        }
+
+        void sample(LevelChunk chunk) {
+            var pos = new BlockPos.MutableBlockPos();
+            for (int x = chunk.getPos().getMinBlockX() + 2; x <= chunk.getPos().getMaxBlockX(); x += 4) {
+                for (int z = chunk.getPos().getMinBlockZ() + 2; z <= chunk.getPos().getMaxBlockZ(); z += 4) {
+                    int ground = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                    if (ground < chunk.getMinBuildHeight() || ground + 1 >= chunk.getMaxBuildHeight()) {
+                        continue;
+                    }
+                    var state = chunk.getBlockState(pos.set(x, ground, z));
+                    if (!state.is(BlockTags.DIRT) && !state.is(BlockTags.BASE_STONE_OVERWORLD)) {
+                        continue;
+                    }
+                    samples++;
+                    if (chunk.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(ground + 1),
+                            QuartPos.fromBlock(z)).is(expected)) {
+                        matches++;
+                    }
+                }
+            }
+        }
+
+        void record(String island) {
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of(
+                    island + "SurfaceBiomeSamples", samples,
+                    island + "SurfaceBiomeMatches", matches,
+                    island + "SurfaceBiomeMismatches", samples - matches));
+        }
     }
 
     private static boolean remoteClientJoinPassed() {
@@ -924,7 +970,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     + volumeId.path() + " at " + chunkPos);
         }
         SkyforgeNativeBiomePopulationRunner.Result nativeResult = population.phases().get(0).nativeResult();
-        ResourceKey<Biome> expectedBiome = forestIsland ? Biomes.FOREST : nativeResult.biomeKey();
+        ResourceKey<Biome> expectedBiome = forestIsland ? Biomes.FOREST : UPPER_BIOME;
         requireChunkResult(forestIsland ? "Forest island" : "provider island", nativeResult, expectedBiome);
         if (providerMode && islandBiomeFieldChunkKeys.contains(chunkKey)
                 && UPPER_BIOME.equals(nativeResult.biomeKey())) {

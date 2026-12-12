@@ -129,6 +129,23 @@ final class SkyforgeNeoForge1211ChunkAdapterTest {
     }
 
     @Test
+    void cachedFirstFreeHeightPreservesClippedAndSingleBlockQueries() {
+        var catalog = catalog();
+        var volumeId = catalog.volumes().getFirst().id();
+        var adapter = new SkyforgeNeoForge1211ChunkAdapter(
+                catalog, SkyIslandTerrainProfile.reference(), new SkyforgeMinecraftBlockPalette());
+        int top = manualFirstFreeHeight(adapter, volumeId, 0, 0, -64, 640).orElseThrow() - 1;
+        for (int y = top - 3; y <= top + 1; y++) {
+            assertEquals(manualFirstFreeHeight(adapter, volumeId, 0, 0, y, 1),
+                    adapter.firstFreeHeight(volumeId, 0, 0, y, 1));
+        }
+        for (int x = -256; x <= 256; x += 16) {
+            assertEquals(manualFirstFreeHeight(adapter, volumeId, x, -8, -64, 640),
+                    adapter.firstFreeHeight(volumeId, x, -8, -64, 640), "x=" + x);
+        }
+    }
+
+    @Test
     void exactVolumeFirstFreeHeightReturnsEmptyForDisjointRequestedSpan() {
         SkyIslandWorldCatalog catalog = catalog();
         SkyIslandWorldVolumeId volumeId = catalog.volumes().getFirst().id();

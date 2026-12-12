@@ -76,6 +76,11 @@ verify_server_result() {
   if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
     grep -Fxq 'tectonicMorphologyPair=planned-MASSIF/BASIN-varied-elevation' "$result"
     grep -Eq '^clusterBiomeDigest=[0-9]+$' "$result"
+    grep -E '^(forest|shrubland)SurfaceBiome(Samples|Matches|Mismatches)=' "$result"
+    # Require positive ground-level evidence on each island. Report the remaining
+    # mismatches separately so persistence alone cannot mask an incorrect field.
+    grep -Eq '^forestSurfaceBiomeMatches=[1-9][0-9]*$' "$result"
+    grep -Eq '^shrublandSurfaceBiomeMatches=[1-9][0-9]*$' "$result"
     grep -Eq '^lowerIslandVolume=.*/sf-imp-1526-massif-anchor/0/0/[0-9]+$' "$result"
     grep -Eq '^upperIslandVolume=.*/sf-imp-1526-basin-satellite/1/0/[0-9]+$' "$result"
   else
