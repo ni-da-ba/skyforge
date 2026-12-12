@@ -9,6 +9,11 @@ reopen_summary="$acceptance_dir/reopen-summary.properties"
 server_task_log="sf-imp-0054-modded-biome-server-task.log"
 reopen_task_log="sf-imp-0054-modded-biome-reopen-task.log"
 server_pid=""
+case "${SF_BIOME_FIXTURE:-paired}" in
+  paired) export ORG_GRADLE_PROJECT_sfAlphaCluster=false ;;
+  cluster) export ORG_GRADLE_PROJECT_sfAlphaCluster=true ;;
+  *) echo "Unknown biome fixture" >&2; exit 2 ;;
+esac
 
 mkdir -p "$server_dir" "$acceptance_dir"
 rm -f "$server_result" "$reopen_result" "$reopen_summary"
@@ -68,9 +73,16 @@ verify_server_result() {
   grep -Eq '^lithostitchedLoaded=true$' "$result"
   grep -Fq 'tectonicConfigVerified=true' "$result"
   grep -Fq 'selectedUpperBiome=biomesoplenty\:rocky_shrubland' "$result"
-  grep -Fq 'tectonicMorphologyPair=MASSIF/BASIN' "$result"
-  grep -Eq '^lowerIslandVolume=.*/sf-imp-0043-dev-massif/.*$' "$result"
-  grep -Eq '^upperIslandVolume=.*/sf-imp-0054-review-basin/.*$' "$result"
+  if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
+    grep -Fxq 'tectonicMorphologyPair=planned-MASSIF/BASIN-varied-elevation' "$result"
+    grep -Eq '^clusterBiomeDigest=[0-9]+$' "$result"
+    grep -Eq '^lowerIslandVolume=.*/sf-imp-1526-massif-anchor/0/0/[0-9]+$' "$result"
+    grep -Eq '^upperIslandVolume=.*/sf-imp-1526-basin-satellite/1/0/[0-9]+$' "$result"
+  else
+    grep -Fxq 'tectonicMorphologyPair=MASSIF/BASIN' "$result"
+    grep -Eq '^lowerIslandVolume=.*/sf-imp-0043-dev-massif/.*$' "$result"
+    grep -Eq '^upperIslandVolume=.*/sf-imp-0054-review-basin/.*$' "$result"
+  fi
   grep -Fq 'islandBiomeField=biomesoplenty\:rocky_shrubland' "$result"
   grep -Eq '^lowerPersistentTreeEvidence=true$' "$result"
   grep -Eq '^upperPersistentTreeEvidence=true$' "$result"
@@ -120,6 +132,9 @@ rm -f "$server_dir/logs/latest.log"
 launch_server ":skyforge-neoforge-1211:runModdedBiomePopulationServerReopen" "$reopen_task_log"
 verify_server_result "$reopen_result"
 verify_reopen_footprint "$reopen_result"
+stable_fields='^(lowerIslandVolume|upperIslandVolume|forestSurfaceChunks|providerSurfaceChunks|clusterBiomeDigest)='
+diff <(grep -E "$stable_fields" "$server_result" | sort) \
+     <(grep -E "$stable_fields" "$reopen_result" | sort)
 grep -Eq '^generationReapplied=false$' "$reopen_result"
 test -f "$server_dir/saves/acceptance/level.dat"
 

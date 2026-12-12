@@ -94,18 +94,26 @@ final class SkyforgeNeoForge1211DevRuntime {
                 new SkyforgeMinecraftBlockPalette());
     }
 
+    // These two development fixtures have fixed inputs. Keep the lazy holders separate so
+    // selecting one never compiles the other or caches a catalog for a live world seed.
+    private static final class AlphaSpecimen {
+        static final SkyIslandWorldCatalog CATALOG = SkyforgeAlphaClusterCatalog.compile(ROOT_SEED);
+    }
+
+    private static final class PairedSpecimen {
+        static final SkyIslandWorldCatalog CATALOG = new SkyIslandWorldCatalog(
+                ROOT_SEED,
+                List.of(
+                        reviewIsland("sf-imp-0043-dev-massif", 0, MorphologyFamily.MASSIF, 0, 224, 0),
+                        reviewIsland("sf-imp-0054-review-basin", 3, MorphologyFamily.BASIN, 384, 224, 0)));
+    }
+
     static SkyIslandWorldCatalog catalog() {
         if (Boolean.getBoolean(ALPHA_CLUSTER_REVIEW_PROPERTY)) {
-            return SkyforgeAlphaClusterCatalog.compile(ROOT_SEED);
+            return AlphaSpecimen.CATALOG;
         }
         if (Boolean.getBoolean(TECTONIC_BIOME_SURFACE_REVIEW_PROPERTY)) {
-            // Keep the accepted central Massif at its exact review coordinates and pair it with the
-            // same-level Basin family at the established east review position.
-            return new SkyIslandWorldCatalog(
-                    ROOT_SEED,
-                    List.of(
-                            reviewIsland("sf-imp-0043-dev-massif", 0, MorphologyFamily.MASSIF, 0, 224, 0),
-                            reviewIsland("sf-imp-0054-review-basin", 3, MorphologyFamily.BASIN, 384, 224, 0)));
+            return PairedSpecimen.CATALOG;
         }
         if (!Boolean.getBoolean(TECTONIC_REVIEW_ENABLE_PROPERTY)) {
             return new SkyIslandWorldCatalog(

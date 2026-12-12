@@ -81,6 +81,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
 
     private static final Set<Long> scannedProofChunks = new HashSet<>();
     private static final Set<Long> reviewBiomeChunksPending = new LinkedHashSet<>();
+    private static final Set<Long> reviewCatchup = new LinkedHashSet<>();
+    private static final int REVIEW_CHUNKS_PER_TICK = 2;
     private static final Set<ReviewPresentationKey> presentedReviewBiomeChunks = new HashSet<>();
     private static final Set<Long> islandBiomeFieldCandidateProofChunks = new HashSet<>();
     private static final Set<Long> forestProofChunkKeys = new LinkedHashSet<>();
@@ -159,8 +161,10 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
             level.setDefaultSpawnPos(providerReviewSpawn, 0.0F);
             providerWarmupPrepared = true;
-            if (!SkyforgeAutomatedAcceptanceHarness.serverMode()) {
-                reconcileLoadedInteractiveReviewChunks(level);
+            if (alphaClusterReview() && !SkyforgeAutomatedAcceptanceHarness.serverMode()) {
+                reviewCatchup.addAll(islandChunkKeys);
+            } else if (!SkyforgeAutomatedAcceptanceHarness.serverMode()) {
+                reconcileLoadedInteractiveReviewChunks(level, islandChunkKeys, Integer.MAX_VALUE);
             }
             LOGGER.log(
                     System.Logger.Level.INFO,
@@ -200,32 +204,45 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         }
         ServerLevel level = event.getServer().overworld();
         if (level != null) {
-            serviceLoadedReviewBiomeChunks(level);
+            reconcileLoadedInteractiveReviewChunks(level, reviewCatchup, REVIEW_CHUNKS_PER_TICK);
+            serviceLoadedReviewBiomeChunks(level, REVIEW_CHUNKS_PER_TICK);
         }
     }
 
-    private static void reconcileLoadedInteractiveReviewChunks(ServerLevel level) {
+    private static void reconcileLoadedInteractiveReviewChunks(ServerLevel level, Set<Long> pending, int budget) {
         ChunkGenerator generator = level.getChunkSource().getGenerator();
-        for (long chunkKey : allProofChunkKeys()) {
+        var iterator = pending.iterator();
+        while (budget > 0 && iterator.hasNext()) {
+            long chunkKey = iterator.next();
+            if (scannedProofChunks.contains(chunkKey)) {
+                iterator.remove();
+                continue;
+            }
             ChunkPos chunkPos = new ChunkPos(chunkKey);
             LevelChunk chunk = level.getChunkSource().getChunkNow(chunkPos.x, chunkPos.z);
             if (chunk == null) {
                 continue;
             }
-            if (!scannedProofChunks.contains(chunkKey)) {
-                populate(level, chunk, generator);
-            }
+            SkyforgeRuntimePerformanceMetrics.measure("cluster.catchup",
+                    () -> populate(level, chunk, generator));
+            iterator.remove();
+            budget--;
         }
-        serviceLoadedReviewBiomeChunks(level);
     }
 
-    private static void serviceLoadedReviewBiomeChunks(ServerLevel level) {
+    private static void serviceLoadedReviewBiomeChunks(ServerLevel level, int budget) {
+        if (reviewBiomeChunksPending.isEmpty()) {
+            return;
+        }
         List<SkyIslandWorldVolume> volumes = catalog().volumes();
         if (volumes.size() != 2) {
             throw new IllegalStateException("SF-IMP-1526 biome review requires exactly two island volumes");
         }
         var resolver = islandBiomeFieldResolver(volumes.get(0).id(), volumes.get(1).id());
         for (long chunkKey : List.copyOf(reviewBiomeChunksPending)) {
+            if (budget == 0) {
+                break;
+            }
             ChunkPos chunkPos = new ChunkPos(chunkKey);
             LevelChunk chunk = level.getChunkSource().getChunkNow(chunkPos.x, chunkPos.z);
             if (chunk == null || !scannedProofChunks.contains(chunkKey)) {
@@ -238,6 +255,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 persistReviewBiome(level, chunk, volumes.get(1), resolver);
             }
             reviewBiomeChunksPending.remove(chunkKey);
+            budget--;
         }
     }
 
@@ -250,8 +268,9 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         if (presentedReviewBiomeChunks.contains(key)) {
             return;
         }
-        var result = SkyforgePersistentBiomePresentationStage.presentDevelopmentReview(
-                level, chunk, volume.id(), volume.bounds(), resolver);
+        var result = SkyforgeRuntimePerformanceMetrics.measure("cluster.persistBiome",
+                () -> SkyforgePersistentBiomePresentationStage.presentDevelopmentReview(
+                        level, chunk, volume.id(), volume.bounds(), resolver));
         presentedReviewBiomeChunks.add(key);
         LOGGER.log(
                 System.Logger.Level.INFO,
@@ -290,6 +309,15 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         if (!proofComplete) {
             return;
         }
+        if (alphaClusterReview()) {
+            serviceLoadedReviewBiomeChunks(event.getServer().overworld(), REVIEW_CHUNKS_PER_TICK);
+            if (!reviewBiomeChunksPending.isEmpty()) {
+                return;
+            }
+            if (presentedReviewBiomeChunks.size() != allProofChunkKeys().size()) {
+                throw new IllegalStateException("Incomplete alpha cluster biome presentation");
+            }
+        }
         int exteriorNonAirBlocks = countExteriorWitnessNonAirBlocks(event.getServer().overworld());
         if (exteriorNonAirBlocks != 0) {
             SkyforgeAutomatedAcceptanceHarness.fail(
@@ -298,6 +326,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             return;
         }
         acceptanceCompletionRequested = true;
+        recordClusterBiomeDigest(event.getServer().overworld());
         SkyforgeAutomatedAcceptanceHarness.completeServerCase(
                 event.getServer(),
                 Map.ofEntries(
@@ -448,6 +477,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         }
 
         acceptanceCompletionRequested = true;
+        recordClusterBiomeDigest(level);
         SkyforgeAutomatedAcceptanceHarness.completeServerCase(
                 level.getServer(),
                 Map.ofEntries(
@@ -476,6 +506,28 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                         Map.entry("generationReapplied", false),
                         Map.entry("exteriorWitnessChunk", exteriorWitnessChunk()),
                         Map.entry("exteriorNonAirBlocks", exteriorNonAirBlocks)));
+    }
+
+    // Compare the actual stored quart palettes across boots, including unmodified sky cells.
+    private static void recordClusterBiomeDigest(ServerLevel level) {
+        if (!alphaClusterReview()) {
+            return;
+        }
+        long digest = 0xcbf29ce484222325L;
+        for (long key : allProofChunkKeys().stream().sorted(chunkKeyOrder()).toList()) {
+            LevelChunk chunk = Objects.requireNonNull(
+                    level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key)),
+                    "missing cluster chunk during biome verification");
+            digest = (digest ^ key) * 0x100000001b3L;
+            for (var section : chunk.getSections()) {
+                for (int cell = 0; cell < 64; cell++) {
+                    var biome = section.getNoiseBiome(cell & 3, cell >> 4, (cell >> 2) & 3);
+                    String id = biome.unwrapKey().orElseThrow().location().toString();
+                    digest = (digest ^ id.hashCode()) * 0x100000001b3L;
+                }
+            }
+        }
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of("clusterBiomeDigest", Long.toUnsignedString(digest)));
     }
 
     private static boolean remoteClientJoinPassed() {
@@ -810,9 +862,9 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             return;
         }
         boolean providerMode = Boolean.getBoolean(PROVIDER_BIOME_PROPERTY);
-        if (providerMode
-                && SkyforgeAutomatedAcceptanceHarness.serverMode()
-                && !providerWarmupPrepared) {
+        // A partial discovery set can otherwise satisfy evaluateCompletion prematurely.
+        if (providerMode && (!providerWarmupPrepared
+                || REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId()))) {
             return;
         }
         ChunkPos chunkPos = chunk.getPos();

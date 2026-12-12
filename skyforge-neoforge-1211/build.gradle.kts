@@ -1077,6 +1077,8 @@ neoForge {
             systemProperty("skyforge.dev.acceptanceHarness", "true")
             systemProperty("skyforge.dev.acceptanceMode", "server")
             systemProperty("skyforge.dev.acceptanceCase", "sf-imp-0054-modded-biome")
+            systemProperty("skyforge.dev.alphaClusterReview", providers.gradleProperty("sfAlphaCluster").orElse("false").get())
+            systemProperty("skyforge.dev.performanceMetrics", "true")
             systemProperty("skyforge.dev.acceptanceRadius", "4")
             systemProperty("skyforge.dev.acceptanceTimeoutSeconds", "600")
             systemProperty(
@@ -1103,6 +1105,8 @@ neoForge {
             systemProperty("skyforge.dev.acceptanceHarness", "true")
             systemProperty("skyforge.dev.acceptanceMode", "server")
             systemProperty("skyforge.dev.acceptanceCase", "sf-imp-0054-modded-biome-reopen")
+            systemProperty("skyforge.dev.alphaClusterReview", providers.gradleProperty("sfAlphaCluster").orElse("false").get())
+            systemProperty("skyforge.dev.performanceMetrics", "true")
             systemProperty("skyforge.dev.acceptanceRadius", "4")
             systemProperty("skyforge.dev.acceptanceTimeoutSeconds", "600")
             systemProperty(
