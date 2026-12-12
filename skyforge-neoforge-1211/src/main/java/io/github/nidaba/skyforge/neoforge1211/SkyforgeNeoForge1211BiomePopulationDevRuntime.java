@@ -423,7 +423,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             int chunkX = ChunkPos.getX(chunkKey);
             int chunkZ = ChunkPos.getZ(chunkKey);
             ChunkPos chunkPos = new ChunkPos(chunkX, chunkZ);
-            if (level.getChunkSource().getChunkNow(chunkX, chunkZ) == null) {
+            var loadedChunk = level.getChunkSource().getChunkNow(chunkX, chunkZ);
+            if (loadedChunk == null) {
                 SkyforgeAutomatedAcceptanceHarness.fail(
                         level.getServer(),
                         "SF-IMP-0054 reopen proof chunk was not loaded: " + chunkPos);
@@ -445,7 +446,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 return;
             }
             VegetationEvidence vegetation = scanVegetation(
-                    level, chunkPos, surface.orElseThrow().firstFreeY());
+                    level, loadedChunk, surface.orElseThrow().firstFreeY());
             if (forestIsland) {
                 lowerLogBlocks += vegetation.logBlocks();
                 lowerLeafBlocks += vegetation.leafBlocks();
@@ -984,7 +985,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             recordProviderBiomeEvidence(
                     level, generator, sample.x(), sample.firstFreeY(), sample.z(), nativeResult.biomeKey());
         }
-        VegetationEvidence vegetation = scanVegetation(level, chunkPos, sample.firstFreeY());
+        VegetationEvidence vegetation = scanVegetation(level, chunk, sample.firstFreeY());
         if (forestIsland) {
             lowerAggregate.add(nativeResult, vegetation);
         } else {
@@ -1100,8 +1101,13 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
 
     private static VegetationEvidence scanVegetation(
             WorldGenLevel level,
-            ChunkPos chunkPos,
+            ChunkAccess chunk,
             int surfaceY) {
+        if (alphaClusterReview()) {
+            return SkyforgeRuntimePerformanceMetrics.measure(
+                    "cluster.scanVegetation", () -> scanClusterVegetation(chunk));
+        }
+        ChunkPos chunkPos = chunk.getPos();
         int logs = 0;
         int leaves = 0;
         int minimumY = Math.max(level.getMinBuildHeight(), surfaceY);
@@ -1117,6 +1123,29 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     }
                     if (state.is(BlockTags.LEAVES)) {
                         leaves++;
+                    }
+                }
+            }
+        }
+        return new VegetationEvidence(logs, leaves);
+    }
+
+    // The two cluster footprints are horizontally disjoint. A single authored height
+    // per chunk can miss entire trees after relief projection, even on reopen.
+    private static VegetationEvidence scanClusterVegetation(ChunkAccess chunk) {
+        int logs = 0;
+        int leaves = 0;
+        for (var section : chunk.getSections()) {
+            if (section.hasOnlyAir() || !section.maybeHas(
+                    state -> state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES))) {
+                continue;
+            }
+            for (int y = 0; y < 16; y++) {
+                for (int z = 0; z < 16; z++) {
+                    for (int x = 0; x < 16; x++) {
+                        var state = section.getBlockState(x, y, z);
+                        if (state.is(BlockTags.LOGS)) logs++;
+                        if (state.is(BlockTags.LEAVES)) leaves++;
                     }
                 }
             }
