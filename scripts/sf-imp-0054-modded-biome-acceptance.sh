@@ -77,10 +77,13 @@ verify_server_result() {
     grep -Fxq 'tectonicMorphologyPair=planned-MASSIF/BASIN-varied-elevation' "$result"
     grep -Eq '^clusterBiomeDigest=[0-9]+$' "$result"
     grep -E '^(forest|shrubland)SurfaceBiome[A-Za-z]+=' "$result" | sort
-    # Require positive ground-level evidence on each island. Report the remaining
-    # mismatches separately so persistence alone cannot mask an incorrect field.
-    grep -Eq '^forestSurfaceBiomeMatches=[1-9][0-9]*$' "$result"
-    grep -Eq '^shrublandSurfaceBiomeMatches=[1-9][0-9]*$' "$result"
+    # The regression only appeared above raised terrain. Both islands must still
+    # exercise that class and match their configured biome on both boots.
+    for island in forest shrubland; do
+      grep -Eq "^${island}SurfaceBiomeRaisedSamples=[1-9][0-9]*$" "$result"
+      grep -Eq "^${island}SurfaceBiomeMatches=[1-9][0-9]*$" "$result"
+      grep -Fxq "${island}SurfaceBiomeMismatches=0" "$result"
+    done
     grep -Eq '^lowerIslandVolume=.*/sf-imp-1526-massif-anchor/0/0/[0-9]+$' "$result"
     grep -Eq '^upperIslandVolume=.*/sf-imp-1526-basin-satellite/1/0/[0-9]+$' "$result"
   else
