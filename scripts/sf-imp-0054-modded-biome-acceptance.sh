@@ -137,6 +137,12 @@ rm -f "$server_dir/logs/latest.log"
 launch_server ":skyforge-neoforge-1211:runModdedBiomePopulationServerReopen" "$reopen_task_log"
 verify_server_result "$reopen_result"
 verify_reopen_footprint "$reopen_result"
+if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
+  echo "Persisted cluster vegetation and sampled footprint after reopen"
+  grep -E '^((lower|upper)(LogChunks|LogBlocks|LeafBlocks)|(forest|provider)SurfaceChunks)=' "$reopen_result" | sort
+  grep -Eq '^lowerLogChunks=[1-9][0-9]*$' "$reopen_result"
+  grep -Eq '^upperLogChunks=[1-9][0-9]*$' "$reopen_result"
+fi
 stable_fields='^(lowerIslandVolume|upperIslandVolume|forestSurfaceChunks|providerSurfaceChunks|clusterBiomeDigest)='
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)

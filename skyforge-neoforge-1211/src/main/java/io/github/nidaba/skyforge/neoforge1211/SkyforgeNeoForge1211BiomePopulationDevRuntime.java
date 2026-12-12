@@ -417,6 +417,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         int lowerLeafBlocks = 0;
         int upperLogBlocks = 0;
         int upperLeafBlocks = 0;
+        int lowerLogChunks = 0;
+        int upperLogChunks = 0;
 
         List<Long> proofChunkKeys = proofChunkKeysForReopen();
         for (long chunkKey : proofChunkKeys) {
@@ -450,9 +452,11 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             if (forestIsland) {
                 lowerLogBlocks += vegetation.logBlocks();
                 lowerLeafBlocks += vegetation.leafBlocks();
+                if (vegetation.logBlocks() > 0) lowerLogChunks++;
             } else {
                 upperLogBlocks += vegetation.logBlocks();
                 upperLeafBlocks += vegetation.leafBlocks();
+                if (vegetation.logBlocks() > 0) upperLogChunks++;
             }
         }
 
@@ -501,9 +505,11 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                         Map.entry("islandBiomeFieldChunks", islandBiomeFieldChunkKeys.size()),
                         Map.entry("lowerPersistentTreeEvidence", lowerTreeEvidence),
                         Map.entry("lowerLogBlocks", lowerLogBlocks),
+                        Map.entry("lowerLogChunks", lowerLogChunks),
                         Map.entry("lowerLeafBlocks", lowerLeafBlocks),
                         Map.entry("upperPersistentTreeEvidence", upperTreeEvidence),
                         Map.entry("upperLogBlocks", upperLogBlocks),
+                        Map.entry("upperLogChunks", upperLogChunks),
                         Map.entry("upperLeafBlocks", upperLeafBlocks),
                         Map.entry("generationReapplied", false),
                         Map.entry("exteriorWitnessChunk", exteriorWitnessChunk()),
