@@ -16,6 +16,13 @@ import org.junit.jupiter.api.Test;
 final class MinecraftNativeSurfaceTopAdapterTest {
     private static final int CHUNK_WIDTH = 16;
 
+    private static SkyforgeClusterGround reviewGround(
+            io.github.nidaba.skyforge.world.SkyIslandWorldVolumeId owner,
+            MinecraftChunkMaterialization terrain) {
+        int count = terrain.solidBlockCount();
+        return new SkyforgeClusterGround(owner, terrain, new MinecraftChunkWriteResult(count, count, 1));
+    }
+
     @Test
     void copiesNativeTopOntoEachElevatedExposedSkyforgeSegmentWithoutChangingOccupancy() {
         ProtoChunk chunk = MinecraftTestChunkFactory.protoChunk(new ChunkPos(0, 0));
@@ -297,6 +304,8 @@ final class MinecraftNativeSurfaceTopAdapterTest {
         assertFalse(profile.providerWriteClaims().containsKey(
                 BlockPos.asLong(8, support.maximumY(), 8)));
         assertTrue(profile.materialization().solidBlockCount() > original.solidBlockCount());
+        var raised = reviewGround(volume.id(), profile.materialization());
+        assertTrue(raised.sample(volume.id(), 2, Math.floorDiv(realizedTopY + 1, 4), 2).isPresent());
     }
 
     @Test
@@ -448,6 +457,9 @@ final class MinecraftNativeSurfaceTopAdapterTest {
         }
         int maximumCutDepth = Math.toIntExact(-MinecraftNativeSurfaceTopAdapter.projectProviderRelief(-15));
         assertTrue(loweredTopY < supportMaximumY, "negative provider relief should cut into the cap");
+        var cut = reviewGround(volume.id(), profile.materialization());
+        assertTrue(cut.sample(volume.id(), surfaceX >> 2, Math.floorDiv(loweredTopY + 1, 4),
+                surfaceZ >> 2).isPresent());
         assertTrue(
                 loweredTopY >= supportMaximumY - maximumCutDepth,
                 "the edge blend must not deepen the cut beyond the bounded provider relief");

@@ -133,6 +133,14 @@ public final class SkyforgeNeoForge1211SurfaceStage {
                     chunk, materialization, providerWriteClaims);
         }
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.realize.writeProviderOverlay", stageStart);
+        if (binding.clusterGround() != null) {
+            var candidates = binding.adapter().candidateVolumes(chunk);
+            if (candidates.size() != 1) {
+                throw new IllegalStateException("ambiguous alpha review footprint at " + chunk.getPos());
+            }
+            var ground = new SkyforgeClusterGround(candidates.getFirst().id(), materialization, result);
+            binding.clusterGround().put(chunk.getPos().toLong(), ground);
+        }
         applyHydrology(chunk, binding);
         SkyforgeNeoForge1211IsolationDevRuntime.verifyAfterSkyforge(chunk, isolationProof);
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.realize", performanceStart);
@@ -747,7 +755,9 @@ public final class SkyforgeNeoForge1211SurfaceStage {
             throw new IllegalStateException("a read-only hydrology fence is already installed");
         }
         RuntimeBinding binding = new RuntimeBinding(
-                adapter, writer, nativeSurfaceTopAdapter, hydrologyAuthorizations, hydrologyMode, null);
+                adapter, writer, nativeSurfaceTopAdapter, hydrologyAuthorizations, hydrologyMode, null,
+                Boolean.getBoolean(SkyforgeNeoForge1211DevRuntime.ALPHA_CLUSTER_REVIEW_PROPERTY)
+                        && nativeSurfaceTopAdapter.isPresent() ? new java.util.concurrent.ConcurrentHashMap<>() : null);
         if (!ACTIVE.compareAndSet(null, binding)) {
             throw new IllegalStateException("a Skyforge post-surface runtime binding is already installed");
         }
@@ -980,13 +990,20 @@ public final class SkyforgeNeoForge1211SurfaceStage {
         QUALIFIED_ONLY
     }
 
+    static Optional<SkyforgeClusterGround> clusterGround(ChunkPos pos) {
+        var binding = ACTIVE.get();
+        return binding == null || binding.clusterGround() == null
+                ? Optional.empty() : Optional.ofNullable(binding.clusterGround().get(pos.toLong()));
+    }
+
     private record RuntimeBinding(
             SkyforgeNeoForge1211ChunkAdapter adapter,
             SkyforgeNeoForge1211ChunkWriter writer,
             Optional<MinecraftNativeSurfaceTopAdapter> nativeSurfaceTopAdapter,
             Map<SkyIslandWorldVolumeId, SkyIslandHydrologyRuntimeAuthorization> hydrologyAuthorizations,
             HydrologyMode hydrologyMode,
-            SkyforgeAuthoredVisibleHydrologyAdapter.QualifiedHydrologyBinding qualifiedHydrologyBinding) {
+            SkyforgeAuthoredVisibleHydrologyAdapter.QualifiedHydrologyBinding qualifiedHydrologyBinding,
+            Map<Long, SkyforgeClusterGround> clusterGround) {
         private RuntimeBinding {
             Objects.requireNonNull(adapter, "adapter");
             Objects.requireNonNull(writer, "writer");

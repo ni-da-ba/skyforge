@@ -225,7 +225,14 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 continue;
             }
             SkyforgeRuntimePerformanceMetrics.measure("cluster.catchup",
-                    () -> populate(level, chunk, generator));
+                    () -> {
+                        // Previously saved chunks have no pre-decoration snapshot this boot.
+                        // Never infer terrain ownership from player edits or replay decoration.
+                        if (!alphaClusterReview()
+                                || SkyforgeNeoForge1211SurfaceStage.clusterGround(chunkPos).isPresent()) {
+                            populate(level, chunk, generator);
+                        }
+                    });
             iterator.remove();
             budget--;
         }
