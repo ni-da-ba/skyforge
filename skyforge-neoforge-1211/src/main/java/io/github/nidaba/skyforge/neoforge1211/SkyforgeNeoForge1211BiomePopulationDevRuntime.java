@@ -515,8 +515,9 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             return;
         }
         long digest = 0xcbf29ce484222325L;
-        var forest = new SurfaceBiomeAudit(Biomes.FOREST);
-        var shrubland = new SurfaceBiomeAudit(UPPER_BIOME);
+        var volumes = catalog().volumes();
+        var forest = new SurfaceBiomeAudit(volumes.get(0).id(), Biomes.FOREST);
+        var shrubland = new SurfaceBiomeAudit(volumes.get(1).id(), UPPER_BIOME);
         for (long key : allProofChunkKeys().stream().sorted(chunkKeyOrder()).toList()) {
             LevelChunk chunk = Objects.requireNonNull(
                     level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key)),
@@ -539,11 +540,12 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     // Inspect actual exposed ground after decoration, independent of the authored height.
     // These are stored biome cells, before Minecraft's biome zoom at the player's position.
     private static final class SurfaceBiomeAudit {
+        private final SkyIslandWorldVolumeId owner;
         private final ResourceKey<Biome> expected;
-        private int samples;
-        private int matches;
+        private final SkyforgeSurfaceHeightAudit heights = new SkyforgeSurfaceHeightAudit();
 
-        SurfaceBiomeAudit(ResourceKey<Biome> expected) {
+        SurfaceBiomeAudit(SkyIslandWorldVolumeId owner, ResourceKey<Biome> expected) {
+            this.owner = owner;
             this.expected = expected;
         }
 
@@ -559,20 +561,18 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     if (!state.is(BlockTags.DIRT) && !state.is(BlockTags.BASE_STONE_OVERWORLD)) {
                         continue;
                     }
-                    samples++;
-                    if (chunk.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(ground + 1),
-                            QuartPos.fromBlock(z)).is(expected)) {
-                        matches++;
-                    }
+                    boolean matches = chunk.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(ground + 1),
+                            QuartPos.fromBlock(z)).is(expected);
+                    var claim = SkyforgeNeoForge1211SurfaceStage.queryBaseHeightClaim(
+                            owner, x, z, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                            chunk.getMinBuildHeight(), chunk.getHeight());
+                    heights.observe(ground + 1, claim.map(MinecraftSkyforgeHeightClaim::height), matches);
                 }
             }
         }
 
         void record(String island) {
-            SkyforgeAutomatedAcceptanceHarness.record(Map.of(
-                    island + "SurfaceBiomeSamples", samples,
-                    island + "SurfaceBiomeMatches", matches,
-                    island + "SurfaceBiomeMismatches", samples - matches));
+            SkyforgeAutomatedAcceptanceHarness.record(heights.evidence(island));
         }
     }
 
