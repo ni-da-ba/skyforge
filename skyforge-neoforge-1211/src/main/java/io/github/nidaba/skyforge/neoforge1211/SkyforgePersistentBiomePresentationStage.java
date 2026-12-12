@@ -70,7 +70,7 @@ final class SkyforgePersistentBiomePresentationStage {
         }
         SkyforgeNativeSurfacePopulationPlan plan = optionalPlan.orElseThrow();
         return present(level, chunk, volumeId, plan.biomeResolver(),
-                SkyforgePhysicalVolumeAdmissionStage.volumeBounds(volumeId));
+                SkyforgePhysicalVolumeAdmissionStage.volumeBounds(volumeId), false);
     }
 
     /**
@@ -96,7 +96,7 @@ final class SkyforgePersistentBiomePresentationStage {
         if (!SkyforgeNeoForge1211SurfaceStage.hasActiveBinding()) {
             throw new IllegalStateException("isolated biome review requires its exact Skyforge surface binding");
         }
-        return present(level, chunk, volumeId, biomeResolver, volumeBounds);
+        return present(level, chunk, volumeId, biomeResolver, volumeBounds, true);
     }
 
     private static Result present(
@@ -104,7 +104,8 @@ final class SkyforgePersistentBiomePresentationStage {
             LevelChunk chunk,
             SkyIslandWorldVolumeId volumeId,
             SkyforgeExactVolumeBiomeResolver biomeResolver,
-            WorldBounds volumeBounds) {
+            WorldBounds volumeBounds,
+            boolean review) {
         if (chunk.getLevel() != level) {
             throw new IllegalArgumentException("biome-presentation chunk belongs to another level");
         }
@@ -115,6 +116,9 @@ final class SkyforgePersistentBiomePresentationStage {
         int chunkMinimumZ = chunk.getPos().getMinBlockZ();
         int baseQuartX = Math.floorDiv(chunkMinimumX, BLOCKS_PER_QUART);
         int baseQuartZ = Math.floorDiv(chunkMinimumZ, BLOCKS_PER_QUART);
+        // A review island's reserved height includes a large amount of air. Reject
+        // empty quart slabs cheaply, but keep exact sample order and foreign checks.
+        var support = review ? reviewSupport(volumeId, chunkMinimumX, chunkMinimumZ) : null;
 
         int eligibleQuartCells = 0;
         int ambiguousQuartCells = 0;
@@ -136,6 +140,9 @@ final class SkyforgePersistentBiomePresentationStage {
                     int quartZ = baseQuartZ + localQuartZ;
                     for (int localQuartX = 0; localQuartX < QUART_WIDTH; localQuartX++) {
                         int quartX = baseQuartX + localQuartX;
+                        if (support != null && !support[localQuartX + QUART_WIDTH * localQuartZ].mayIntersect(quartY)) {
+                            continue;
+                        }
                         if (!quartIntersectsPresentationEnvelope(volumeBounds, quartX, quartY, quartZ)) {
                             continue;
                         }
@@ -338,6 +345,36 @@ final class SkyforgePersistentBiomePresentationStage {
         return SkyforgeNeoForge1211SurfaceStage.isSolidOwnedBy(volumeId, worldX, worldY, worldZ)
                 .orElseThrow(() -> new IllegalStateException(
                         "Skyforge terrain binding disappeared during biome presentation"));
+    }
+
+    private static QuartSupport[] reviewSupport(SkyIslandWorldVolumeId owner, int x, int z) {
+        var result = new QuartSupport[QUART_WIDTH * QUART_WIDTH];
+        for (int i = 0; i < result.length; i++) {
+            result[i] = new QuartSupport();
+        }
+        for (int dz = 0; dz < 16; dz++) {
+            for (int dx = 0; dx < 16; dx++) {
+                var column = result[dx / BLOCKS_PER_QUART + QUART_WIDTH * (dz / BLOCKS_PER_QUART)];
+                SkyforgeNeoForge1211SurfaceStage.integerSolidRange(owner, x + dx, z + dz)
+                        .ifPresent(column::include);
+            }
+        }
+        return result;
+    }
+
+    static final class QuartSupport {
+        private int bottom = Integer.MAX_VALUE;
+        private int top = Integer.MIN_VALUE;
+
+        void include(SkyforgeExactVoxelSupportBounds.ColumnRange range) {
+            bottom = Math.min(bottom, range.minimumY());
+            top = Math.max(top, range.maximumY());
+        }
+
+        boolean mayIntersect(int quartY) {
+            long first = (long) quartY * BLOCKS_PER_QUART;
+            return bottom <= top && first + BLOCKS_PER_QUART - 1 >= bottom && first <= (long) top + 1;
+        }
     }
 
     private static boolean quartSlabIntersectsPresentationEnvelope(
