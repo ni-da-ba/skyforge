@@ -134,6 +134,21 @@ final class SkyforgeClusterEntrance {
         return carve;
     }
 
+    int walkTo(Set<BlockPos> air, BlockPos target) {
+        var all = new HashSet<>(air);
+        all.addAll(clearance);
+        return SkyforgeClusterCaveRoute.distance(all, mouth, target);
+    }
+
+    boolean admitsExtension(Set<BlockPos> first, Set<BlockPos> extra) {
+        for (var p : extra) {
+            if (clearance.contains(p) || clearance.contains(p.above())) return false;
+        }
+        var all = new HashSet<>(first);
+        all.addAll(extra);
+        return checkRoute(all) > 0;
+    }
+
     private int checkRoute(Set<BlockPos> nativeAir) {
         var all = new HashSet<>(nativeAir);
         all.addAll(clearance);
