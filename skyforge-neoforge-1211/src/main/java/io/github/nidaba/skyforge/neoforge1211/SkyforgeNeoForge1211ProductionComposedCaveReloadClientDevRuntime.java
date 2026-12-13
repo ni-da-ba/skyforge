@@ -83,6 +83,10 @@ final class SkyforgeNeoForge1211ProductionComposedCaveReloadClientDevRuntime {
         BlockPos base = BlockPos.of(expectation.basePosition());
         java.util.List<BlockPos> requiredPositions = new java.util.ArrayList<>(
                 java.util.List.of(nativeOnly, mouth, outward, base));
+        for (var biome : expectation.dr40Biomes()) {
+            requiredPositions.addAll(SkyforgeNeoForge1211ProductionComposedCaveReloadDevRuntime
+                    .biomeReadCorners(biome.position()));
+        }
         if (expectation.dr50() != null) {
             requiredPositions.add(expectation.dr50().materialPosition());
             requiredPositions.add(expectation.dr50().hydrologyPosition());
