@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Basin cavity in progress — 2026-12-13
+
+The [cluster server check](https://github.com/ni-da-ba/skyforge/actions/runs/49074746856) on [#1560](https://github.com/ni-da-ba/skyforge/pull/1560) retained one dry 68-cell cavity beneath the accepted lake across restart. The next integration risk is traversable continuity under a protected shell. This is a bounded native carving experiment, with no entrance, aquifer or general cave rollout.
+
 ## Retained lake accepted on the alpha branch stack — 2026-12-12
 
 The owner accepted [#1559](https://github.com/ni-da-ba/skyforge/pull/1559) at `6643f6e4e` after the [#1558](https://github.com/ni-da-ba/skyforge/pull/1558) survey. A level lake filled the space between hills, with shrubs and flowers on land and no visible submerged land plants. Preserve this fixed seed and the dry Massif control while integrating dry native caves beneath Basin. General hydrology, entrances and packaged server play remain open. These results are on the review stack above main `0e4f838`.

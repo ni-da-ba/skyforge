@@ -88,6 +88,7 @@ verify_server_result() {
     grep -Fxq 'lakeTickFenced=true' "$result"
     grep -Fxq 'lakeDigest=6091916317942435462' "$result"
     grep -Eq '^caveCells=[1-9][0-9]*$' "$result"
+    grep -Eq '^caveBelowLake=[1-9][0-9]*$' "$result"
     grep -Eq '^caveDigest=[0-9]+$' "$result"
     grep -E '^cave' "$result" | sort
     grep -E '^(forest|shrubland)SurfaceBiome[A-Za-z]+=' "$result" | sort
@@ -171,7 +172,7 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   grep -Eq '^lowerLogChunks=[1-9][0-9]*$' "$reopen_result"
   grep -Eq '^upperLogChunks=[1-9][0-9]*$' "$reopen_result"
 fi
-stable_fields='^(lowerIslandVolume|upperIslandVolume|forestSurfaceChunks|providerSurfaceChunks|clusterBiomeDigest|lakeDigest|caveCells|caveDigest)='
+stable_fields='^(lowerIslandVolume|upperIslandVolume|forestSurfaceChunks|providerSurfaceChunks|clusterBiomeDigest|lakeDigest|caveCells|caveBelowLake|caveDigest)='
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)
 grep -Eq '^generationReapplied=false$' "$reopen_result"
