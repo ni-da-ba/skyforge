@@ -654,6 +654,16 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         }
 
         @Override
+        public boolean vegetation(int x, int y, int z) {
+            var chunk = surveyed.get(ChunkPos.asLong(x >> 4, z >> 4));
+            if (chunk == null) return false;
+            var state = chunk.getBlockState(new BlockPos(x, y, z));
+            return state.getFluidState().isEmpty() && (state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES)
+                    || state.getBlock() instanceof net.minecraft.world.level.block.BushBlock
+                    || state.is(BlockTags.FLOWERS));
+        }
+
+        @Override
         public boolean empty(int x, int y, int z) {
             var chunk = surveyed.get(ChunkPos.asLong(x >> 4, z >> 4));
             return chunk != null && y >= chunk.getMinBuildHeight() && y < chunk.getMaxBuildHeight()

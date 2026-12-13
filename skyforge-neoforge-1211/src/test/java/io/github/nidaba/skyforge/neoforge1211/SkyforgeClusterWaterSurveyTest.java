@@ -43,6 +43,28 @@ final class SkyforgeClusterWaterSurveyTest {
         assertEquals(2, blocked.get("testBoundedPoolArea"));
         assertEquals(1, blocked.get("testBoundedPoolOccupied"));
         assertEquals(0, blocked.get("testClearPoolArea"));
+        assertFalse(blocked.containsKey("testShallowPoolArea"));
+    }
+
+    @Test
+    void comparesLowerProviderBackedLevelWithoutIgnoringExistingPlants() {
+        var survey = new SkyforgeClusterWaterSurvey();
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -2; z <= 2; z++) {
+                int radius = Math.max(Math.abs(x), Math.abs(z));
+                survey.add(x, z, radius * 8, radius == 0 || x == 1);
+            }
+        }
+        var result = survey.evidence("test", new SkyforgeClusterWaterSurvey.Terrain() {
+            public boolean barrier(int x, int y, int z) { return true; }
+            public boolean empty(int x, int y, int z) { return y != 1; }
+            public boolean vegetation(int x, int y, int z) { return y == 1; }
+        });
+        assertEquals(9, result.get("testBoundedPoolArea"));
+        assertEquals(1, result.get("testShallowPoolArea"));
+        assertEquals(1, result.get("testMajorityPoolArea"));
+        assertEquals(1, result.get("testMajorityPoolVegetation"));
+        assertEquals(0, result.get("testClearPoolArea"));
     }
 
     @Test

@@ -39,6 +39,7 @@ final class SkyforgeClusterWaterSurvey {
     interface Terrain {
         boolean barrier(int x, int y, int z);
         boolean empty(int x, int y, int z);
+        default boolean vegetation(int x, int y, int z) { return false; }
     }
 
     Map<String, Integer> evidence(String island, Terrain terrain) {
@@ -97,6 +98,8 @@ final class SkyforgeClusterWaterSurvey {
             Map<String, Integer> result) {
         Pool largest = null;
         Pool clear = null;
+        Pool shallow = null;
+        Pool majority = null;
         int rejected = 0;
         for (var level : levels.entrySet()) {
             int y = level.getKey();
@@ -124,6 +127,14 @@ final class SkyforgeClusterWaterSurvey {
                 }
                 if (pool.betterThan(largest)) largest = pool;
                 if (pool.occupied == 0 && pool.betterThan(clear)) clear = pool;
+                // Diagnostic comparisons only. Do not silently treat every depression
+                // as provider water or assume these depths are approved design limits.
+                if (pool.occupied == pool.vegetation && pool.depth <= 8 && pool.betterThan(shallow)) {
+                    shallow = pool;
+                }
+                if (pool.occupied == pool.vegetation && pool.wet * 2 > pool.area && pool.betterThan(majority)) {
+                    majority = pool;
+                }
             }
         }
         result.put(island + "RejectedPoolLevels", rejected);
@@ -131,10 +142,13 @@ final class SkyforgeClusterWaterSurvey {
         result.put(island + "ClearPoolArea", clear == null ? 0 : clear.area);
         if (largest != null) largest.record(island + "BoundedPool", result);
         if (clear != null) clear.record(island + "ClearPool", result);
+        if (shallow != null) shallow.record(island + "ShallowPool", result);
+        if (majority != null) majority.record(island + "MajorityPool", result);
     }
 
     private Pool inspect(Terrain terrain, List<Point> points, int y, int wet) {
         int occupied = 0;
+        int vegetation = 0;
         int volume = 0;
         int depth = 0;
         Point anchor = points.getFirst();
@@ -145,7 +159,10 @@ final class SkyforgeClusterWaterSurvey {
             depth = Math.max(depth, y - floor);
             volume += y - floor;
             for (int h = floor + 1; h <= y; h++) {
-                if (!terrain.empty(p.x, h, p.z)) occupied++;
+                if (!terrain.empty(p.x, h, p.z)) {
+                    occupied++;
+                    if (terrain.vegetation(p.x, h, p.z)) vegetation++;
+                }
             }
             for (int d = 0; d < 4; d++) {
                 Point adjacent = p.neighbor(d);
@@ -156,10 +173,10 @@ final class SkyforgeClusterWaterSurvey {
                 }
             }
         }
-        return new Pool(anchor, y, points.size(), wet, volume, depth, occupied);
+        return new Pool(anchor, y, points.size(), wet, volume, depth, occupied, vegetation);
     }
 
-    private record Pool(Point anchor, int y, int area, int wet, int volume, int depth, int occupied) {
+    private record Pool(Point anchor, int y, int area, int wet, int volume, int depth, int occupied, int vegetation) {
         boolean betterThan(Pool previous) {
             if (previous == null || wet != previous.wet) return previous == null || wet > previous.wet;
             if (area != previous.area) return area < previous.area;
@@ -168,6 +185,8 @@ final class SkyforgeClusterWaterSurvey {
         }
 
         void record(String prefix, Map<String, Integer> result) {
+            result.put(prefix + "Area", area);
+            result.put(prefix + "Vegetation", vegetation);
             result.put(prefix + "X", anchor.x);
             result.put(prefix + "Y", y);
             result.put(prefix + "Z", anchor.z);
