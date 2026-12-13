@@ -110,10 +110,10 @@ final class SkyforgeClusterEntrance {
             if (!SkyforgeClusterCave.buffered(p, q -> {
                 if (!checked.add(q)) return true;
                 var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(q)).orElseThrow();
-                boolean valid = ground.owns(owner, q) ? solid(level, q) : apron(q) && level.getBlockState(q).isAir()
+                return ground.owns(owner, q) ? solid(level, q) : apron(q) && level.getBlockState(q).isAir()
+                        && solid(level, new BlockPos(q.getX(), mouth.getY() - 9, q.getZ()))
                         && ground.firstFree(owner, q.getX(), q.getZ(), level.getMinBuildHeight(), level.getHeight())
                                 .orElse(Integer.MAX_VALUE) <= q.getY();
-                return valid;
             })) return null;
             if (level.getBlockState(p).isAir() || nativeAir.contains(p)) continue;
             var s = level.getBlockState(p);
@@ -205,10 +205,11 @@ final class SkyforgeClusterEntrance {
                 throw new IllegalStateException("Entrance shell changed near " + p);
             }
         }
-        if (checkRoute(nativeAir) < 1) throw new IllegalStateException("Lost entrance route");
+        int steps = checkRoute(nativeAir);
+        if (steps < 1) throw new IllegalStateException("Lost entrance route");
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("caveEntrance", mouth.toShortString(),
                 "caveJoin", join.toShortString(), "caveDestination", far.toShortString(),
                 "caveEntranceCells", cuts.size(), "caveEntranceDigest", Long.toUnsignedString(digest),
-                "caveEntranceSteps", checkRoute(nativeAir)));
+                "caveEntranceSteps", steps));
     }
 }

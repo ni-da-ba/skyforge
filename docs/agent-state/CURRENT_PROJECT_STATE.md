@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Automatic Basin access — 2026-12-13
+
+[Draft #1561](https://github.com/ni-da-ba/skyforge/pull/1561) preserves the reviewed west entrance in existing saves. A [fresh server trial](https://github.com/ni-da-ba/skyforge/actions/runs/49140945952) selected an entrance from measured slopes and the native passage. This is a single-seed feasibility result. Human comparison and transfer to different island geometry remain open.
+
 ## West entrance traversal accepted — 2026-12-13
 
 The owner traversed the Basin entrance on [#1560](https://github.com/ni-da-ba/skyforge/pull/1560) at `cd1facae2` and found it plausible in ordinary play. The descent looked somewhat artificial from outside in spectator mode. Revisit that shape when comparing multiple entrances. This connection was authored for seed 592850352. Preserve it as a control while investigating whether terrain and native passages can supply safe entrance routes without fixed waypoints.

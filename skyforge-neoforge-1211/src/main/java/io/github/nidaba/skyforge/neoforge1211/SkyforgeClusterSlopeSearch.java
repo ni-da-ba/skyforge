@@ -22,6 +22,8 @@ final class SkyforgeClusterSlopeSearch {
     private final Set<BlockPos> pocket;
     private int scan;
     private int tried;
+    private Candidate chosen;
+    private int alternateChecks;
     private static final int SIDE = 96;
     private final int minX;
     private final int minZ;
@@ -78,6 +80,22 @@ final class SkyforgeClusterSlopeSearch {
             }
             return false;
         }
+        // On the acceptance server only, exclude the selected hillside and inspect
+        // the remaining survey without altering the live entrance or carving twice.
+        if (chosen != null) {
+            while (!options.isEmpty() && nearby(chosen.mouth(), options.peek().mouth())) options.remove();
+            if (options.isEmpty() || alternateChecks >= 128) {
+                SkyforgeAutomatedAcceptanceHarness.record(java.util.Map.of(
+                        "slopeAlternateChecks", alternateChecks, "slopeAlternate", "none"));
+                return true;
+            }
+            var alternative = options.remove();
+            alternateChecks++;
+            if (!qualifies(level, owner, new SkyforgeClusterEntrance(), alternative)) return false;
+            SkyforgeAutomatedAcceptanceHarness.record(java.util.Map.of(
+                    "slopeAlternateChecks", alternateChecks, "slopeAlternate", alternative.mouth().toShortString()));
+            return true;
+        }
         if (options.isEmpty() || tried >= 128) {
             if (SkyforgeAutomatedAcceptanceHarness.serverMode()) {
                 throw new IllegalStateException("No qualified Basin slope after " + tried + " candidates");
@@ -86,16 +104,25 @@ final class SkyforgeClusterSlopeSearch {
         }
         var option = options.remove();
         tried++;
+        if (!qualifies(level, owner, entrance, option)) return false;
+        if (!SkyforgeAutomatedAcceptanceHarness.serverMode()) return true;
+        chosen = option;
+        SkyforgeAutomatedAcceptanceHarness.record(java.util.Map.of("slopeTried", tried,
+                "slopeCandidates", options.size() + tried, "slopeInward", option.inward()));
+        return false;
+    }
+
+    static boolean nearby(BlockPos first, BlockPos second) {
+        return Math.abs(first.getX() - second.getX()) < 16 && Math.abs(first.getZ() - second.getZ()) < 16;
+    }
+
+    private boolean qualifies(ServerLevel level, SkyIslandWorldVolumeId owner, SkyforgeClusterEntrance entrance,
+            Candidate option) {
         var clearance = shape(option);
         for (var p : clearance) {
             if (!SkyforgeClusterCave.buffered(p, q -> !pocket.contains(q))) return false;
         }
-        if (!entrance.tryCandidate(level, owner, nativeAir, option, clearance)) return false;
-        if (SkyforgeAutomatedAcceptanceHarness.serverMode()) {
-            SkyforgeAutomatedAcceptanceHarness.record(java.util.Map.of("slopeTried", tried,
-                    "slopeCandidates", options.size() + tried, "slopeInward", option.inward()));
-        }
-        return true;
+        return entrance.tryCandidate(level, owner, nativeAir, option, clearance);
     }
 
     static Set<BlockPos> shape(Candidate c) {

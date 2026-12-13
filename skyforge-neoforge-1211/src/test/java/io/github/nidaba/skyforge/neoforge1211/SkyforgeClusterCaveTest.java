@@ -10,6 +10,13 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterCaveTest {
     @Test
+    void alternateSurveyExcludesSameHillsideRegardlessOfElevation() {
+        var origin = new BlockPos(-12, 100, 10);
+        assertTrue(SkyforgeClusterSlopeSearch.nearby(origin, origin.offset(-15, 40, 15)));
+        assertFalse(SkyforgeClusterSlopeSearch.nearby(origin, origin.offset(0, 0, -16)));
+    }
+
+    @Test
     void generatedSlopeRequiresReliefAndWorksAcrossMirroredChunks() {
         for (int sign : new int[]{-1, 1}) {
             var mouth = new BlockPos(0, 100, 0);
