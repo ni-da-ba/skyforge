@@ -2,6 +2,8 @@
 
 ## Basin provider passage trial — 2026-12-13
 
+[Two boots on #1563](https://github.com/ni-da-ba/skyforge/actions/runs/49159235530) confirmed the median shift of 200, a floor span of 32, 100 connected floor cells and a 76-step modeled walk. The passage and sealed pocket total 835 cells. Lake and biome digests match #1562. The bounded patch can end abruptly inside a wider source cavern. Inspect this visually before generalizing.
+
 The fresh development cluster can select a rigidly translated patch from detached noise fill. Require intact dry columns, a three-block owned shell and a traversable slope. Keep the protected native pocket. If the provider route or slope fails, retain the native carver route. The positive server fixture must demonstrate provider selection and stable cave evidence across reopen. Existing saves retain their cells. Larger networks, other seeds and production admission remain open.
 
 ## Provider cave survey — 2026-12-13

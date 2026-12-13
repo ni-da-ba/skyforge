@@ -23,9 +23,9 @@ final class SkyforgeClusterCave {
     static final int MAX_Y = SkyforgeClusterLake.Y - 8 - SHELL - 1;
     private SkyforgeClusterProviderPassage search;
     private SkyforgeClusterProviderPassage.Option option;
-    private int providerShift;
+    private Integer providerShift;
 
-    int providerShift() {
+    Integer providerShift() {
         return providerShift;
     }
 
@@ -326,8 +326,8 @@ final class SkyforgeClusterCave {
             digest = (digest ^ key) * 0x100000001b3L;
         }
         entrance.verify(level, cells);
-        SkyforgeAutomatedAcceptanceHarness.record(Map.of("caveProviderShift", providerShift,
-                "caveSource", providerShift == 0 ? "carver" : "provider"));
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of("caveProviderShift", providerShift == null ? "none" : providerShift.toString(),
+                "caveSource", providerShift == null ? "carver" : "provider"));
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("caveCells", cells.size(),
                 "caveDigest", Long.toUnsignedString(digest), "caveBelowLake", belowLake,
                 "caveComponents", parts.count, "caveWindowEdge", edge,

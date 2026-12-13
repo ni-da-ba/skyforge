@@ -38,7 +38,7 @@ final class SkyforgeClusterProviderCaveSurvey {
             case "sf-imp-0054-tectonic-vanilla", "sf-imp-0054-tectonic-treatment" -> CONTROL.containsValue(pos);
             case "sf-imp-0054-modded-biome" ->
                     Boolean.getBoolean(SkyforgeNeoForge1211DevRuntime.ALPHA_CLUSTER_REVIEW_PROPERTY)
-                            && (inside(pos, MASSIF) || inside(pos, BASIN));
+                            && inside(pos, MASSIF);
             default -> false;
         };
         if (!wanted && !basin) return null;
