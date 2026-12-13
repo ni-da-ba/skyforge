@@ -86,7 +86,7 @@ final class SkyforgeClusterCave {
             if (p.getY() <= SkyforgeClusterLake.Y - 8 - SHELL - 1
                     && level.getBlockState(p).is(Blocks.STONE) && buffered(p, solid)) safe.add(p);
         }
-        var plan = largest(safe);
+        var plan = select(safe, p -> lake.contains(new BlockPos(p.getX(), SkyforgeClusterLake.Y, p.getZ())));
         if (plan.size() < 64) {
             throw new IllegalStateException("No substantial enclosed cave: proposals=" + proposals.size()
                     + ", safe=" + safe.size() + ", connected=" + plan.size());
@@ -124,8 +124,13 @@ final class SkyforgeClusterCave {
     }
 
     static Set<BlockPos> largest(Set<BlockPos> candidates) {
+        return select(candidates, p -> false);
+    }
+
+    static Set<BlockPos> select(Set<BlockPos> candidates, Predicate<BlockPos> belowLake) {
         var remaining = new LinkedHashSet<>(candidates);
         Set<BlockPos> best = Set.of();
+        long bestOverlap = 0;
         while (!remaining.isEmpty()) {
             var component = new HashSet<BlockPos>();
             var queue = new ArrayDeque<BlockPos>();
@@ -138,7 +143,11 @@ final class SkyforgeClusterCave {
                     if (remaining.remove(next)) queue.add(next);
                 }
             }
-            if (component.size() > best.size()) best = component;
+            long overlap = component.size() >= 64 ? component.stream().filter(belowLake).count() : 0;
+            if (overlap > bestOverlap || (overlap == bestOverlap && component.size() > best.size())) {
+                best = component;
+                bestOverlap = overlap;
+            }
         }
         return best;
     }

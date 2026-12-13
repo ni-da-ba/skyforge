@@ -10,6 +10,18 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterCaveTest {
     @Test
+    void prefersSubstantialNativeOverlapWithoutJoiningSeparateComponents() {
+        var candidates = new java.util.LinkedHashSet<BlockPos>();
+        for (int x = 0; x < 90; x++) candidates.add(new BlockPos(x, 215, 0));
+        for (int x = 0; x < 64; x++) candidates.add(new BlockPos(x, 224, 0));
+        for (int x = 0; x < 20; x++) candidates.add(new BlockPos(x, 200, 0));
+        var selected = SkyforgeClusterCave.select(candidates, p -> p.getY() == 200
+                || (p.getY() == 224 && p.getX() < 5));
+        assertEquals(64, selected.size());
+        assertTrue(selected.stream().allMatch(p -> p.getY() == 224));
+    }
+
+    @Test
     void protectsRoofFloorAndOffsetLeaksIncludingAcrossChunkBoundaries() {
         var p = new BlockPos(15, 220, -1);
         for (var hole : Set.of(p, p.above(3), p.below(2), p.offset(1, 1, 1), p.east(3))) {

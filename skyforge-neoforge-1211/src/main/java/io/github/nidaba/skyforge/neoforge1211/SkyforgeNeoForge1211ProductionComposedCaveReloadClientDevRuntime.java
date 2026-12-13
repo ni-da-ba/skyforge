@@ -29,8 +29,16 @@ final class SkyforgeNeoForge1211ProductionComposedCaveReloadClientDevRuntime {
         }
         if (SkyforgeAutomatedAcceptanceHarness.clientMode()
                 && System.nanoTime() - firstClientTickNanos > CLIENT_TIMEOUT_NANOS) {
+            var client = Minecraft.getInstance();
+            var screen = client.screen;
             SkyforgeAutomatedAcceptanceHarness.failClientCase(
-                    "SF-IMP-0068 reload client did not reach production composed-cave verification within 90 seconds");
+                    "SF-IMP-0068 reload client did not reach production composed-cave verification within 90 seconds"
+                            + ", level=" + (client.level != null) + ", server=" + (client.getSingleplayerServer() != null)
+                            + ", screen=" + (screen == null ? "none" : screen.getClass().getName()
+                            + ", title=" + screen.getTitle() + ", children=" + screen.children().stream()
+                            .filter(net.minecraft.client.gui.components.AbstractWidget.class::isInstance)
+                            .map(w -> ((net.minecraft.client.gui.components.AbstractWidget) w).getMessage().toString())
+                            .toList()));
         }
 
         var expectation = SkyforgeNeoForge1211ProductionComposedCaveReloadDevRuntime.clientExpectation();
