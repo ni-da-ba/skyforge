@@ -14,12 +14,15 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
 
-/** A single surveyed west-slope connection. No new carving authority outside the review fixture. */
+/** New worlds use the slope search. Keep the reviewed west geometry for legacy saves only. */
 final class SkyforgeClusterEntrance {
     static final BlockPos MOUTH = new BlockPos(344, 264, -5);
     static final BlockPos JOIN = new BlockPos(370, 225, -29);
     static final BlockPos FAR = new BlockPos(381, 230, -41);
-    private final Set<BlockPos> clearance = shape();
+    private Set<BlockPos> clearance = Set.of();
+    private BlockPos mouth;
+    private BlockPos join;
+    private BlockPos far;
     private Set<BlockPos> cuts = Set.of();
 
     private static List<BlockPos> spine() {
@@ -66,8 +69,9 @@ final class SkyforgeClusterEntrance {
         return Set.copyOf(air);
     }
 
-    static boolean apron(BlockPos p) {
-        return p.getX() >= 341 && p.getX() <= 352 && p.getZ() >= -10 && p.getZ() <= 0 && p.getY() >= 261;
+    private boolean apron(BlockPos p) {
+        return Math.abs(p.getX() - mouth.getX()) <= 8 && Math.abs(p.getZ() - mouth.getZ()) <= 8
+                && p.getY() >= mouth.getY() - 4;
     }
 
     private static boolean solid(ServerLevel level, BlockPos p) {
@@ -75,50 +79,66 @@ final class SkyforgeClusterEntrance {
         return s.getFluidState().isEmpty() && s.isCollisionShapeFullBlock(level, p);
     }
 
+    boolean tryCandidate(ServerLevel level, SkyIslandWorldVolumeId owner, Set<BlockPos> nativeAir,
+            SkyforgeClusterSlopeSearch.Candidate c, Set<BlockPos> air) {
+        mouth = c.mouth();
+        join = c.join();
+        far = c.far();
+        clearance = air;
+        if (inspect(level, owner, nativeAir) != null) return true;
+        clearance = Set.of();
+        mouth = join = far = null;
+        return false;
+    }
+
     Set<BlockPos> plan(ServerLevel level, SkyIslandWorldVolumeId owner, Set<BlockPos> nativeAir) {
+        if (mouth == null) return Set.of();
+        var accepted = inspect(level, owner, nativeAir);
+        if (accepted == null) throw new IllegalStateException("Slope changed before entrance commit");
+        cuts = Set.copyOf(accepted);
+        return cuts;
+    }
+
+    private Set<BlockPos> inspect(ServerLevel level, SkyIslandWorldVolumeId owner, Set<BlockPos> nativeAir) {
+        if (!level.getBlockState(mouth).isAir() || !level.canSeeSky(mouth)) return null;
         var carve = new LinkedHashSet<BlockPos>();
         var checked = new HashSet<BlockPos>();
         for (var p : clearance) {
             if (!clearance.contains(p.below()) && !nativeAir.contains(p.below()) && !solid(level, p.below())) {
-                throw new IllegalStateException("Unsupported entrance floor at " + p);
+                return null;
             }
-            SkyforgeClusterCave.buffered(p, q -> {
+            if (!SkyforgeClusterCave.buffered(p, q -> {
                 if (!checked.add(q)) return true;
                 var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(q)).orElseThrow();
-                boolean valid = ground.owns(owner, q) ? solid(level, q) : apron(q) && level.getBlockState(q).isAir()
+                return ground.owns(owner, q) ? solid(level, q) : apron(q) && level.getBlockState(q).isAir()
+                        && solid(level, new BlockPos(q.getX(), mouth.getY() - 9, q.getZ()))
                         && ground.firstFree(owner, q.getX(), q.getZ(), level.getMinBuildHeight(), level.getHeight())
                                 .orElse(Integer.MAX_VALUE) <= q.getY();
-                if (!valid) throw new IllegalStateException("Unsafe shell at " + q + " near " + p);
-                return true;
-            });
+            })) return null;
             if (level.getBlockState(p).isAir() || nativeAir.contains(p)) continue;
             var s = level.getBlockState(p);
             if (!(s.is(Blocks.STONE) || s.is(Blocks.DIRT) || s.is(Blocks.GRASS_BLOCK)
                     || s.is(Blocks.COARSE_DIRT) || s.is(Blocks.GRAVEL) || s.is(Blocks.ANDESITE))
                     || SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
                             owner, p.getX(), p.getY(), p.getZ()).orElse(true)) {
-                throw new IllegalStateException("Unexpected entrance material " + s + " at " + p);
+                return null;
             }
             carve.add(p);
         }
         for (var p : carve) {
             if (!clearance.contains(p.above()) && level.getBlockState(p.above()).getBlock() instanceof FallingBlock) {
-                throw new IllegalStateException("Unstable ceiling at " + p);
+                return null;
             }
         }
-        if (carve.isEmpty() || carve.size() > 768) throw new IllegalStateException("Invalid entrance size");
-        checkRoute(nativeAir);
-        cuts = Set.copyOf(carve);
-        return cuts;
+        if (carve.isEmpty() || carve.size() > 768 || checkRoute(nativeAir) < 1) return null;
+        return carve;
     }
 
     private int checkRoute(Set<BlockPos> nativeAir) {
         var all = new HashSet<>(nativeAir);
         all.addAll(clearance);
-        int steps = SkyforgeClusterCaveRoute.distance(all, MOUTH, FAR);
-        if (steps < 1 || SkyforgeClusterCaveRoute.distance(all, MOUTH, JOIN) < 1) {
-            throw new IllegalStateException("No reversible route from west slope to Basin passage");
-        }
+        int steps = SkyforgeClusterCaveRoute.distance(all, mouth, far);
+        if (steps < 1 || SkyforgeClusterCaveRoute.distance(all, mouth, join) < 1) return -1;
         return steps;
     }
 
@@ -134,6 +154,32 @@ final class SkyforgeClusterEntrance {
         return cuts.stream().mapToLong(BlockPos::asLong).sorted().toArray();
     }
 
+    void saveShape(net.minecraft.nbt.CompoundTag tag) {
+        if (cuts.isEmpty()) return;
+        tag.putLongArray("slopeEnds", new long[]{mouth.asLong(), join.asLong(), far.asLong()});
+        tag.putLongArray("slopeClearance", clearance.stream().mapToLong(BlockPos::asLong).sorted().toArray());
+    }
+
+    void loadShape(net.minecraft.nbt.CompoundTag tag) {
+        long[] ends = tag.getLongArray("slopeEnds");
+        if (ends.length == 0) {
+            mouth = MOUTH;
+            join = JOIN;
+            far = FAR;
+            clearance = shape();
+        } else {
+            if (ends.length != 3) throw new IllegalStateException("Invalid slope endpoints");
+            mouth = BlockPos.of(ends[0]);
+            join = BlockPos.of(ends[1]);
+            far = BlockPos.of(ends[2]);
+            var restored = new HashSet<BlockPos>();
+            for (long key : tag.getLongArray("slopeClearance")) restored.add(BlockPos.of(key));
+            if (!restored.contains(mouth)) throw new IllegalStateException("Missing slope mouth");
+            clearance = Set.copyOf(restored);
+        }
+        restore(tag.getLongArray("westEntrance"));
+    }
+
     void restore(long[] saved) {
         var restored = new HashSet<BlockPos>();
         for (long key : saved) restored.add(BlockPos.of(key));
@@ -142,7 +188,7 @@ final class SkyforgeClusterEntrance {
     }
 
     void verify(ServerLevel level, Set<BlockPos> nativeAir) {
-        if (cuts.isEmpty() || !level.canSeeSky(MOUTH)) throw new IllegalStateException("Missing daylight entrance");
+        if (cuts.isEmpty() || !level.canSeeSky(mouth)) throw new IllegalStateException("Missing daylight entrance");
         var seen = new HashSet<BlockPos>();
         long digest = 0xcbf29ce484222325L;
         for (long key : saved()) digest = (digest ^ key) * 0x100000001b3L;
@@ -155,12 +201,15 @@ final class SkyforgeClusterEntrance {
             if (!SkyforgeClusterCave.buffered(p, q -> !seen.add(q) || clearance.contains(q)
                     || nativeAir.contains(q) || solid(level, q)
                     || (apron(q) && level.getFluidState(q).isEmpty()
-                            && solid(level, new BlockPos(q.getX(), 255, q.getZ()))))) {
+                            && solid(level, new BlockPos(q.getX(), mouth.getY() - 9, q.getZ()))))) {
                 throw new IllegalStateException("Entrance shell changed near " + p);
             }
         }
-        SkyforgeAutomatedAcceptanceHarness.record(Map.of("caveEntrance", MOUTH.toShortString(),
+        int steps = checkRoute(nativeAir);
+        if (steps < 1) throw new IllegalStateException("Lost entrance route");
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of("caveEntrance", mouth.toShortString(),
+                "caveJoin", join.toShortString(), "caveDestination", far.toShortString(),
                 "caveEntranceCells", cuts.size(), "caveEntranceDigest", Long.toUnsignedString(digest),
-                "caveEntranceSteps", checkRoute(nativeAir)));
+                "caveEntranceSteps", steps));
     }
 }

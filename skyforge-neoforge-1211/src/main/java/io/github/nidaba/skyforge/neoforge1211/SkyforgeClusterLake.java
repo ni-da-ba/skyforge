@@ -63,7 +63,7 @@ final class SkyforgeClusterLake extends SavedData {
         }
         lake.cells = Set.copyOf(positions);
         lake.cave.restore(tag.getLongArray("dryCave"));
-        lake.cave.entrance.restore(tag.getLongArray("westEntrance"));
+        lake.cave.entrance.loadShape(tag);
         return lake;
     }
 
@@ -72,6 +72,7 @@ final class SkyforgeClusterLake extends SavedData {
         tag.putLongArray("cells", cells.stream().mapToLong(Long::longValue).sorted().toArray());
         tag.putLongArray("dryCave", cave.saved());
         tag.putLongArray("westEntrance", cave.entrance.saved());
+        cave.entrance.saveShape(tag);
         return tag;
     }
 

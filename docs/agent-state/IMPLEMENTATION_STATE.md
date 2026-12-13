@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Automatic Basin access — 2026-12-13
+
+At `1ddb4127b` the [two-boot check](https://github.com/ni-da-ba/skyforge/actions/runs/49140945952) ranked 152 candidates, accepted candidate 61 at (343,262,-6) facing east, and persisted 392 cuts with digest 13841565996924821428. The native passage, biome and lake digests matched #1560. A server-only alternate survey excludes mouths within 16 blocks on both horizontal axes of the winner. It never writes a second tunnel. The search is bounded to the loaded Basin and two native floor endpoints. No viable candidate leaves an interactive world sealed and fails the positive acceptance fixture.
+
 ## West entrance traversal accepted — 2026-12-13
 
 The owner confirmed traversal and ordinary-play plausibility at `cd1facae2` on [#1560](https://github.com/ni-da-ba/skyforge/pull/1560). The externally visible regularity of the descent in spectator mode is a deferred comparison point. [Server checks](https://github.com/ni-da-ba/skyforge/actions/runs/49092115453) measured 433 added air cells and a 73-step route from (344,264,-5) to (381,230,-41) across restart, retaining the native cave, lake and biome digests. Keep the authored route as the control. For automatic selection, check the lower boundary as well as the surface, require dry footing and reversible access, and allow no entrance where the shell cannot support one. General placement and lighting quality remain unproved.

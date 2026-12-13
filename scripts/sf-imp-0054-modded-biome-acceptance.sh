@@ -152,6 +152,9 @@ verify_server_result "$server_result"
 verify_full_surface_coverage "$server_result"
 if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   grep -Eq '^perf\.cluster\.vegetationGroundQueries\.samples=[1-9][0-9]*$' "$server_result"
+  grep -Eq '^slopeTried=[1-9][0-9]*$' "$server_result"
+  grep -Eq '^slopeAlternate=.+' "$server_result"
+  grep -Eq '^perf\.cluster\.slopeSearch\.calls=[1-9][0-9]*$' "$server_result"
   for stage in Setup Survey Shell Select Commit; do
     grep -Eq "^perf\.cluster\.cave${stage}\.calls=[1-9][0-9]*$" "$server_result"
   done

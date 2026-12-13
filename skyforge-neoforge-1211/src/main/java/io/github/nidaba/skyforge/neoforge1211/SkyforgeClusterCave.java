@@ -21,6 +21,7 @@ final class SkyforgeClusterCave {
     private static final int SHELL = 3;
     private static final int MAX_COMPONENT = 768;
     final SkyforgeClusterEntrance entrance = new SkyforgeClusterEntrance();
+    private SkyforgeClusterSlopeSearch slopes;
 
     boolean protects(BlockPos p) {
         return cells.contains(p) || entrance.protects(p);
@@ -101,7 +102,16 @@ final class SkyforgeClusterCave {
                     p -> lake.contains(new BlockPos(p.getX(), SkyforgeClusterLake.Y, p.getZ())));
             return false;
         }
+        if (slopes == null) {
+            if (selection.route.span() < 4 || selection.overlap == 0 || selection.passage == selection.best) {
+                throw new IllegalStateException("Expected distinct protected pool and traversable passage");
+            }
+            slopes = new SkyforgeClusterSlopeSearch(selection.route, selection.passage, selection.best, 21 * 16, -5 * 16);
+        }
+        if (!SkyforgeRuntimePerformanceMetrics.measure("cluster.slopeSearch",
+                () -> slopes.advance(level, owner, lake, entrance))) return false;
         SkyforgeRuntimePerformanceMetrics.measure("cluster.caveCommit", () -> commit(level, lake, owner));
+        slopes = null;
         return true;
     }
 
