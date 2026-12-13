@@ -1,6 +1,9 @@
 package io.github.nidaba.skyforge.neoforge1211;
 
 import java.util.Comparator;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -30,6 +33,16 @@ final class SkyforgeClusterWaterSurvey {
     }
 
     Map<String, Integer> evidence(String island) {
+        return evidence(island, null);
+    }
+
+    interface Terrain {
+        boolean barrier(int x, int y, int z);
+        boolean empty(int x, int y, int z);
+    }
+
+    Map<String, Integer> evidence(String island, Terrain terrain) {
+        var levels = new HashMap<Integer, HashSet<Point>>();
         // Flood inward from every gap, including unsurveyed chunks and internal voids.
         // The lowest reachable rim determines spill elevation, independent of sea level.
         var queue = new PriorityQueue<Spill>(Comparator.comparingInt(Spill::height));
@@ -57,6 +70,11 @@ final class SkyforgeClusterWaterSurvey {
                 if (bed == null || !visited.add(neighbor)) continue;
                 int spill = Math.max(current.height(), bed.top());
                 if (spill > bed.top()) {
+                    if (terrain != null) {
+                        for (int y = bed.top() + 1; y <= spill; y++) {
+                            levels.computeIfAbsent(y, ignored -> new HashSet<>()).add(neighbor);
+                        }
+                    }
                     enclosed++;
                     if (bed.wet()) overlap++;
                     maxDepth = Math.max(maxDepth, spill - bed.top());
@@ -64,10 +82,99 @@ final class SkyforgeClusterWaterSurvey {
                 queue.add(new Spill(neighbor, spill));
             }
         }
-        return Map.of(island + "SurveyColumns", beds.size(),
+        var result = new HashMap<>(Map.of(island + "SurveyColumns", beds.size(),
                 island + "ProviderWaterBeds", wet,
                 island + "DepressionColumns", enclosed,
                 island + "WetDepressionColumns", overlap,
-                island + "MaxSpillDepth", maxDepth);
+                island + "MaxSpillDepth", maxDepth));
+        if (terrain != null) analyze(island, terrain, levels, result);
+        return result;
+    }
+
+    // A candidate includes the entire connected pool at one Y, even where the
+    // provider was dry. Trimming those cells could leave an open side.
+    private void analyze(String island, Terrain terrain, Map<Integer, HashSet<Point>> levels,
+            Map<String, Integer> result) {
+        Pool largest = null;
+        Pool clear = null;
+        int rejected = 0;
+        for (var level : levels.entrySet()) {
+            int y = level.getKey();
+            var remaining = level.getValue();
+            for (Point start : List.copyOf(remaining)) {
+                if (!remaining.remove(start)) continue;
+                var queue = new ArrayDeque<Point>();
+                var points = new ArrayList<Point>();
+                queue.add(start);
+                int wet = 0;
+                while (!queue.isEmpty()) {
+                    Point point = queue.remove();
+                    points.add(point);
+                    if (beds.get(point).wet()) wet++;
+                    for (int d = 0; d < 4; d++) {
+                        Point neighbor = point.neighbor(d);
+                        if (remaining.remove(neighbor)) queue.add(neighbor);
+                    }
+                }
+                if (wet == 0) continue;
+                Pool pool = inspect(terrain, points, y, wet);
+                if (pool == null) {
+                    rejected++;
+                    continue;
+                }
+                if (pool.betterThan(largest)) largest = pool;
+                if (pool.occupied == 0 && pool.betterThan(clear)) clear = pool;
+            }
+        }
+        result.put(island + "RejectedPoolLevels", rejected);
+        result.put(island + "BoundedPoolArea", largest == null ? 0 : largest.area);
+        result.put(island + "ClearPoolArea", clear == null ? 0 : clear.area);
+        if (largest != null) largest.record(island + "BoundedPool", result);
+        if (clear != null) clear.record(island + "ClearPool", result);
+    }
+
+    private Pool inspect(Terrain terrain, List<Point> points, int y, int wet) {
+        int occupied = 0;
+        int volume = 0;
+        int depth = 0;
+        Point anchor = points.getFirst();
+        for (Point p : points) {
+            int floor = beds.get(p).top;
+            if (!terrain.barrier(p.x, floor, p.z) || !terrain.barrier(p.x, floor - 1, p.z)) return null;
+            if (p.x < anchor.x || (p.x == anchor.x && p.z < anchor.z)) anchor = p;
+            depth = Math.max(depth, y - floor);
+            volume += y - floor;
+            for (int h = floor + 1; h <= y; h++) {
+                if (!terrain.empty(p.x, h, p.z)) occupied++;
+            }
+            for (int d = 0; d < 4; d++) {
+                Point adjacent = p.neighbor(d);
+                Bed wall = beds.get(adjacent);
+                if (wall == null) return null;
+                for (int h = floor + 1; h <= Math.min(wall.top, y); h++) {
+                    if (!terrain.barrier(adjacent.x, h, adjacent.z)) return null;
+                }
+            }
+        }
+        return new Pool(anchor, y, points.size(), wet, volume, depth, occupied);
+    }
+
+    private record Pool(Point anchor, int y, int area, int wet, int volume, int depth, int occupied) {
+        boolean betterThan(Pool previous) {
+            if (previous == null || wet != previous.wet) return previous == null || wet > previous.wet;
+            if (area != previous.area) return area < previous.area;
+            if (y != previous.y) return y < previous.y;
+            return anchor.x != previous.anchor.x ? anchor.x < previous.anchor.x : anchor.z < previous.anchor.z;
+        }
+
+        void record(String prefix, Map<String, Integer> result) {
+            result.put(prefix + "X", anchor.x);
+            result.put(prefix + "Y", y);
+            result.put(prefix + "Z", anchor.z);
+            result.put(prefix + "Wet", wet);
+            result.put(prefix + "Volume", volume);
+            result.put(prefix + "Depth", depth);
+            result.put(prefix + "Occupied", occupied);
+        }
     }
 }

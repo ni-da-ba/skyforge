@@ -569,7 +569,9 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
 
     // Inspect actual exposed ground after decoration, independent of the authored height.
     // These are stored biome cells, before Minecraft's biome zoom at the player's position.
-    private static final class SurfaceBiomeAudit {
+    private static final class SurfaceBiomeAudit implements SkyforgeClusterWaterSurvey.Terrain {
+        private final Map<Long, LevelChunk> surveyed = new java.util.HashMap<>();
+        private final Map<Long, SkyforgeClusterGround> groundByChunk = new java.util.HashMap<>();
         private final SkyIslandWorldVolumeId owner;
         private final ResourceKey<Biome> expected;
         private final SkyforgeSurfaceHeightAudit heights = new SkyforgeSurfaceHeightAudit();
@@ -587,6 +589,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             SkyforgeNeoForge1211SurfaceStage.clusterGround(chunk.getPos())
                     .ifPresent(ground -> {
                         ground.survey(owner, water);
+                        surveyed.put(chunk.getPos().toLong(), chunk);
+                        groundByChunk.put(chunk.getPos().toLong(), ground);
                         sampleLogBases(chunk, ground);
                     });
             var pos = new BlockPos.MutableBlockPos();
@@ -636,10 +640,31 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
         }
 
+        @Override
+        public boolean barrier(int x, int y, int z) {
+            long key = ChunkPos.asLong(x >> 4, z >> 4);
+            var ground = groundByChunk.get(key);
+            var pos = new BlockPos(x, y, z);
+            if (ground == null || !ground.owns(owner, pos)) return false;
+            var chunk = surveyed.get(key);
+            var state = chunk.getBlockState(pos);
+            return state.getFluidState().isEmpty()
+                    && !(state.getBlock() instanceof net.minecraft.world.level.block.FallingBlock)
+                    && state.isCollisionShapeFullBlock(chunk, pos);
+        }
+
+        @Override
+        public boolean empty(int x, int y, int z) {
+            var chunk = surveyed.get(ChunkPos.asLong(x >> 4, z >> 4));
+            return chunk != null && y >= chunk.getMinBuildHeight() && y < chunk.getMaxBuildHeight()
+                    && chunk.getBlockState(new BlockPos(x, y, z)).isAir();
+        }
+
         void record(String island) {
             SkyforgeAutomatedAcceptanceHarness.record(heights.evidence(island));
             if (!REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId())) {
-                SkyforgeAutomatedAcceptanceHarness.record(water.evidence(island));
+                SkyforgeAutomatedAcceptanceHarness.record(SkyforgeRuntimePerformanceMetrics.measure(
+                        "cluster.waterSurvey", () -> water.evidence(island, this)));
                 SkyforgeAutomatedAcceptanceHarness.record(Map.of(
                         island + "LogColumnsAtSurface", logColumnsAtSurface,
                         island + "LogColumnsBelowSurface", logColumnsBelowSurface,

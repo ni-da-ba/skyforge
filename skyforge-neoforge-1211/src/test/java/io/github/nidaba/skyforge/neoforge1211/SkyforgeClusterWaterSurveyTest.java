@@ -10,6 +10,41 @@ import net.minecraft.world.level.block.Blocks;
 import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterWaterSurveyTest {
+    private record Fixture(BlockPos hole, BlockPos obstruction) implements SkyforgeClusterWaterSurvey.Terrain {
+        public boolean barrier(int x, int y, int z) {
+            return !new BlockPos(x, y, z).equals(hole);
+        }
+
+        public boolean empty(int x, int y, int z) {
+            return !new BlockPos(x, y, z).equals(obstruction);
+        }
+    }
+
+    @Test
+    void requiresWholeConnectedPoolAcrossChunkEdgeAndRejectsHiddenLeaks() {
+        var survey = new SkyforgeClusterWaterSurvey();
+        for (int x = 14; x <= 17; x++) {
+            for (int z = -1; z <= 1; z++) {
+                boolean interior = z == 0 && (x == 15 || x == 16);
+                survey.add(x, z, interior ? 8 : 10, x == 15 && z == 0);
+            }
+        }
+        var clear = survey.evidence("test", new Fixture(null, null));
+        assertEquals(2, clear.get("testClearPoolArea"));
+        assertEquals(1, clear.get("testClearPoolWet"));
+        assertEquals(9, clear.get("testClearPoolY"));
+        assertEquals(2, clear.get("testClearPoolVolume"));
+        for (var gap : new BlockPos[] {new BlockPos(16, 7, 0), new BlockPos(15, 8, 0),
+                new BlockPos(17, 9, 0), new BlockPos(15, 9, -1)}) {
+            var leaking = survey.evidence("test", new Fixture(gap, null));
+            assertEquals(0, leaking.get("testBoundedPoolArea"));
+        }
+        var blocked = survey.evidence("test", new Fixture(null, new BlockPos(16, 9, 0)));
+        assertEquals(2, blocked.get("testBoundedPoolArea"));
+        assertEquals(1, blocked.get("testBoundedPoolOccupied"));
+        assertEquals(0, blocked.get("testClearPoolArea"));
+    }
+
     @Test
     void countsOnlyWaterDirectlyOnTheProviderBed() {
         var chunk = MinecraftTestChunkFactory.protoChunk(new ChunkPos(0, 0));
