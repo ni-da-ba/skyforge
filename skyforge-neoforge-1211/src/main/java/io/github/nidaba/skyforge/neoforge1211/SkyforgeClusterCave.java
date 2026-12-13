@@ -96,6 +96,19 @@ final class SkyforgeClusterCave {
                     p -> lake.contains(new BlockPos(p.getX(), SkyforgeClusterLake.Y, p.getZ())));
             return false;
         }
+        if (SkyforgeAutomatedAcceptanceHarness.serverMode()) {
+            var heights = new StringBuilder();
+            for (int z = -80; z < 16; z++) {
+                for (int x = 336; x < 432; x++) {
+                    var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(x >> 4, z >> 4)).orElseThrow();
+                    int free = ground.firstFree(owner, x, z, level.getMinBuildHeight(), level.getHeight()).orElse(128);
+                    heights.append(String.format("%02x", Math.clamp(free - 128, 0, 255)));
+                }
+            }
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of("slopeSurvey", heights.toString(),
+                    "passageSurvey", selection.passage.stream().map(p -> Long.toString(p.asLong()))
+                            .collect(java.util.stream.Collectors.joining(","))));
+        }
         SkyforgeRuntimePerformanceMetrics.measure("cluster.caveCommit", () -> commit(level, lake));
         return true;
     }
