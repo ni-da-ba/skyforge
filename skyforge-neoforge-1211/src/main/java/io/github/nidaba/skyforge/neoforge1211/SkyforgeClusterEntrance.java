@@ -77,14 +77,17 @@ final class SkyforgeClusterEntrance {
     Set<BlockPos> plan(ServerLevel level, SkyIslandWorldVolumeId owner, Set<BlockPos> nativeAir) {
         var carve = new LinkedHashSet<BlockPos>();
         var checked = new HashSet<BlockPos>();
+        var unsafe = new java.util.TreeSet<BlockPos>();
+        var materials = new HashSet<String>();
         for (var p : clearance) {
             if (!SkyforgeClusterCave.buffered(p, q -> {
                 if (!checked.add(q)) return true;
                 var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(q)).orElseThrow();
-                if (ground.owns(owner, q)) return solid(level, q);
-                return apron(q) && level.getBlockState(q).isAir()
+                boolean valid = ground.owns(owner, q) ? solid(level, q) : apron(q) && level.getBlockState(q).isAir()
                         && ground.firstFree(owner, q.getX(), q.getZ(), level.getMinBuildHeight(), level.getHeight())
                                 .orElse(Integer.MAX_VALUE) <= q.getY();
+                if (!valid) unsafe.add(q);
+                return true;
             })) throw new IllegalStateException("Unsafe entrance shell near " + p);
             if (level.getBlockState(p).isAir() || nativeAir.contains(p)) continue;
             var s = level.getBlockState(p);
@@ -92,9 +95,23 @@ final class SkyforgeClusterEntrance {
                     || s.is(Blocks.COARSE_DIRT) || s.is(Blocks.GRAVEL) || s.is(Blocks.ANDESITE))
                     || SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
                             owner, p.getX(), p.getY(), p.getZ()).orElse(true)) {
-                throw new IllegalStateException("Unexpected entrance material " + s + " at " + p);
+                materials.add(s.toString());
             }
             carve.add(p);
+        }
+        if (!unsafe.isEmpty() || !materials.isEmpty()) {
+            var depths = new StringBuilder();
+            for (int z = -40; z <= -4; z++) {
+                for (int x = 344; x <= 381; x++) {
+                    var g = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(x >> 4, z >> 4)).orElseThrow();
+                    int y = 246;
+                    while (y >= 200 && g.owns(owner, new BlockPos(x,y,z))) y--;
+                    depths.append(String.format("%02x", y + 1));
+                }
+            }
+            throw new IllegalStateException("West slope rejected: unsafe=" + unsafe.size()
+                    + ", first=" + unsafe.stream().limit(4).toList() + ", last=" + (unsafe.isEmpty() ? null : unsafe.last())
+                    + ", materials=" + materials + ", depths=" + depths);
         }
         for (var p : carve) {
             if (!clearance.contains(p.above()) && level.getBlockState(p.above()).getBlock() instanceof FallingBlock) {
