@@ -179,4 +179,3 @@ test -f "$server_dir/saves/acceptance/level.dat"
 
 printf 'status=PASS\nsameWorldFolder=saves/acceptance\nserverBoots=2\n' > "$reopen_summary"
 echo "SF-IMP-0054 paired Tectonic terrain and modded ecology dedicated-server, full-surface, and same-world reopen acceptance PASS."
-
