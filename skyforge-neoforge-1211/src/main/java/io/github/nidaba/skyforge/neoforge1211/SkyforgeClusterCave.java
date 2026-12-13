@@ -1,0 +1,288 @@
+package io.github.nidaba.skyforge.neoforge1211;
+
+import io.github.nidaba.skyforge.world.SkyIslandWorldVolumeId;
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+
+/** Retain the lake witness and a native passage in fresh Basin review worlds. */
+final class SkyforgeClusterCave {
+    private static final int WIDTH = 4;
+    private static final int SHELL = 3;
+    private static final int MAX_COMPONENT = 768;
+    final SkyforgeClusterEntrance entrance = new SkyforgeClusterEntrance();
+
+    boolean protects(BlockPos p) {
+        return cells.contains(p) || entrance.protects(p);
+    }
+    private final Set<BlockPos> safe = new LinkedHashSet<>();
+    private java.util.Iterator<BlockPos> pending;
+    private Selection selection;
+    private final Set<BlockPos> proposals = new LinkedHashSet<>();
+    private Set<BlockPos> cells = Set.of();
+    private int index;
+    private SkyforgeNativeCarverCursor cursor;
+    private boolean finished;
+
+    long[] saved() {
+        return cells.stream().mapToLong(BlockPos::asLong).sorted().toArray();
+    }
+
+    void restore(long[] saved) {
+        // Never retrofit an older lake save, even if there is no cave marker.
+        var restored = new HashSet<BlockPos>();
+        for (long key : saved) restored.add(BlockPos.of(key));
+        cells = Set.copyOf(restored);
+        finished = true;
+    }
+
+    boolean advance(ServerLevel level, SkyforgeClusterLake lake, SkyIslandWorldVolumeId owner,
+            SkyforgeExactVolumeBiomeResolver resolver) {
+        if (finished) return true;
+        // Virtual carver reads need only the target. Require the whole margin for live reads.
+        if (index < WIDTH * WIDTH) {
+            var chunk = level.getChunkSource().getChunkNow(22 + index % WIDTH, -4 + index / WIDTH);
+            if (chunk == null) return false;
+            if (!fresh(chunk.getPos())) return true;
+            if (cursor == null) {
+                var generator = (NoiseBasedChunkGenerator) level.getChunkSource().getGenerator();
+                cursor = SkyforgeRuntimePerformanceMetrics.measure("cluster.caveSetup", () ->
+                        new SkyforgeNativeCarverCursor(level, generator, resolver, owner, chunk,
+                                chunk.getPos().getMiddleBlockPosition(222), 202, 244));
+                cursor.captureAirOnly(proposals);
+                // Noise context creation is indivisible. Give it its own service quantum.
+                return false;
+            }
+            long start = System.nanoTime();
+            // Keep native random order, yielding between small batches of source checks.
+            for (int batch = 0; batch < 12 && !cursor.complete(); batch++) {
+                cursor.advance(chunk, 16);
+                if (System.nanoTime() - start >= 4_000_000L) break;
+            }
+            SkyforgeRuntimePerformanceMetrics.recordElapsed("cluster.caveSurvey", System.nanoTime() - start);
+            if (cursor.complete()) {
+                var result = cursor.result();
+                if (result.changedBlocks() != 0 || result.configuredCarvers() == 0) {
+                    throw new IllegalStateException("Invalid native cave survey " + result);
+                }
+                cursor = null;
+                index++;
+            }
+            return false;
+        }
+
+        if (selection != null && !selection.done()) {
+            SkyforgeRuntimePerformanceMetrics.measure("cluster.caveSelect", () -> selection.advance(256));
+            return false;
+        }
+        for (int x = 21; x <= 26; x++) {
+            for (int z = -5; z <= 0; z++) {
+                if (level.getChunkSource().getChunkNow(x, z) == null) return false;
+                if (!fresh(new ChunkPos(x, z))) return true;
+            }
+        }
+        if (pending == null) pending = proposals.iterator();
+        if (pending.hasNext()) {
+            SkyforgeRuntimePerformanceMetrics.measure("cluster.caveShell", () -> filter(level, lake, owner));
+            return false;
+        }
+        if (selection == null) {
+            selection = new Selection(safe,
+                    p -> lake.contains(new BlockPos(p.getX(), SkyforgeClusterLake.Y, p.getZ())));
+            return false;
+        }
+        SkyforgeRuntimePerformanceMetrics.measure("cluster.caveCommit", () -> commit(level, lake, owner));
+        return true;
+    }
+
+    private boolean fresh(ChunkPos pos) {
+        if (SkyforgeNeoForge1211SurfaceStage.clusterGround(pos).isPresent()) return true;
+        if (SkyforgeAutomatedAcceptanceHarness.serverMode()) {
+            throw new IllegalStateException("Missing fresh Basin ground " + pos);
+        }
+        cursor = null;
+        proposals.clear();
+        pending = null;
+        selection = null;
+        safe.clear();
+        finished = true;
+        return false;
+    }
+
+    private void filter(ServerLevel level, SkyforgeClusterLake lake, SkyIslandWorldVolumeId owner) {
+        // Check the real written shell outside the virtual carver read scope.
+        var checked = new java.util.HashMap<BlockPos, Boolean>();
+        Predicate<BlockPos> solid = p -> checked.computeIfAbsent(p, q -> {
+            var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(q)).orElseThrow();
+            if (!ground.owns(owner, q) || lake.contains(q)) return false;
+            var state = level.getBlockState(q);
+            return state.getFluidState().isEmpty() && state.isCollisionShapeFullBlock(level, q);
+        });
+        long start = System.nanoTime();
+        for (int i = 0; i < 96 && pending.hasNext(); i++) {
+            var p = pending.next();
+            if (p.getY() <= SkyforgeClusterLake.Y - 8 - SHELL - 1
+                    && level.getBlockState(p).is(Blocks.STONE) && buffered(p, solid)) safe.add(p);
+            if (System.nanoTime() - start >= 4_000_000L) break;
+        }
+    }
+
+    private void commit(ServerLevel level, SkyforgeClusterLake lake, SkyIslandWorldVolumeId owner) {
+        var plan = new LinkedHashSet<>(selection.best);
+        plan.addAll(selection.passage);
+        if (selection.overlap == 0 || plan.size() < 64 || selection.route.span() < 4) {
+            throw new IllegalStateException("No substantial enclosed cave: proposals=" + proposals.size()
+                    + ", route=" + selection.route + ", retained=" + plan.size());
+        }
+        // No partial save or stale stone replacement across yields. Recheck live terrain
+        // and the entire shell immediately before the bounded, single-tick commit.
+        var seen = new HashSet<BlockPos>();
+        for (var p : plan) {
+            if (!level.getBlockState(p).is(Blocks.STONE) || !buffered(p, q -> {
+                if (!seen.add(q)) return true;
+                var state = level.getBlockState(q);
+                return state.getFluidState().isEmpty() && state.isCollisionShapeFullBlock(level, q);
+            })) throw new IllegalStateException("Basin terrain changed before cave commit at " + p);
+        }
+        var nativeAir = Set.copyOf(plan);
+        plan.addAll(entrance.plan(level, owner, nativeAir));
+        var written = new java.util.LinkedHashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
+        int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+        try {
+            for (var p : plan) {
+                written.put(p, level.getBlockState(p));
+                if (!level.setBlock(p, Blocks.CAVE_AIR.defaultBlockState(), flags)) {
+                    throw new IllegalStateException("Cave write rejected at " + p);
+                }
+            }
+        } catch (RuntimeException failure) {
+            written.forEach((p, state) -> level.setBlock(p, state, flags));
+            cells = Set.of();
+            entrance.restore(new long[0]);
+            throw failure;
+        }
+        cells = nativeAir;
+        lake.setDirty();
+        proposals.clear();
+        pending = null;
+        selection = null;
+        finished = true;
+    }
+
+    static boolean buffered(BlockPos pos, Predicate<BlockPos> solid) {
+        for (int dx = -SHELL; dx <= SHELL; dx++) {
+            for (int dy = -SHELL; dy <= SHELL; dy++) {
+                int span = SHELL - Math.abs(dx) - Math.abs(dy);
+                for (int dz = -span; dz <= span; dz++) {
+                    if (!solid.test(pos.offset(dx, dy, dz))) return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    static Set<BlockPos> largest(Set<BlockPos> candidates) {
+        return select(candidates, p -> false);
+    }
+
+    static Set<BlockPos> select(Set<BlockPos> candidates, Predicate<BlockPos> belowLake) {
+        var selection = new Selection(new LinkedHashSet<>(candidates), belowLake);
+        while (!selection.done()) selection.advance(256);
+        return selection.best;
+    }
+
+    static final class Selection {
+        private final Set<BlockPos> remaining;
+        private final Predicate<BlockPos> belowLake;
+        private final ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+        private Set<BlockPos> component = new LinkedHashSet<>();
+        private Set<BlockPos> best = Set.of();
+        private long overlap;
+        private SkyforgeClusterCaveRoute route = SkyforgeClusterCaveRoute.EMPTY;
+        private Set<BlockPos> passage = Set.of();
+        private int count;
+
+        Selection(Set<BlockPos> remaining, Predicate<BlockPos> belowLake) {
+            this.remaining = remaining;
+            this.belowLake = belowLake;
+        }
+
+        boolean done() {
+            return queue.isEmpty() && remaining.isEmpty();
+        }
+
+        void advance(int budget) {
+            while (budget-- > 0 && !done()) {
+                if (queue.isEmpty()) {
+                    var first = remaining.iterator().next();
+                    remaining.remove(first);
+                    queue.add(first);
+                }
+                var p = queue.remove();
+                component.add(p);
+                for (var d : Direction.values()) {
+                    var next = p.relative(d);
+                    if (remaining.remove(next)) queue.add(next);
+                }
+                if (queue.isEmpty()) {
+                    count++;
+                    if (component.size() <= MAX_COMPONENT) {
+                        long wet = component.size() >= 64 ? component.stream().filter(belowLake).count() : 0;
+                        if (wet > overlap || (wet == overlap && component.size() > best.size())) {
+                            best = component;
+                            overlap = wet;
+                        }
+                        var candidate = SkyforgeClusterCaveRoute.best(component);
+                        if (candidate.betterThan(route)) {
+                            route = candidate;
+                            passage = component;
+                        }
+                    }
+                    component = new LinkedHashSet<>();
+                }
+            }
+        }
+    }
+
+    void verify(ServerLevel level, SkyforgeClusterLake lake) {
+        var parts = new Selection(new LinkedHashSet<>(cells),
+                p -> lake.contains(new BlockPos(p.getX(), SkyforgeClusterLake.Y, p.getZ())));
+        while (!parts.done()) parts.advance(256);
+        var route = parts.route;
+        var retained = new HashSet<>(parts.best);
+        retained.addAll(parts.passage);
+        if (parts.count > 2 || parts.overlap == 0 || route.span() < 4 || !retained.equals(cells)) {
+            throw new IllegalStateException("Invalid Basin components=" + parts.count + ", route=" + route);
+        }
+        long digest = 0xcbf29ce484222325L;
+        int belowLake = 0;
+        int edge = 0;
+        for (long key : saved()) {
+            var pos = BlockPos.of(key);
+            if (!level.getBlockState(pos).is(Blocks.CAVE_AIR) || !buffered(pos, q -> {
+                if (cells.contains(q) || entrance.cut(q)) return true;
+                var state = level.getBlockState(q);
+                return state.getFluidState().isEmpty() && state.isCollisionShapeFullBlock(level, q);
+            })) throw new IllegalStateException("Dry cave or shell lost at " + pos);
+            if (lake.contains(new BlockPos(pos.getX(), SkyforgeClusterLake.Y, pos.getZ()))) belowLake++;
+            if (pos.getX() == 352 || pos.getX() == 415 || pos.getZ() == -64 || pos.getZ() == -1) edge++;
+            digest = (digest ^ key) * 0x100000001b3L;
+        }
+        entrance.verify(level, cells);
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of("caveCells", cells.size(),
+                "caveDigest", Long.toUnsignedString(digest), "caveBelowLake", belowLake,
+                "caveComponents", parts.count, "caveWindowEdge", edge,
+                "caveFloorCells", route.floorCells(), "caveSpan", route.span(),
+                "caveStandingSpace", route.start().toShortString(), "caveRouteEnd", route.end().toShortString()));
+    }
+}

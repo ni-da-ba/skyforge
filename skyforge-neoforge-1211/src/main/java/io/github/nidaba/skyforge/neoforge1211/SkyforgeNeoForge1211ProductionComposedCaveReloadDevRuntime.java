@@ -65,6 +65,12 @@ final class SkyforgeNeoForge1211ProductionComposedCaveReloadDevRuntime {
         var dr40Biomes = SkyforgeDr40ProductionEcologyEvidence.reloadExpectations(expected);
         var dr50 = SkyforgeDr50IntegratedRegionEvidence.reloadExpectation(expected);
         for (var expectation : dr40Biomes) {
+            // The rejoining player can spawn hundreds of blocks from these saved samples.
+            // Load every chunk implicated by biome zoom before querying the world biome,
+            // otherwise an unloaded quart may fall back to the generator's ocean biome.
+            for (var sample : biomeReadCorners(expectation.position())) {
+                level.getChunkAt(sample);
+            }
             if (!level.getBiome(expectation.position()).is(expectation.biome())) {
                 throw new IllegalStateException(
                         "DR-40 reload lost persisted ecology biome at " + expectation.position()
@@ -177,6 +183,12 @@ final class SkyforgeNeoForge1211ProductionComposedCaveReloadDevRuntime {
         return Objects.requireNonNull(
                 properties.getProperty(key),
                 () -> "SF-IMP-0068 expected result missing " + key);
+    }
+
+    static java.util.List<BlockPos> biomeReadCorners(BlockPos p) {
+        // Vanilla samples the quart containing (p - 2) and its positive neighbor on each axis.
+        return java.util.List.of(p.offset(-2, 0, -2), p.offset(-2, 0, 2),
+                p.offset(2, 0, -2), p.offset(2, 0, 2));
     }
 
     record ClientExpectation(

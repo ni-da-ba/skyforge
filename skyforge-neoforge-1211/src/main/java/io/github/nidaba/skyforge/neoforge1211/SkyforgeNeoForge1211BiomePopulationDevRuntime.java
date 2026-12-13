@@ -211,12 +211,12 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     }
 
     private static void reconcileLoadedInteractiveReviewChunks(ServerLevel level, Set<Long> pending, int budget) {
-        boolean waitForLake = SkyforgeClusterLake.enabled(level) && !prepareLake(level);
+        boolean waitForBasin = SkyforgeClusterLake.enabled(level) && !prepareBasin(level);
         ChunkGenerator generator = level.getChunkSource().getGenerator();
         var iterator = pending.iterator();
         while (budget > 0 && iterator.hasNext()) {
             long chunkKey = iterator.next();
-            if (waitForLake && providerProofChunkKeys.contains(chunkKey)) continue;
+            if (waitForBasin && providerProofChunkKeys.contains(chunkKey)) continue;
             if (scannedProofChunks.contains(chunkKey)) {
                 iterator.remove();
                 continue;
@@ -240,9 +240,16 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         }
     }
 
-    private static boolean prepareLake(ServerLevel level) {
+    private static boolean prepareBasin(ServerLevel level) {
         var lake = SkyforgeClusterLake.data(level);
-        if (lake.placed()) return true;
+        if (!lake.placed() && !prepareLake(level, lake)) return false;
+        var volumes = catalog().volumes();
+        var basin = volumes.get(1).id();
+        return SkyforgeRuntimePerformanceMetrics.measure("cluster.cave", () ->
+                lake.cave().advance(level, lake, basin, islandBiomeFieldResolver(volumes.get(0).id(), basin)));
+    }
+
+    private static boolean prepareLake(ServerLevel level, SkyforgeClusterLake lake) {
         var anchor = new ChunkPos(new BlockPos(389, SkyforgeClusterLake.Y, -34));
         if (level.getChunkSource().getChunkNow(anchor.x, anchor.z) == null) return false;
         var basin = catalog().volumes().get(1);
@@ -1462,4 +1469,3 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
 
     }
 }
-

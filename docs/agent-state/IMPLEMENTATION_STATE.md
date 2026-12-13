@@ -1,6 +1,22 @@
 # Skyforge Implementation lane state
 
-## Reviewed cluster and next integration — 2026-12-12
+## West entrance traversal accepted — 2026-12-13
+
+The owner confirmed traversal and ordinary-play plausibility at `cd1facae2` on [#1560](https://github.com/ni-da-ba/skyforge/pull/1560). The externally visible regularity of the descent in spectator mode is a deferred comparison point. [Server checks](https://github.com/ni-da-ba/skyforge/actions/runs/49092115453) measured 433 added air cells and a 73-step route from (344,264,-5) to (381,230,-41) across restart, retaining the native cave, lake and biome digests. Keep the authored route as the control. For automatic selection, check the lower boundary as well as the surface, require dry footing and reversible access, and allow no entrance where the shell cannot support one. General placement and lighting quality remain unproved.
+
+## Basin passage — 2026-12-13
+
+[Server evidence](https://github.com/ni-da-ba/skyforge/actions/runs/49081785543) at `779c7be30` found two enclosed components totaling 434 cells, digest 7347758222772247587. The passage connects (370,225,-29) to (381,230,-41) with 74 reachable standing positions and horizontal Manhattan span 23. No cells touch the survey edge. This graph assumes cardinal movement and one-block jumps with clearance. It does not prove player traversal. Keep the 68 submerged-footprint cells dry. Survey access against real slopes and water before permitting an intentional entrance. Keep cursor setup separate from native starts and retain the bounded atomic write for this fixture.
+
+## Dry Basin cavity — 2026-12-13
+
+[Draft #1560](https://github.com/ni-da-ba/skyforge/pull/1560) builds on the accepted lake. [Initial survey](https://github.com/ni-da-ba/skyforge/actions/runs/49073789844) retained the largest enclosed component, 366 cells but none below the pool. [Overlap selection](https://github.com/ni-da-ba/skyforge/actions/runs/49074746856) at `7e043031a` retained a separate 68-cell native component entirely beneath the lake with standing space at (401, 230, -30). Air digest 6676681443942899012 and the lake and stored biome digests survived restart. This proves a dry interior only. Before expanding beyond the fixture, bound the final connectivity and write cost and measure traversable space and window clipping.
+
+## Basin lake and cave integration — 2026-12-12
+
+Owner passed the visual lake placement and vegetation check on [#1559](https://github.com/ni-da-ba/skyforge/pull/1559), seed 592850352. [Two server boots](https://github.com/ni-da-ba/skyforge/actions/runs/49065702634) retained 3,410 static sources in 847 columns at Y260 with mask digest 6091916317942435462 and exposed biome digest 16969913353869300424. Visual underside and player breaches were not independently checked. Preserve both digests when introducing a dry internal native cave before vegetation. Protect confirmed terrain shell and avoid replay on saved chunks. This branch stack does not supersede the general hydrology contracts.
+
+## Earlier cluster review — 2026-12-12
 
 The owner accepted [#1556](https://github.com/ni-da-ba/skyforge/pull/1556) at `6f6c2d32a`. Vegetation and perceived performance improved. The [two-boot server check](https://github.com/ni-da-ba/skyforge/actions/runs/49044252982) matched 3,455 exposed biome samples. Keep this fixed Massif/Basin cluster as the integration baseline. Survey provider water against confirmed pre-decoration ground before considering placement. A height depression cannot establish solid walls, underfloor safety, fluid containment or excavation permission.
 

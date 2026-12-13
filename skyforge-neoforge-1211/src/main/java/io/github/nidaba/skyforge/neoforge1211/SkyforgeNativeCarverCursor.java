@@ -85,6 +85,12 @@ final class SkyforgeNativeCarverCursor {
     private int sourceDz = -VANILLA_SOURCE_RADIUS_CHUNKS;
     private int carverIndex;
     private boolean complete;
+    private java.util.Set<BlockPos> airProposals;
+
+    void captureAirOnly(java.util.Set<BlockPos> proposals) {
+        if (startChecks != 0) throw new IllegalStateException("carver already started");
+        airProposals = Objects.requireNonNull(proposals);
+    }
     private SkyforgeNativeCarverRunner.Result result;
 
     private int startChecks;
@@ -241,6 +247,7 @@ final class SkyforgeNativeCarverCursor {
                             level, volumeId, targetMinimumY, targetMaximumY)) {
                 domain.requireActive();
                 execution.requireActive();
+                if (airProposals != null) execution.captureAirOnly(airProposals);
                 vertical.requireActive();
 
                 carveCalls++;

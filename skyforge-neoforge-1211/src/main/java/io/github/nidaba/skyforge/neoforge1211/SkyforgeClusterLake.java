@@ -22,6 +22,11 @@ final class SkyforgeClusterLake extends SavedData {
     private static final Factory<SkyforgeClusterLake> FACTORY =
             new Factory<>(SkyforgeClusterLake::new, SkyforgeClusterLake::load);
     private Set<Long> cells = Set.of();
+    private final SkyforgeClusterCave cave = new SkyforgeClusterCave();
+
+    SkyforgeClusterCave cave() {
+        return cave;
+    }
     private int fenced;
 
     static boolean enabled(ServerLevel level) {
@@ -57,12 +62,16 @@ final class SkyforgeClusterLake extends SavedData {
             throw new IllegalStateException("Invalid persisted Basin lake");
         }
         lake.cells = Set.copyOf(positions);
+        lake.cave.restore(tag.getLongArray("dryCave"));
+        lake.cave.entrance.restore(tag.getLongArray("westEntrance"));
         return lake;
     }
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putLongArray("cells", cells.stream().mapToLong(Long::longValue).sorted().toArray());
+        tag.putLongArray("dryCave", cave.saved());
+        tag.putLongArray("westEntrance", cave.entrance.saved());
         return tag;
     }
 
@@ -127,6 +136,7 @@ final class SkyforgeClusterLake extends SavedData {
         var anchor = new BlockPos(389, Y, -34);
         Fluids.WATER.tick(level, anchor, level.getFluidState(anchor));
         if (fenced <= before || surface != 847) throw new IllegalStateException("Basin lake tick fence failed");
+        cave.verify(level, this);
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("lakeCells", cells.size(),
                 "lakeSurface", surface, "lakeDigest", Long.toUnsignedString(digest), "lakeTickFenced", true));
     }
