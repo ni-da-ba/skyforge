@@ -150,7 +150,7 @@ verify_server_result "$server_result"
 verify_full_surface_coverage "$server_result"
 if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   grep -Eq '^perf\.cluster\.vegetationGroundQueries\.samples=[1-9][0-9]*$' "$server_result"
-  for stage in Survey Shell Select Commit; do
+  for stage in Setup Survey Shell Select Commit; do
     grep -Eq "^perf\.cluster\.cave${stage}\.calls=[1-9][0-9]*$" "$server_result"
   done
   grep -Eq '^forestLogColumnsAtSurface=[1-9][0-9]*$' "$server_result"

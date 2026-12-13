@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Basin passage — 2026-12-13
+
+[Server evidence](https://github.com/ni-da-ba/skyforge/actions/runs/49081785543) at `779c7be30` found two enclosed components totaling 434 cells, digest 7347758222772247587. The passage connects (370,225,-29) to (381,230,-41) with 74 reachable standing positions and horizontal Manhattan span 23. No cells touch the survey edge. This graph assumes cardinal movement and one-block jumps with clearance. It does not prove player traversal. Keep the 68 submerged-footprint cells dry. Survey access against real slopes and water before permitting an intentional entrance. Keep cursor setup separate from native starts and retain the bounded atomic write for this fixture.
+
 ## Dry Basin cavity — 2026-12-13
 
 [Draft #1560](https://github.com/ni-da-ba/skyforge/pull/1560) builds on the accepted lake. [Initial survey](https://github.com/ni-da-ba/skyforge/actions/runs/49073789844) retained the largest enclosed component, 366 cells but none below the pool. [Overlap selection](https://github.com/ni-da-ba/skyforge/actions/runs/49074746856) at `7e043031a` retained a separate 68-cell native component entirely beneath the lake with standing space at (401, 230, -30). Air digest 6676681443942899012 and the lake and stored biome digests survived restart. This proves a dry interior only. Before expanding beyond the fixture, bound the final connectivity and write cost and measure traversable space and window clipping.

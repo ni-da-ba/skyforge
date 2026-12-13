@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Basin passage — 2026-12-13
+
+[Two server boots](https://github.com/ni-da-ba/skyforge/actions/runs/49081785543) retained the original under-lake pocket and a separate 366-cell native passage. A floor connectivity check found 74 linked standing positions. The next question is safe surface access to the passage. No exterior entrance, natural flow or interactive traversal is established.
+
 ## Basin cavity in progress — 2026-12-13
 
 The [cluster server check](https://github.com/ni-da-ba/skyforge/actions/runs/49074746856) on [#1560](https://github.com/ni-da-ba/skyforge/pull/1560) retained one dry 68-cell cavity beneath the accepted lake across restart. The next integration risk is traversable continuity under a protected shell. This is a bounded native carving experiment, with no entrance, aquifer or general cave rollout.

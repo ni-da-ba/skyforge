@@ -34,8 +34,9 @@ In creative flight, use `/tp @s 389 320 -34 0 90` and allow the surrounding chun
 Check for a level pool between the hills at Y260 with terrestrial vegetation on land.
 The fixed seed matters. Existing saves are not upgraded for this experiment.
 
-The first cave experiment uses native carvers in a bounded part of Basin. It intentionally
-has no entrance. Use spectator mode and the current cluster server check's
+The cave experiment uses native carvers in a bounded part of Basin. It retains the dry
+under-lake pocket and a separate passage. Neither has a surface entrance. Use spectator
+mode and the current cluster server check's
 `caveStandingSpace` coordinates to inspect the dry cavity. Verify the roof separates
 it from the lake and look for accidental exposure to the void. The Massif remains a control.
 This does not exercise aquifers, player breaches, general drainage or other seeds.

@@ -44,26 +44,19 @@ final class SkyforgeClusterCave {
     boolean advance(ServerLevel level, SkyforgeClusterLake lake, SkyIslandWorldVolumeId owner,
             SkyforgeExactVolumeBiomeResolver resolver) {
         if (finished) return true;
-        // Only survey already loaded, freshly written chunks. Keep the margin for shell checks.
-        for (int x = 21; x <= 26; x++) {
-            for (int z = -5; z <= 0; z++) {
-                if (level.getChunkSource().getChunkNow(x, z) == null) return false;
-                if (SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(x, z)).isEmpty()) {
-                    if (SkyforgeAutomatedAcceptanceHarness.serverMode()) {
-                        throw new IllegalStateException("Missing fresh Basin ground " + x + "," + z);
-                    }
-                    finished = true;
-                    return true;
-                }
-            }
-        }
+        // Virtual carver reads need only the target. Require the whole margin for live reads.
         if (index < WIDTH * WIDTH) {
             var chunk = level.getChunkSource().getChunkNow(22 + index % WIDTH, -4 + index / WIDTH);
+            if (chunk == null) return false;
+            if (!fresh(chunk.getPos())) return true;
             if (cursor == null) {
                 var generator = (NoiseBasedChunkGenerator) level.getChunkSource().getGenerator();
-                cursor = new SkyforgeNativeCarverCursor(level, generator, resolver, owner, chunk,
-                        chunk.getPos().getMiddleBlockPosition(222), 202, 244);
+                cursor = SkyforgeRuntimePerformanceMetrics.measure("cluster.caveSetup", () ->
+                        new SkyforgeNativeCarverCursor(level, generator, resolver, owner, chunk,
+                                chunk.getPos().getMiddleBlockPosition(222), 202, 244));
                 cursor.captureAirOnly(proposals);
+                // Noise context creation is indivisible. Give it its own service quantum.
+                return false;
             }
             long start = System.nanoTime();
             // Keep native random order, yielding between small batches of source checks.
@@ -83,19 +76,42 @@ final class SkyforgeClusterCave {
             return false;
         }
 
+        if (selection != null && !selection.done()) {
+            SkyforgeRuntimePerformanceMetrics.measure("cluster.caveSelect", () -> selection.advance(256));
+            return false;
+        }
+        for (int x = 21; x <= 26; x++) {
+            for (int z = -5; z <= 0; z++) {
+                if (level.getChunkSource().getChunkNow(x, z) == null) return false;
+                if (!fresh(new ChunkPos(x, z))) return true;
+            }
+        }
         if (pending == null) pending = proposals.iterator();
         if (pending.hasNext()) {
             SkyforgeRuntimePerformanceMetrics.measure("cluster.caveShell", () -> filter(level, lake, owner));
             return false;
         }
-        if (selection == null) selection = new Selection(safe,
-                p -> lake.contains(new BlockPos(p.getX(), SkyforgeClusterLake.Y, p.getZ())));
-        if (!selection.done()) {
-            SkyforgeRuntimePerformanceMetrics.measure("cluster.caveSelect", () -> selection.advance(256));
+        if (selection == null) {
+            selection = new Selection(safe,
+                    p -> lake.contains(new BlockPos(p.getX(), SkyforgeClusterLake.Y, p.getZ())));
             return false;
         }
         SkyforgeRuntimePerformanceMetrics.measure("cluster.caveCommit", () -> commit(level, lake));
         return true;
+    }
+
+    private boolean fresh(ChunkPos pos) {
+        if (SkyforgeNeoForge1211SurfaceStage.clusterGround(pos).isPresent()) return true;
+        if (SkyforgeAutomatedAcceptanceHarness.serverMode()) {
+            throw new IllegalStateException("Missing fresh Basin ground " + pos);
+        }
+        cursor = null;
+        proposals.clear();
+        pending = null;
+        selection = null;
+        safe.clear();
+        finished = true;
+        return false;
     }
 
     private void filter(ServerLevel level, SkyforgeClusterLake lake, SkyIslandWorldVolumeId owner) {
