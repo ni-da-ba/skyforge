@@ -89,11 +89,15 @@ verify_server_result() {
     grep -Fxq 'lakeDigest=6091916317942435462' "$result"
     grep -Eq '^caveCells=[1-9][0-9]*$' "$result"
     grep -Eq '^caveBelowLake=[1-9][0-9]*$' "$result"
-    grep -Fxq 'caveDigest=7347758222772247587' "$result"
+    grep -Fxq 'caveSource=provider' "$result"
+    grep -Fxq 'caveDigest=13992276893674801117' "$result"
+    grep -Fxq 'caveEntranceDigest=3292632001923525948' "$result"
+    grep -Fxq 'caveProviderShift=200' "$result"
+    grep -Fxq 'caveWindowEdge=0' "$result"
+    grep -Eq '^caveSpan=(1[2-9]|[2-9][0-9]|[1-9][0-9]{2,})$' "$result"
     grep -Eq '^caveEntranceSteps=[1-9][0-9]+$' "$result"
     grep -Eq '^caveEntranceCells=[1-9][0-9]*$' "$result"
-    grep -Eq '^caveSpan=([4-9]|[1-9][0-9]+)$' "$result"
-    grep -Eq '^caveComponents=[12]$' "$result"
+    grep -Fxq 'caveComponents=2' "$result"
     grep -E '^cave' "$result" | sort
     grep -E '^(forest|shrubland)SurfaceBiome[A-Za-z]+=' "$result" | sort
     # The regression only appeared above raised terrain. Both islands must still

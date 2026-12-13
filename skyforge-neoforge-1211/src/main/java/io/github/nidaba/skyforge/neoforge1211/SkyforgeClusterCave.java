@@ -19,7 +19,19 @@ import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 final class SkyforgeClusterCave {
     private static final int WIDTH = 4;
     private static final int SHELL = 3;
-    private static final int MAX_COMPONENT = 768;
+    static final int MAX_COMPONENT = 768;
+    static final int MAX_Y = SkyforgeClusterLake.Y - 8 - SHELL - 1;
+    private SkyforgeClusterProviderPassage search;
+    private SkyforgeClusterProviderPassage.Option option;
+    private Integer providerShift;
+
+    Integer providerShift() {
+        return providerShift;
+    }
+
+    void restoreShift(int shift) {
+        providerShift = shift;
+    }
     final SkyforgeClusterEntrance entrance = new SkyforgeClusterEntrance();
     private SkyforgeClusterSlopeSearch slopes;
 
@@ -106,11 +118,35 @@ final class SkyforgeClusterCave {
             if (selection.route.span() < 4 || selection.overlap == 0 || selection.passage == selection.best) {
                 throw new IllegalStateException("Expected distinct protected pool and traversable passage");
             }
-            slopes = new SkyforgeClusterSlopeSearch(selection.route, selection.passage, selection.best, 21 * 16, -5 * 16);
+            if (search == null) {
+                search = new SkyforgeClusterProviderPassage(
+                        SkyforgeClusterProviderCaveSurvey.basin(level, owner), selection.best);
+            }
+            if (!SkyforgeRuntimePerformanceMetrics.measure("cluster.providerPassage",
+                    () -> search.advance(level, owner, lake))) return false;
+            option = search.best();
+            search = null;
+            if (option != null) {
+                SkyforgeAutomatedAcceptanceHarness.record(Map.of("providerCandidate", option.route().toString(),
+                        "providerCandidateShift", option.shift()));
+            }
+            slopes = new SkyforgeClusterSlopeSearch(option == null ? selection.route : option.route(),
+                    option == null ? selection.passage : option.air(), selection.best, 21 * 16, -5 * 16);
         }
         if (!SkyforgeRuntimePerformanceMetrics.measure("cluster.slopeSearch",
-                () -> slopes.advance(level, owner, lake, entrance))) return false;
+                () -> slopes.advance(level, owner, lake, entrance, option != null))) return false;
+        if (option != null) {
+            if (!slopes.found()) {
+                option = null;
+                slopes = new SkyforgeClusterSlopeSearch(selection.route, selection.passage, selection.best,
+                        21 * 16, -5 * 16);
+                return false;
+            }
+            selection.route = option.route();
+            selection.passage = option.air();
+        }
         SkyforgeRuntimePerformanceMetrics.measure("cluster.caveCommit", () -> commit(level, lake, owner));
+        option = null;
         slopes = null;
         return true;
     }
@@ -141,7 +177,7 @@ final class SkyforgeClusterCave {
         long start = System.nanoTime();
         for (int i = 0; i < 96 && pending.hasNext(); i++) {
             var p = pending.next();
-            if (p.getY() <= SkyforgeClusterLake.Y - 8 - SHELL - 1
+            if (p.getY() <= MAX_Y
                     && level.getBlockState(p).is(Blocks.STONE) && buffered(p, solid)) safe.add(p);
             if (System.nanoTime() - start >= 4_000_000L) break;
         }
@@ -182,6 +218,7 @@ final class SkyforgeClusterCave {
             throw failure;
         }
         cells = nativeAir;
+        if (option != null) providerShift = option.shift();
         lake.setDirty();
         proposals.clear();
         pending = null;
@@ -289,6 +326,8 @@ final class SkyforgeClusterCave {
             digest = (digest ^ key) * 0x100000001b3L;
         }
         entrance.verify(level, cells);
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of("caveProviderShift", providerShift == null ? "none" : providerShift.toString(),
+                "caveSource", providerShift == null ? "carver" : "provider"));
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("caveCells", cells.size(),
                 "caveDigest", Long.toUnsignedString(digest), "caveBelowLake", belowLake,
                 "caveComponents", parts.count, "caveWindowEdge", edge,

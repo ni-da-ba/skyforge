@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Basin provider passage trial — 2026-12-13
+
+Test a bounded noise passage with automatic access on a fresh cluster. Preserve the carver pocket beneath the lake and the prior passage as a fallback. Human review of the resulting walk is pending.
+
 ## Provider cave investigation — 2026-12-13
 
 Measure how much noise-generated passage geometry fits the reviewed Massif and Basin before deciding whether to add a second source of cave shapes. Keep automatic access and the existing native carver as controls. The survey changes no world blocks or save format.
