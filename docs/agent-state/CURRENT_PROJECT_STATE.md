@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Basin passage continuation — 2026-12-13
+
+Follow the reviewed passage into adjacent dry provider geometry while preserving its entrance, first chamber and sealed lake pocket. Check the new walk and the Forest together in the next fresh client review.
+
 ## Basin provider passage trial — 2026-12-13
 
 The owner accepted the provider cave and its connection on #1563. The descent still feels stair-like. Revisit its shape separately. Forest vegetation was largely missing after switching worlds in the same client. Verify world isolation before extending the cluster.

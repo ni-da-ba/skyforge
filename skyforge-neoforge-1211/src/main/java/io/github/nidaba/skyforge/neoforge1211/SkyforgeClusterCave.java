@@ -43,6 +43,21 @@ final class SkyforgeClusterCave {
     private Selection selection;
     private final Set<BlockPos> proposals = new LinkedHashSet<>();
     private Set<BlockPos> cells = Set.of();
+    private Set<BlockPos> extension = Set.of();
+    private Set<BlockPos> proposedExtension;
+
+    long[] savedExtension() {
+        return extension.stream().mapToLong(BlockPos::asLong).sorted().toArray();
+    }
+
+    void restoreExtension(long[] keys) {
+        var restored = new HashSet<BlockPos>();
+        for (long key : keys) restored.add(BlockPos.of(key));
+        if (restored.size() > MAX_COMPONENT || !cells.containsAll(restored)) {
+            throw new IllegalStateException("Invalid saved Basin extension");
+        }
+        extension = Set.copyOf(restored);
+    }
     private int index;
     private SkyforgeNativeCarverCursor cursor;
     private boolean finished;
@@ -125,7 +140,7 @@ final class SkyforgeClusterCave {
             if (!SkyforgeRuntimePerformanceMetrics.measure("cluster.providerPassage",
                     () -> search.advance(level, owner, lake))) return false;
             option = search.best();
-            search = null;
+            if (option == null) search = null;
             if (option != null) {
                 SkyforgeAutomatedAcceptanceHarness.record(Map.of("providerCandidate", option.route().toString(),
                         "providerCandidateShift", option.shift()));
@@ -133,20 +148,28 @@ final class SkyforgeClusterCave {
             slopes = new SkyforgeClusterSlopeSearch(option == null ? selection.route : option.route(),
                     option == null ? selection.passage : option.air(), selection.best, 21 * 16, -5 * 16);
         }
-        if (!SkyforgeRuntimePerformanceMetrics.measure("cluster.slopeSearch",
+        if (proposedExtension == null && !SkyforgeRuntimePerformanceMetrics.measure("cluster.slopeSearch",
                 () -> slopes.advance(level, owner, lake, entrance, option != null))) return false;
         if (option != null) {
             if (!slopes.found()) {
                 option = null;
+                search = null;
                 slopes = new SkyforgeClusterSlopeSearch(selection.route, selection.passage, selection.best,
                         21 * 16, -5 * 16);
                 return false;
             }
             selection.route = option.route();
             selection.passage = option.air();
+            if (proposedExtension == null) {
+                proposedExtension = SkyforgeRuntimePerformanceMetrics.measure("cluster.caveExtension",
+                        () -> search.continuation(option));
+                search = null;
+                return false;
+            }
         }
         SkyforgeRuntimePerformanceMetrics.measure("cluster.caveCommit", () -> commit(level, lake, owner));
         option = null;
+        proposedExtension = null;
         slopes = null;
         return true;
     }
@@ -186,6 +209,18 @@ final class SkyforgeClusterCave {
     private void commit(ServerLevel level, SkyforgeClusterLake lake, SkyIslandWorldVolumeId owner) {
         var plan = new LinkedHashSet<>(selection.best);
         plan.addAll(selection.passage);
+        Set<BlockPos> accepted = Set.of();
+        if (option != null && !proposedExtension.isEmpty()) {
+            var reach = SkyforgeClusterCaveContinuation.measure(selection.passage, proposedExtension,
+                    selection.route.start());
+            boolean compatible = entrance.admitsExtension(plan, proposedExtension);
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of("extensionProposed", proposedExtension.size(),
+                    "extensionReach", String.valueOf(reach), "extensionCompatible", compatible));
+            if (reach != null && reach.depth() >= 8 && compatible) {
+                accepted = Set.copyOf(proposedExtension);
+                plan.addAll(accepted);
+            }
+        }
         if (selection.overlap == 0 || plan.size() < 64 || selection.route.span() < 4) {
             throw new IllegalStateException("No substantial enclosed cave: proposals=" + proposals.size()
                     + ", route=" + selection.route + ", retained=" + plan.size());
@@ -218,6 +253,7 @@ final class SkyforgeClusterCave {
             throw failure;
         }
         cells = nativeAir;
+        extension = accepted;
         if (option != null) providerShift = option.shift();
         lake.setDirty();
         proposals.clear();
@@ -302,16 +338,19 @@ final class SkyforgeClusterCave {
     }
 
     void verify(ServerLevel level, SkyforgeClusterLake lake) {
-        var parts = new Selection(new LinkedHashSet<>(cells),
+        var baseline = new LinkedHashSet<>(cells);
+        baseline.removeAll(extension);
+        var parts = new Selection(new LinkedHashSet<>(baseline),
                 p -> lake.contains(new BlockPos(p.getX(), SkyforgeClusterLake.Y, p.getZ())));
         while (!parts.done()) parts.advance(256);
         var route = parts.route;
         var retained = new HashSet<>(parts.best);
         retained.addAll(parts.passage);
-        if (parts.count > 2 || parts.overlap == 0 || route.span() < 4 || !retained.equals(cells)) {
+        if (parts.count > 2 || parts.overlap == 0 || route.span() < 4 || !retained.equals(baseline)) {
             throw new IllegalStateException("Invalid Basin components=" + parts.count + ", route=" + route);
         }
         long digest = 0xcbf29ce484222325L;
+        long control = digest;
         int belowLake = 0;
         int edge = 0;
         for (long key : saved()) {
@@ -324,8 +363,25 @@ final class SkyforgeClusterCave {
             if (lake.contains(new BlockPos(pos.getX(), SkyforgeClusterLake.Y, pos.getZ()))) belowLake++;
             if (pos.getX() == 352 || pos.getX() == 415 || pos.getZ() == -64 || pos.getZ() == -1) edge++;
             digest = (digest ^ key) * 0x100000001b3L;
+            if (baseline.contains(pos)) control = (control ^ key) * 0x100000001b3L;
         }
         entrance.verify(level, cells);
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of("caveControlDigest", Long.toUnsignedString(control),
+                "caveExtensionCells", extension.size()));
+        if (!extension.isEmpty()) {
+            for (var p : extension) {
+                if (!buffered(p, q -> !parts.best.contains(q))) {
+                    throw new IllegalStateException("Extension approaches the sealed pocket");
+                }
+            }
+            var reach = SkyforgeClusterCaveContinuation.measure(parts.passage, extension, route.start());
+            if (reach == null || reach.depth() < 8 || entrance.walkTo(cells, reach.end()) < 1) {
+                throw new IllegalStateException("Lost provider continuation");
+            }
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of("caveExtensionEnd", reach.end().toShortString(),
+                    "caveExtensionDepth", reach.depth(), "caveExtensionFloors", reach.floors(),
+                    "caveExtensionSteps", entrance.walkTo(cells, reach.end())));
+        }
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("caveProviderShift", providerShift == null ? "none" : providerShift.toString(),
                 "caveSource", providerShift == null ? "carver" : "provider"));
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("caveCells", cells.size(),

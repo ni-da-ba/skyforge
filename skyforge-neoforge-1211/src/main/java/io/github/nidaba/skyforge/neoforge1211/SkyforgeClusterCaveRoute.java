@@ -29,7 +29,7 @@ record SkyforgeClusterCaveRoute(BlockPos start, BlockPos end, int span, int floo
         return -1;
     }
 
-    private static void expand(Set<BlockPos> air, Set<BlockPos> feet, ArrayDeque<BlockPos> queue, BlockPos p) {
+    static void expand(Set<BlockPos> air, Set<BlockPos> feet, ArrayDeque<BlockPos> queue, BlockPos p) {
         for (var d : Direction.Plane.HORIZONTAL) {
             var next = p.relative(d);
             if (feet.remove(next)) queue.add(next);

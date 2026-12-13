@@ -21,6 +21,7 @@ final class SkyforgeClusterProviderPassage {
     private final SkyforgeClusterProviderCaveSurvey.Window window;
     private final Set<BlockPos> pocket;
     private final Set<BlockPos> eligible = new LinkedHashSet<>();
+    private final HashMap<Integer, Set<BlockPos>> windows = new HashMap<>();
     private final HashMap<BlockPos, Boolean> checked = new HashMap<>();
     private final ArrayList<Option> options = new ArrayList<>();
     private int offset = 16;
@@ -58,6 +59,7 @@ final class SkyforgeClusterProviderPassage {
             return false;
         }
         if (!eligible.isEmpty()) {
+            windows.computeIfAbsent(shift, ignored -> Set.copyOf(eligible));
             var patch = take(eligible);
             var route = SkyforgeClusterCaveRoute.best(patch);
             if (route.span() >= 12 && route.floorCells() >= 24) options.add(new Option(patch, route, shift));
@@ -72,6 +74,11 @@ final class SkyforgeClusterProviderPassage {
     Option best() {
         return options.stream().max(Comparator.comparingInt((Option o) -> o.route.span())
                 .thenComparingInt(o -> o.route.floorCells())).orElse(null);
+    }
+
+    Set<BlockPos> continuation(Option option) {
+        return SkyforgeClusterCaveContinuation.grow(option.air(), option.route().start(),
+                windows.get(option.shift()), SkyforgeClusterCave.MAX_COMPONENT);
     }
 
     static void collect(SkyforgeClusterProviderCaveSurvey.Sample sample, int i, int shift,

@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Basin passage continuation — 2026-12-13
+
+Extend along connected provider floors at the selected shift, up to 768 additional blocks. Keep complete dry columns. Require eight steps beyond the original reachable floor and verify the path from daylight on reopen. The original cave and entrance hashes remain controls. Preserve existing saves. This tests a continuous passage within one window. Separate cave connections and entrance reshaping remain open.
+
 ## Cluster world isolation — 2026-12-13
 
 Owner review of #1563 at fec5df2ea found the provider cave natural and the connection plausible. The descent still feels stair-like. The client opened a vanilla world before the cluster. The saved Forest had very few tree palettes while the Basin retained its vegetation. Preflight could run in a foreign world and retire Forest work without fresh Skyforge ground. Coordinate queues, completion and ground caches survived shutdown. Restrict preflight to the Skyforge generator and clear world state on server stop. The fixed cluster reopen check now requires trunks in at least half the Forest footprint. A fresh dedicated server alone cannot reproduce title-screen transitions. Existing saves are never redecorated.
