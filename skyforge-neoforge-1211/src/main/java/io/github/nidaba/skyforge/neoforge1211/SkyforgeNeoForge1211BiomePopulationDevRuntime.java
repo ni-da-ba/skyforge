@@ -105,9 +105,9 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     private static int providerBiomePreflightLastReportedPercent = -1;
     private static boolean providerBiomePreflightInitialized;
     private static boolean providerSpawnCandidateScanStarted;
-    private static final Aggregate lowerAggregate = new Aggregate();
-    private static final Aggregate upperAggregate = new Aggregate();
-    private static final SkyforgeNativeSurfacePopulationCoordinator surfaceEcologyCoordinator =
+    private static Aggregate lowerAggregate = new Aggregate();
+    private static Aggregate upperAggregate = new Aggregate();
+    private static SkyforgeNativeSurfacePopulationCoordinator surfaceEcologyCoordinator =
             new SkyforgeNativeSurfacePopulationCoordinator();
     private static AutoCloseable persistentBinding;
     private static boolean proofComplete;
@@ -116,6 +116,52 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     private static boolean warmupProofFootprintReconciled;
     private static BlockPos providerReviewSpawn;
     private static ResourceKey<Biome> upperIslandBiomeFieldSampleKey;
+
+    // The review launcher survives a return to the title screen. Work keyed only by
+    // chunk coordinates, including completed native phases, belongs to one server.
+    @SubscribeEvent
+    static synchronized void onClusterStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
+        if (!enabled() || !alphaClusterReview()) return;
+        resetClusterWorld();
+    }
+
+    static synchronized void resetClusterWorld() {
+        scannedProofChunks.clear();
+        reviewBiomeChunksPending.clear();
+        reviewCatchup.clear();
+        presentedReviewBiomeChunks.clear();
+        islandBiomeFieldCandidateProofChunks.clear();
+        forestProofChunkKeys.clear();
+        providerProofChunkKeys.clear();
+        islandBiomeFieldChunkKeys.clear();
+        islandBiomeFieldColumnDistribution.clear();
+        providerBiomeSourceColumnDistribution.clear();
+        providerBiomePreflightDistribution.clear();
+        providerBiomePreflightSurfaceSamples = 0;
+        providerBiomePreflightTargetSamples = 0;
+        providerBiomeSourceFieldMismatches = 0;
+        providerBiomeSourceClass = "not-sampled";
+        providerBiomeSourcePossibleBiomes = List.of();
+        eligibleProofChunks.clear();
+        providerSpawnCandidates.clear();
+        providerBiomePreflightPoints = List.of();
+        providerSpawnCandidateChunkKeys = List.of();
+        providerBiomePreflightCursor = 0;
+        providerSpawnCandidateCursor = 0;
+        providerBiomePreflightLastReportedPercent = -1;
+        providerBiomePreflightInitialized = false;
+        providerSpawnCandidateScanStarted = false;
+        lowerAggregate = new Aggregate();
+        upperAggregate = new Aggregate();
+        surfaceEcologyCoordinator = new SkyforgeNativeSurfacePopulationCoordinator();
+        proofComplete = false;
+        acceptanceCompletionRequested = false;
+        providerWarmupPrepared = false;
+        warmupProofFootprintReconciled = false;
+        providerReviewSpawn = null;
+        upperIslandBiomeFieldSampleKey = null;
+        SkyforgeNeoForge1211SurfaceStage.clearClusterGround();
+    }
 
     /**
      * Finds every occupied surface chunk on both islands and locates a provider-biome spawn before
@@ -135,6 +181,11 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             return;
         }
 
+        // Non-Skyforge worlds have no owned ground. Reconciling them would retire
+        // every loaded chunk as an old save and move the unrelated world's spawn.
+        if (alphaClusterReview() && !(level.getChunkSource().getGenerator() instanceof SkyforgeNoiseBasedChunkGenerator)) {
+            return;
+        }
         try {
             requireTectonicProviderStack();
             if (!SkyforgeRuntimePerformanceMetrics.measure(
@@ -527,6 +578,14 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
 
         boolean lowerTreeEvidence = lowerLogBlocks > 0 && lowerLeafBlocks > 0;
         boolean upperTreeEvidence = upperLogBlocks > 0 && upperLeafBlocks > 0;
+        // This fixed cluster normally reopens with trunks in 96 of 133 Forest chunks.
+        // A handful of decorated chunks is insufficient evidence of island coverage.
+        if (alphaClusterReview() && lowerLogChunks * 2 < forestProofChunkKeys.size()) {
+            SkyforgeAutomatedAcceptanceHarness.fail(level.getServer(),
+                    "Forest trunk coverage below half the review footprint: " + lowerLogChunks
+                            + "/" + forestProofChunkKeys.size());
+            return;
+        }
         if (scannedChunks != forestProofChunkKeys.size() + providerProofChunkKeys.size()
                 || !lowerTreeEvidence || !upperTreeEvidence) {
             SkyforgeAutomatedAcceptanceHarness.fail(

@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Cluster world isolation — 2026-12-13
+
+Owner review of #1563 at fec5df2ea found the provider cave natural and the connection plausible. The descent still feels stair-like. The client opened a vanilla world before the cluster. The saved Forest had very few tree palettes while the Basin retained its vegetation. Preflight could run in a foreign world and retire Forest work without fresh Skyforge ground. Coordinate queues, completion and ground caches survived shutdown. Restrict preflight to the Skyforge generator and clear world state on server stop. The fixed cluster reopen check now requires trunks in at least half the Forest footprint. A fresh dedicated server alone cannot reproduce title-screen transitions. Existing saves are never redecorated.
+
 ## Basin provider passage trial — 2026-12-13
 
 [Two boots on #1563](https://github.com/ni-da-ba/skyforge/actions/runs/49159235530) confirmed the median shift of 200, a floor span of 32, 100 connected floor cells and a 76-step modeled walk. The passage and sealed pocket total 835 cells. Lake and biome digests match #1562. The bounded patch can end abruptly inside a wider source cavern. Inspect this visually before generalizing.

@@ -995,6 +995,11 @@ public final class SkyforgeNeoForge1211SurfaceStage {
         QUALIFIED_ONLY
     }
 
+    static void clearClusterGround() {
+        var binding = ACTIVE.get();
+        if (binding != null && binding.clusterGround() != null) binding.clusterGround().clear();
+    }
+
     static Optional<SkyforgeClusterGround> clusterGround(ChunkPos pos) {
         var binding = ACTIVE.get();
         return binding == null || binding.clusterGround() == null
