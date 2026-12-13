@@ -73,13 +73,41 @@ final class SkyforgePopulationExecutionStage {
             throw new IllegalStateException("population execution requires an active Skyforge runtime binding");
         }
 
-        Predicate<BlockPos> ownerSolid = position -> SkyforgeNeoForge1211SurfaceStage.isSolidOwnedBy(
+        var ground = vegetationGround(operation);
+        Predicate<BlockPos> ownerSolid = position -> {
+            if (ground.isPresent()) {
+                var snapshot = originChunkContains(operation, position) ? ground
+                        : SkyforgeNeoForge1211SurfaceStage.clusterGround(
+                                new net.minecraft.world.level.ChunkPos(position));
+                if (snapshot.isPresent()) {
+                    return snapshot.orElseThrow().owns(operation.volumeId(), position);
+                }
+            }
+            return SkyforgeNeoForge1211SurfaceStage.isSolidOwnedBy(
+                            operation.volumeId(), position.getX(), position.getY(), position.getZ())
+                    .orElseThrow(() -> new IllegalStateException("Skyforge runtime binding disappeared during population"));
+        };
+        Predicate<BlockPos> foreignSolid = position -> {
+            if (ground.isPresent() && !originChunkContains(operation, position)) {
+                var target = new net.minecraft.world.level.ChunkPos(position);
+                if (Math.abs(target.x - operation.originChunk().x) > 2
+                        || Math.abs(target.z - operation.originChunk().z) > 2
+                        || SkyforgeNeoForge1211SurfaceStage.clusterGround(target).isEmpty()) {
+                    return true;
+                }
+            }
+            return SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
                         operation.volumeId(), position.getX(), position.getY(), position.getZ())
                 .orElseThrow(() -> new IllegalStateException("Skyforge runtime binding disappeared during population"));
-        Predicate<BlockPos> foreignSolid = position -> SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
-                        operation.volumeId(), position.getX(), position.getY(), position.getZ())
-                .orElseThrow(() -> new IllegalStateException("Skyforge runtime binding disappeared during population"));
+        };
         return open(level, operation, domainBiome, ownerSolid, foreignSolid, maximumAttachmentDepth);
+    }
+
+    static Optional<SkyforgeClusterGround> vegetationGround(SkyforgePopulationOperation operation) {
+        return operation.generationStep()
+                == net.minecraft.world.level.levelgen.GenerationStep.Decoration.VEGETAL_DECORATION.ordinal()
+                ? SkyforgeNeoForge1211SurfaceStage.clusterGround(operation.originChunk())
+                : Optional.empty();
     }
 
     static Scope openForTest(

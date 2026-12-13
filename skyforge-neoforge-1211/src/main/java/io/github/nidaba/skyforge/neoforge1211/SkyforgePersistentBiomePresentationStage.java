@@ -69,7 +69,48 @@ final class SkyforgePersistentBiomePresentationStage {
             return new Result(volumeId, chunk.getPos().toLong(), 0, 0, 0, false);
         }
         SkyforgeNativeSurfacePopulationPlan plan = optionalPlan.orElseThrow();
-        WorldBounds volumeBounds = SkyforgePhysicalVolumeAdmissionStage.volumeBounds(volumeId);
+        return present(level, chunk, volumeId, plan.biomeResolver(),
+                SkyforgePhysicalVolumeAdmissionStage.volumeBounds(volumeId), null);
+    }
+
+    /**
+     * Persists the same narrow exact-volume biome field for an isolated void-base development
+     * review. The review fixture owns its catalog directly and does not use deferred physical
+     * admission; production callers must use {@link #present(ServerLevel, LevelChunk,
+     * SkyIslandWorldVolumeId)} so the accepted admission gate remains mandatory.
+     */
+    static Result presentDevelopmentReview(
+            ServerLevel level,
+            LevelChunk chunk,
+            SkyIslandWorldVolumeId volumeId,
+            WorldBounds volumeBounds,
+            SkyforgeExactVolumeBiomeResolver biomeResolver) {
+        Objects.requireNonNull(level, "level");
+        Objects.requireNonNull(chunk, "chunk");
+        Objects.requireNonNull(volumeId, "volumeId");
+        Objects.requireNonNull(volumeBounds, "volumeBounds");
+        Objects.requireNonNull(biomeResolver, "biomeResolver");
+        if (SkyforgePhysicalVolumeAdmissionStage.active()) {
+            throw new IllegalStateException("isolated biome review cannot bypass active physical admission");
+        }
+        if (!SkyforgeNeoForge1211SurfaceStage.hasActiveBinding()) {
+            throw new IllegalStateException("isolated biome review requires its exact Skyforge surface binding");
+        }
+        return present(level, chunk, volumeId, biomeResolver, volumeBounds,
+                SkyforgeNeoForge1211SurfaceStage.clusterGround(chunk.getPos()).orElseThrow(() ->
+                        new IllegalStateException("missing pre-decoration cluster ground at " + chunk.getPos())));
+    }
+
+    private static Result present(
+            ServerLevel level,
+            LevelChunk chunk,
+            SkyIslandWorldVolumeId volumeId,
+            SkyforgeExactVolumeBiomeResolver biomeResolver,
+            WorldBounds volumeBounds,
+            SkyforgeClusterGround ground) {
+        if (chunk.getLevel() != level) {
+            throw new IllegalArgumentException("biome-presentation chunk belongs to another level");
+        }
 
         var biomeRegistry = level.registryAccess().registryOrThrow(Registries.BIOME);
         var sampler = level.getChunkSource().randomState().sampler();
@@ -86,7 +127,7 @@ final class SkyforgePersistentBiomePresentationStage {
             LevelChunkSection section = sections[sectionIndex];
             int sectionY = chunk.getSectionYFromSectionIndex(sectionIndex);
             int baseQuartY = Math.multiplyExact(sectionY, QUART_WIDTH);
-            if (!quartSlabIntersectsPresentationEnvelope(volumeBounds, baseQuartY)) {
+            if (ground == null && !quartSlabIntersectsPresentationEnvelope(volumeBounds, baseQuartY)) {
                 continue;
             }
 
@@ -98,15 +139,12 @@ final class SkyforgePersistentBiomePresentationStage {
                     int quartZ = baseQuartZ + localQuartZ;
                     for (int localQuartX = 0; localQuartX < QUART_WIDTH; localQuartX++) {
                         int quartX = baseQuartX + localQuartX;
-                        if (!quartIntersectsPresentationEnvelope(volumeBounds, quartX, quartY, quartZ)) {
+                        if (ground == null && !quartIntersectsPresentationEnvelope(volumeBounds, quartX, quartY, quartZ)) {
                             continue;
                         }
-                        Optional<BlockPos> sample = firstPresentationSample(
-                                volumeId,
-                                volumeBounds,
-                                quartX,
-                                quartY,
-                                quartZ);
+                        Optional<BlockPos> sample = ground == null
+                                ? firstPresentationSample(volumeId, volumeBounds, quartX, quartY, quartZ)
+                                : ground.sample(volumeId, quartX, quartY, quartZ);
                         if (sample.isEmpty()) {
                             continue;
                         }
@@ -117,7 +155,7 @@ final class SkyforgePersistentBiomePresentationStage {
                         }
 
                         BlockPos position = sample.orElseThrow();
-                        if (!plan.biomeResolver().supportsSurface(
+                        if (!biomeResolver.supportsSurface(
                                 volumeId,
                                 position.getX(),
                                 position.getY(),
@@ -125,7 +163,7 @@ final class SkyforgePersistentBiomePresentationStage {
                             continue;
                         }
                         ResourceKey<Biome> biomeKey = Objects.requireNonNull(
-                                plan.biomeResolver().resolve(
+                                biomeResolver.resolve(
                                         volumeId,
                                         position.getX(),
                                         position.getY(),

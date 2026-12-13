@@ -136,6 +136,18 @@ final class SkyforgeAutomatedAcceptanceHarness {
         if (!enabled() || completionRequested) {
             return;
         }
+        // Provider discovery spans multiple PRE ticks. Never load the default radius while
+        // the explicit footprint is pending, or mark warmup complete against the wrong set.
+        if (!warmupComplete && serverMode() && explicitWarmupChunkKeys.isEmpty()
+                && SkyforgeNeoForge1211BiomePopulationDevRuntime.enabled()
+                && Boolean.getBoolean(SkyforgeNeoForge1211BiomePopulationDevRuntime.PROVIDER_BIOME_PROPERTY)) {
+            if (firstServerTickNanos == Long.MIN_VALUE) {
+                firstServerTickNanos = System.nanoTime();
+            } else if ((System.nanoTime() - firstServerTickNanos) / 1_000_000_000L > timeoutSeconds()) {
+                fail(event.getServer(), "provider biome discovery timed out before warmup");
+            }
+            return;
+        }
         for (ServerLevel level : event.getServer().getAllLevels()) {
             if (!level.dimension().equals(Level.OVERWORLD)) {
                 continue;
@@ -143,6 +155,7 @@ final class SkyforgeAutomatedAcceptanceHarness {
             if (!warmupComplete) {
                 warmOriginFootprint(level);
                 warmupComplete = true;
+                firstServerTickNanos = Long.MIN_VALUE;
                 LOGGER.log(
                         System.Logger.Level.INFO,
                         "SKYFORGE AUTOMATED ACCEPTANCE WARMUP: case=" + caseId()

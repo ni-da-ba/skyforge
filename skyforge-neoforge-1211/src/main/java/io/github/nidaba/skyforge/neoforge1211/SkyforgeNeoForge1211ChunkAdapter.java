@@ -596,7 +596,22 @@ public final class SkyforgeNeoForge1211ChunkAdapter {
         SkyforgeRuntimePerformanceMetrics.recordSample(
                 "terrain.firstFreeHeightVerticalSamples",
                 boundedMaximumYExclusive - boundedMinimumY);
-        for (int worldY = boundedMaximumYExclusive - 1; worldY >= boundedMinimumY; worldY--) {
+        // Preflight asks for the whole build span at thousands of positions. The exact
+        // support calculation already classified the highest occupied voxel.
+        var support = integerSolidRange(volumeId, worldX, worldZ);
+        if (support.isEmpty()) {
+            return OptionalInt.empty();
+        }
+        var range = support.orElseThrow();
+        if (range.maximumY() < boundedMinimumY || range.minimumY() >= boundedMaximumYExclusive) {
+            return OptionalInt.empty();
+        }
+        if (range.maximumY() < boundedMaximumYExclusive) {
+            return OptionalInt.of(range.maximumY() + 1);
+        }
+        // For a clipped top the endpoint alone cannot prove occupancy inside the span.
+        int scanFloor = Math.max(boundedMinimumY, range.minimumY());
+        for (int worldY = boundedMaximumYExclusive - 1; worldY >= scanFloor; worldY--) {
             if (interpreter.classify(worldX, worldY, worldZ).isSolid()) {
                 return OptionalInt.of(worldY + 1);
             }

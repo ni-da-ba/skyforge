@@ -9,6 +9,11 @@ reopen_summary="$acceptance_dir/reopen-summary.properties"
 server_task_log="sf-imp-0054-modded-biome-server-task.log"
 reopen_task_log="sf-imp-0054-modded-biome-reopen-task.log"
 server_pid=""
+case "${SF_BIOME_FIXTURE:-paired}" in
+  paired) export ORG_GRADLE_PROJECT_sfAlphaCluster=false ;;
+  cluster) export ORG_GRADLE_PROJECT_sfAlphaCluster=true ;;
+  *) echo "Unknown biome fixture" >&2; exit 2 ;;
+esac
 
 mkdir -p "$server_dir" "$acceptance_dir"
 rm -f "$server_result" "$reopen_result" "$reopen_summary"
@@ -53,6 +58,13 @@ launch_server() {
   setsid bash -c 'exec timeout 28m ./gradlew "$1" --no-daemon --stacktrace' _ "$task" \
     >"$task_log" 2>&1 &
   server_pid=$!
+  while kill -0 "$server_pid" 2>/dev/null; do
+    if grep -Eq 'ReportedException: Exception generating new chunk|SKYFORGE AUTOMATED ACCEPTANCE SERVER FAIL' "$task_log"; then
+      echo "Fatal server failure during $task" >&2
+      return 1
+    fi
+    sleep 5
+  done
   if ! wait "$server_pid"; then
     cat "$task_log"
     return 1
@@ -68,9 +80,24 @@ verify_server_result() {
   grep -Eq '^lithostitchedLoaded=true$' "$result"
   grep -Fq 'tectonicConfigVerified=true' "$result"
   grep -Fq 'selectedUpperBiome=biomesoplenty\:rocky_shrubland' "$result"
-  grep -Fq 'tectonicMorphologyPair=MASSIF/BASIN' "$result"
-  grep -Eq '^lowerIslandVolume=.*/sf-imp-0043-dev-massif/.*$' "$result"
-  grep -Eq '^upperIslandVolume=.*/sf-imp-0054-review-basin/.*$' "$result"
+  if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
+    grep -Fxq 'tectonicMorphologyPair=planned-MASSIF/BASIN-varied-elevation' "$result"
+    grep -Eq '^clusterBiomeDigest=[0-9]+$' "$result"
+    grep -E '^(forest|shrubland)SurfaceBiome[A-Za-z]+=' "$result" | sort
+    # The regression only appeared above raised terrain. Both islands must still
+    # exercise that class and match their configured biome on both boots.
+    for island in forest shrubland; do
+      grep -Eq "^${island}SurfaceBiomeRaisedSamples=[1-9][0-9]*$" "$result"
+      grep -Eq "^${island}SurfaceBiomeMatches=[1-9][0-9]*$" "$result"
+      grep -Fxq "${island}SurfaceBiomeMismatches=0" "$result"
+    done
+    grep -Eq '^lowerIslandVolume=.*/sf-imp-1526-massif-anchor/0/0/[0-9]+$' "$result"
+    grep -Eq '^upperIslandVolume=.*/sf-imp-1526-basin-satellite/1/0/[0-9]+$' "$result"
+  else
+    grep -Fxq 'tectonicMorphologyPair=MASSIF/BASIN' "$result"
+    grep -Eq '^lowerIslandVolume=.*/sf-imp-0043-dev-massif/.*$' "$result"
+    grep -Eq '^upperIslandVolume=.*/sf-imp-0054-review-basin/.*$' "$result"
+  fi
   grep -Fq 'islandBiomeField=biomesoplenty\:rocky_shrubland' "$result"
   grep -Eq '^lowerPersistentTreeEvidence=true$' "$result"
   grep -Eq '^upperPersistentTreeEvidence=true$' "$result"
@@ -111,6 +138,11 @@ launch_server ":skyforge-neoforge-1211:runModdedBiomePopulationServer" "$server_
 cat "$server_result"
 verify_server_result "$server_result"
 verify_full_surface_coverage "$server_result"
+if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
+  grep -Eq '^perf\.cluster\.vegetationGroundQueries\.samples=[1-9][0-9]*$' "$server_result"
+  grep -Eq '^forestLogColumnsAtSurface=[1-9][0-9]*$' "$server_result"
+  grep -Eq '^shrublandLogColumnsAtSurface=[1-9][0-9]*$' "$server_result"
+fi
 grep -Fq 'islandBiomeField=biomesoplenty\:rocky_shrubland' "$server_result"
 grep -Eq '^islandBiomeFieldMatchesPopulation=true$' "$server_result"
 cp "$server_result" "$acceptance_dir/server-initial.properties"
@@ -120,6 +152,15 @@ rm -f "$server_dir/logs/latest.log"
 launch_server ":skyforge-neoforge-1211:runModdedBiomePopulationServerReopen" "$reopen_task_log"
 verify_server_result "$reopen_result"
 verify_reopen_footprint "$reopen_result"
+if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
+  echo "Persisted cluster vegetation and sampled footprint after reopen"
+  grep -E '^((lower|upper)(LogChunks|LogBlocks|LeafBlocks)|(forest|provider)SurfaceChunks)=' "$reopen_result" | sort
+  grep -Eq '^lowerLogChunks=[1-9][0-9]*$' "$reopen_result"
+  grep -Eq '^upperLogChunks=[1-9][0-9]*$' "$reopen_result"
+fi
+stable_fields='^(lowerIslandVolume|upperIslandVolume|forestSurfaceChunks|providerSurfaceChunks|clusterBiomeDigest)='
+diff <(grep -E "$stable_fields" "$server_result" | sort) \
+     <(grep -E "$stable_fields" "$reopen_result" | sort)
 grep -Eq '^generationReapplied=false$' "$reopen_result"
 test -f "$server_dir/saves/acceptance/level.dat"
 

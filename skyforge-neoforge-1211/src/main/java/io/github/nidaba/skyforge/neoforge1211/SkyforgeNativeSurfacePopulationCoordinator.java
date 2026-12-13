@@ -152,12 +152,19 @@ final class SkyforgeNativeSurfacePopulationCoordinator {
         int heightQueries = 0;
         int exactSupportQueries = 0;
         int fallbackHeightQueries = 0;
+        var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(chunkPos);
 
         for (ColumnProbe probe : SURFACE_PROBE_ORDER) {
             int x = minimumX + probe.localX();
             int z = minimumZ + probe.localZ();
             heightQueries++;
             exactSupportQueries++;
+            if (ground.isPresent()) {
+                var y = ground.orElseThrow().firstFree(volumeId, x, z, minimumY, level.getHeight());
+                if (y.isEmpty()) continue;
+                return new SurfaceSearchResult(Optional.of(new SurfaceSample(x, z, y.getAsInt())),
+                        heightQueries, exactSupportQueries, 0);
+            }
 
             var exactSupport = SkyforgeNeoForge1211SurfaceStage.integerSolidRange(volumeId, x, z);
             long boundedVerticalSamples = 0L;
