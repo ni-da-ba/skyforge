@@ -26,6 +26,35 @@ final class SkyforgeClusterWaterSurvey {
     private record Spill(Point point, int height) {}
     private final Map<Point, Bed> beds = new HashMap<>();
 
+    record Fill(int x, int z, int floor) {}
+
+    // Reconstruct the entire connected component from the reviewed anchor. Never
+    // truncate at a chunk edge, an obstruction, or a dry provider column.
+    List<Fill> connectedFill(int x, int y, int z, Terrain terrain) {
+        Point anchor = new Point(x, z);
+        if (!beds.containsKey(anchor) || beds.get(anchor).top >= y) return List.of();
+        var queue = new ArrayDeque<Point>();
+        var seen = new HashSet<Point>();
+        var points = new ArrayList<Point>();
+        queue.add(anchor);
+        seen.add(anchor);
+        int wet = 0;
+        while (!queue.isEmpty()) {
+            var point = queue.remove();
+            points.add(point);
+            if (beds.get(point).wet) wet++;
+            for (int d = 0; d < 4; d++) {
+                var neighbor = point.neighbor(d);
+                var bed = beds.get(neighbor);
+                if (bed == null) return List.of();
+                if (bed.top < y && seen.add(neighbor)) queue.add(neighbor);
+            }
+        }
+        var pool = inspect(terrain, points, y, wet);
+        if (pool == null || pool.occupied != 0 || wet * 2 <= points.size()) return List.of();
+        return points.stream().map(p -> new Fill(p.x, p.z, beds.get(p).top)).toList();
+    }
+
     void add(int x, int z, int top, boolean wet) {
         if (beds.putIfAbsent(new Point(x, z), new Bed(top, wet)) != null) {
             throw new IllegalArgumentException("duplicate island water survey column");

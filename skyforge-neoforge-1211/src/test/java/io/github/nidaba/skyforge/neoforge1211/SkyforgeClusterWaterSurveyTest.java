@@ -10,6 +10,26 @@ import net.minecraft.world.level.block.Blocks;
 import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterWaterSurveyTest {
+    @Test
+    void fillRejectsIncompleteBanksObstructionsAndThinFloorsBeforeAnyWrite() {
+        var survey = new SkyforgeClusterWaterSurvey();
+        var clear = new Fixture(null, null);
+        for (int x = 14; x <= 18; x++) {
+            for (int z = -1; z <= 1; z++) {
+                if (x == 18 && z == 0) continue;
+                boolean bed = x > 14 && x < 18 && z == 0;
+                survey.add(x, z, bed ? 8 : 10, bed && x != 17);
+            }
+        }
+        assertTrue(survey.connectedFill(15, 10, 0, clear).isEmpty());
+        survey.add(18, 0, 10, false);
+        assertEquals(3, survey.connectedFill(15, 10, 0, clear).size());
+        assertTrue(survey.connectedFill(15, 10, 0, new Fixture(null, new BlockPos(17, 9, 0))).isEmpty());
+        assertTrue(survey.connectedFill(15, 10, 0, new Fixture(new BlockPos(16, 7, 0), null)).isEmpty());
+        assertTrue(survey.connectedFill(15, 10, 0, new Fixture(new BlockPos(18, 9, 0), null)).isEmpty());
+        assertTrue(survey.connectedFill(15, 11, 0, clear).isEmpty());
+    }
+
     private record Fixture(BlockPos hole, BlockPos obstruction) implements SkyforgeClusterWaterSurvey.Terrain {
         public boolean barrier(int x, int y, int z) {
             return !new BlockPos(x, y, z).equals(hole);

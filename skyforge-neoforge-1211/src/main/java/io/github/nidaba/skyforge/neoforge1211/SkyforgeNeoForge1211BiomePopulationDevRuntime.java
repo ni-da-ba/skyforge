@@ -211,10 +211,12 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     }
 
     private static void reconcileLoadedInteractiveReviewChunks(ServerLevel level, Set<Long> pending, int budget) {
+        boolean waitForLake = SkyforgeClusterLake.enabled(level) && !prepareLake(level);
         ChunkGenerator generator = level.getChunkSource().getGenerator();
         var iterator = pending.iterator();
         while (budget > 0 && iterator.hasNext()) {
             long chunkKey = iterator.next();
+            if (waitForLake && providerProofChunkKeys.contains(chunkKey)) continue;
             if (scannedProofChunks.contains(chunkKey)) {
                 iterator.remove();
                 continue;
@@ -236,6 +238,32 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             iterator.remove();
             budget--;
         }
+    }
+
+    private static boolean prepareLake(ServerLevel level) {
+        var lake = SkyforgeClusterLake.data(level);
+        if (lake.placed()) return true;
+        var anchor = new ChunkPos(new BlockPos(389, SkyforgeClusterLake.Y, -34));
+        if (level.getChunkSource().getChunkNow(anchor.x, anchor.z) == null) return false;
+        var basin = catalog().volumes().get(1);
+        var audit = new SurfaceBiomeAudit(basin.id());
+        for (long key : providerProofChunkKeys) {
+            var chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key));
+            if (chunk != null) audit.collectGround(chunk);
+        }
+        var pool = audit.water.connectedFill(389, SkyforgeClusterLake.Y, -34, audit);
+        for (var column : pool) {
+            if (!basin.bounds().contains(column.x(), SkyforgeClusterLake.Y, column.z())) return false;
+            for (int y = column.floor() + 1; y <= SkyforgeClusterLake.Y; y++) {
+                if (SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
+                        basin.id(), column.x(), y, column.z()).orElse(true)) return false;
+            }
+        }
+        boolean placed = lake.install(level, pool);
+        if (!placed && SkyforgeAutomatedAcceptanceHarness.serverMode()) {
+            throw new IllegalStateException("Basin lake preflight rejected " + pool.size() + " columns");
+        }
+        return placed;
     }
 
     // Match the server fixture's feature margin without requesting any new chunks.
@@ -313,6 +341,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             if (!SkyforgeAutomatedAcceptanceHarness.warmupComplete()) {
                 return;
             }
+            if (alphaClusterReview()) SkyforgeClusterLake.data(event.getServer().overworld()).verify(event.getServer().overworld());
             completePersistedReopenAcceptance(event.getServer().overworld());
             return;
         }
@@ -350,6 +379,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             return;
         }
         acceptanceCompletionRequested = true;
+        if (alphaClusterReview()) SkyforgeClusterLake.data(event.getServer().overworld()).verify(event.getServer().overworld());
         recordClusterBiomeDigest(event.getServer().overworld());
         SkyforgeAutomatedAcceptanceHarness.completeServerCase(
                 event.getServer(),
@@ -585,14 +615,19 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             this.expected = expected;
         }
 
-        void sample(LevelChunk chunk) {
+        void collectGround(LevelChunk chunk) {
             SkyforgeNeoForge1211SurfaceStage.clusterGround(chunk.getPos())
                     .ifPresent(ground -> {
                         ground.survey(owner, water);
                         surveyed.put(chunk.getPos().toLong(), chunk);
                         groundByChunk.put(chunk.getPos().toLong(), ground);
-                        sampleLogBases(chunk, ground);
                     });
+        }
+
+        void sample(LevelChunk chunk) {
+            collectGround(chunk);
+            SkyforgeNeoForge1211SurfaceStage.clusterGround(chunk.getPos())
+                    .ifPresent(ground -> sampleLogBases(chunk, ground));
             var pos = new BlockPos.MutableBlockPos();
             for (int x = chunk.getPos().getMinBlockX() + 2; x <= chunk.getPos().getMaxBlockX(); x += 4) {
                 for (int z = chunk.getPos().getMinBlockZ() + 2; z <= chunk.getPos().getMaxBlockZ(); z += 4) {
