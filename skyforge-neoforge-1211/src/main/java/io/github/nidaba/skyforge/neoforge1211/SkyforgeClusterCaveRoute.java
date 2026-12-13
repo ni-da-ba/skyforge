@@ -10,6 +10,35 @@ import net.minecraft.core.Direction;
 record SkyforgeClusterCaveRoute(BlockPos start, BlockPos end, int span, int floorCells) {
     static final SkyforgeClusterCaveRoute EMPTY = new SkyforgeClusterCaveRoute(null, null, 0, 0);
 
+    /** Shortest reversible cardinal walk between specific feet positions, including one-block jumps. */
+    static int distance(Set<BlockPos> air, BlockPos start, BlockPos goal) {
+        var feet = new HashSet<BlockPos>();
+        for (var pos : air) {
+            if (!air.contains(pos.below()) && air.contains(pos.above())) feet.add(pos);
+        }
+        if (!feet.remove(start)) return -1;
+        var queue = new ArrayDeque<BlockPos>();
+        queue.add(start);
+        for (int steps = 0; !queue.isEmpty(); steps++) {
+            for (int n = queue.size(); n > 0; n--) {
+                var pos = queue.remove();
+                if (goal.equals(pos)) return steps;
+                expand(air, feet, queue, pos);
+            }
+        }
+        return -1;
+    }
+
+    private static void expand(Set<BlockPos> air, Set<BlockPos> feet, ArrayDeque<BlockPos> queue, BlockPos p) {
+        for (var d : Direction.Plane.HORIZONTAL) {
+            var next = p.relative(d);
+            if (feet.remove(next)) queue.add(next);
+            // A reversible jump needs clearance above the lower landing.
+            if (air.contains(p.above(2)) && feet.remove(next.above())) queue.add(next.above());
+            if (air.contains(next.above()) && feet.remove(next.below())) queue.add(next.below());
+        }
+    }
+
     static SkyforgeClusterCaveRoute best(Set<BlockPos> air) {
         var feet = new HashSet<BlockPos>();
         for (var p : air) {
@@ -32,13 +61,7 @@ record SkyforgeClusterCaveRoute(BlockPos start, BlockPos end, int span, int floo
                     if (compare(p, low[i], i) < 0) low[i] = p;
                     if (compare(p, high[i], i) > 0) high[i] = p;
                 }
-                for (var d : Direction.Plane.HORIZONTAL) {
-                    var next = p.relative(d);
-                    if (feet.remove(next)) queue.add(next);
-                    // A reversible jump needs clearance above the lower landing.
-                    if (air.contains(p.above(2)) && feet.remove(next.above())) queue.add(next.above());
-                    if (air.contains(next.above()) && feet.remove(next.below())) queue.add(next.below());
-                }
+                expand(air, feet, queue, p);
             }
             for (int i = 0; i < 2; i++) {
                 int span = project(high[i], i) - project(low[i], i);

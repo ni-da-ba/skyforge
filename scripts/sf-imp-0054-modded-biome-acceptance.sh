@@ -89,7 +89,9 @@ verify_server_result() {
     grep -Fxq 'lakeDigest=6091916317942435462' "$result"
     grep -Eq '^caveCells=[1-9][0-9]*$' "$result"
     grep -Eq '^caveBelowLake=[1-9][0-9]*$' "$result"
-    grep -Eq '^caveDigest=[0-9]+$' "$result"
+    grep -Fxq 'caveDigest=7347758222772247587' "$result"
+    grep -Eq '^caveEntranceSteps=[1-9][0-9]+$' "$result"
+    grep -Eq '^caveEntranceCells=[1-9][0-9]*$' "$result"
     grep -Eq '^caveSpan=([4-9]|[1-9][0-9]+)$' "$result"
     grep -Eq '^caveComponents=[12]$' "$result"
     grep -E '^cave' "$result" | sort

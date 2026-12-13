@@ -10,12 +10,28 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterCaveTest {
     @Test
+    void westEntranceReachesNativeLandingWithReversibleClearance() {
+        var air = new java.util.HashSet<>(SkyforgeClusterEntrance.shape());
+        var join = SkyforgeClusterEntrance.JOIN;
+        air.add(join);
+        air.add(join.above());
+        var mouth = SkyforgeClusterEntrance.MOUTH;
+        assertTrue(SkyforgeClusterCaveRoute.distance(air, mouth, join) >= 50);
+        assertTrue(SkyforgeClusterCaveRoute.distance(air, join, mouth) >= 50);
+        assertFalse(air.contains(mouth.below()));
+        assertFalse(air.contains(join.below()));
+    }
+
+    @Test
     void requiresJumpClearanceAndNeverCountsAConnectedAirShaftAsAWalk() {
         var p = new BlockPos(15, 220, -1);
         var high = p.east().above();
         var cells = new java.util.HashSet<>(Set.of(p, p.above(), high, high.above()));
         assertEquals(0, SkyforgeClusterCaveRoute.best(cells).span());
+        assertEquals(-1, SkyforgeClusterCaveRoute.distance(cells, p, high));
         cells.add(p.above(2));
+        assertEquals(1, SkyforgeClusterCaveRoute.distance(cells, p, high));
+        assertEquals(1, SkyforgeClusterCaveRoute.distance(cells, high, p));
         assertEquals(1, SkyforgeClusterCaveRoute.best(cells).span());
         cells.add(high.east().above(2));
         cells.add(high.east().above(3));
@@ -32,9 +48,11 @@ final class SkyforgeClusterCaveTest {
         }
         var route = SkyforgeClusterCaveRoute.best(air);
         assertEquals(6, route.span());
+        assertEquals(6, SkyforgeClusterCaveRoute.distance(air, route.start(), route.end()));
         assertEquals(7, route.floorCells());
         assertEquals(route, SkyforgeClusterCaveRoute.best(air.reversed()));
         air.remove(new BlockPos(0, 211, 0));
+        assertEquals(-1, SkyforgeClusterCaveRoute.distance(air, route.start(), route.end()));
         assertEquals(2, SkyforgeClusterCaveRoute.best(air).span());
     }
 
