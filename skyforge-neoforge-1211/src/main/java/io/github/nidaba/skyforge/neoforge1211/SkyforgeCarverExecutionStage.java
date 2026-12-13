@@ -188,7 +188,11 @@ public final class SkyforgeCarverExecutionStage {
                     "native carver attempted to mutate a chunk outside its target: target="
                             + execution.targetChunk + ", actual=" + chunk.getPos());
         }
-        return execution.authorize(position, !state.getFluidState().isEmpty());
+        boolean allowed = execution.authorize(position, !state.getFluidState().isEmpty());
+        if (execution.airProposals == null) return allowed;
+        // A survey never mutates the chunk, including lava and surface repair writes.
+        if (allowed && state.isAir()) execution.airProposals.add(position.immutable());
+        return false;
     }
 
     /** Called after LevelChunk reports that an authorized direct write actually changed a block. */
@@ -248,6 +252,7 @@ public final class SkyforgeCarverExecutionStage {
         private final Predicate<BlockPos> foreignSolid;
         private final boolean virtualizeReads;
         private final Set<Long> changedPositions = new HashSet<>();
+        private Set<BlockPos> airProposals;
         private int writeAttempts;
         private int acceptedWriteAttempts;
         private int rejectedWriteAttempts;
@@ -340,6 +345,11 @@ public final class SkyforgeCarverExecutionStage {
         Snapshot snapshot() {
             requireActive();
             return execution.snapshot();
+        }
+
+        void captureAirOnly(Set<BlockPos> proposals) {
+            requireActive();
+            execution.airProposals = Objects.requireNonNull(proposals);
         }
 
         BlockState virtualBlockStateForTest(BlockPos position) {

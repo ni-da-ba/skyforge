@@ -3,6 +3,9 @@ name: SF-IMP-0054 Modded Biome Server Acceptance
 on:
   pull_request:
     paths:
+      - "**/SkyforgeCluster*.java"
+      - "**/SkyforgeNativeCarverCursor.java"
+      - "**/SkyforgeCarverExecutionStage.java"
       - ".github/workflows/sf-imp-0054-modded-biome.yml"
       - "scripts/sf-imp-0054-modded-biome-acceptance.sh"
       - "skyforge-neoforge-1211/build.gradle.kts"
@@ -24,6 +27,9 @@ on:
     branches:
       - main
     paths:
+      - "**/SkyforgeCluster*.java"
+      - "**/SkyforgeNativeCarverCursor.java"
+      - "**/SkyforgeCarverExecutionStage.java"
       - ".github/workflows/sf-imp-0054-modded-biome.yml"
       - "scripts/sf-imp-0054-modded-biome-acceptance.sh"
       - "skyforge-neoforge-1211/build.gradle.kts"

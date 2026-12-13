@@ -1,6 +1,10 @@
 # Skyforge Implementation lane state
 
-## Reviewed cluster and next integration — 2026-12-12
+## Basin lake and cave integration — 2026-12-12
+
+Owner passed the visual lake placement and vegetation check on [#1559](https://github.com/ni-da-ba/skyforge/pull/1559), seed 592850352. [Two server boots](https://github.com/ni-da-ba/skyforge/actions/runs/49065702634) retained 3,410 static sources in 847 columns at Y260 with mask digest 6091916317942435462 and exposed biome digest 16969913353869300424. Visual underside and player breaches were not independently checked. Preserve both digests when introducing a dry internal native cave before vegetation. Protect confirmed terrain shell and avoid replay on saved chunks. This branch stack does not supersede the general hydrology contracts.
+
+## Earlier cluster review — 2026-12-12
 
 The owner accepted [#1556](https://github.com/ni-da-ba/skyforge/pull/1556) at `6f6c2d32a`. Vegetation and perceived performance improved. The [two-boot server check](https://github.com/ni-da-ba/skyforge/actions/runs/49044252982) matched 3,455 exposed biome samples. Keep this fixed Massif/Basin cluster as the integration baseline. Survey provider water against confirmed pre-decoration ground before considering placement. A height depression cannot establish solid walls, underfloor safety, fluid containment or excavation permission.
 

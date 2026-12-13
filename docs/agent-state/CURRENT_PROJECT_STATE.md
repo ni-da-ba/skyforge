@@ -1,6 +1,10 @@
 # Skyforge current project state
 
-## Reviewed alpha cluster — 2026-12-12
+## Retained lake accepted on the alpha branch stack — 2026-12-12
+
+The owner accepted [#1559](https://github.com/ni-da-ba/skyforge/pull/1559) at `6643f6e4e` after the [#1558](https://github.com/ni-da-ba/skyforge/pull/1558) survey. A level lake filled the space between hills, with shrubs and flowers on land and no visible submerged land plants. Preserve this fixed seed and the dry Massif control while integrating dry native caves beneath Basin. General hydrology, entrances and packaged server play remain open. These results are on the review stack above main `0e4f838`.
+
+## Earlier cluster review — 2026-12-12
 
 The owner accepted vegetation and the integrated two-island visual result on [#1556](https://github.com/ni-da-ba/skyforge/pull/1556) at `6f6c2d32a`. This branch is stacked above the provider work. Main was `0e4f838` at review. The historical pilot notes below predate this result. The next cluster question is whether provider water beds overlap enclosed depressions on the finished islands. Preserve the reviewed sample and test containment before allowing fluid writes. Caves, packaged seed-driven province generation and private-server play remain open.
 

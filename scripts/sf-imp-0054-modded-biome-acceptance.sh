@@ -82,11 +82,14 @@ verify_server_result() {
   grep -Fq 'selectedUpperBiome=biomesoplenty\:rocky_shrubland' "$result"
   if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
     grep -Fxq 'tectonicMorphologyPair=planned-MASSIF/BASIN-varied-elevation' "$result"
-    grep -Eq '^clusterBiomeDigest=[0-9]+$' "$result"
+    grep -Fxq 'clusterBiomeDigest=16969913353869300424' "$result"
     grep -Fxq 'lakeCells=3410' "$result"
     grep -Fxq 'lakeSurface=847' "$result"
     grep -Fxq 'lakeTickFenced=true' "$result"
-    grep -Eq '^lakeDigest=[0-9]+$' "$result"
+    grep -Fxq 'lakeDigest=6091916317942435462' "$result"
+    grep -Eq '^caveCells=[1-9][0-9]*$' "$result"
+    grep -Eq '^caveDigest=[0-9]+$' "$result"
+    grep -E '^cave' "$result" | sort
     grep -E '^(forest|shrubland)SurfaceBiome[A-Za-z]+=' "$result" | sort
     # The regression only appeared above raised terrain. Both islands must still
     # exercise that class and match their configured biome on both boots.
@@ -168,7 +171,7 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   grep -Eq '^lowerLogChunks=[1-9][0-9]*$' "$reopen_result"
   grep -Eq '^upperLogChunks=[1-9][0-9]*$' "$reopen_result"
 fi
-stable_fields='^(lowerIslandVolume|upperIslandVolume|forestSurfaceChunks|providerSurfaceChunks|clusterBiomeDigest|lakeDigest)='
+stable_fields='^(lowerIslandVolume|upperIslandVolume|forestSurfaceChunks|providerSurfaceChunks|clusterBiomeDigest|lakeDigest|caveCells|caveDigest)='
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)
 grep -Eq '^generationReapplied=false$' "$reopen_result"

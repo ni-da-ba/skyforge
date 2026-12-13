@@ -5,6 +5,7 @@
 out/
 *.iml
 hs_err_pid*
+/skyforge-neoforge-1211/run-sf-imp-1526-alpha-cluster-review/
 
 # Python runtime bytecode/cache
 __pycache__/
