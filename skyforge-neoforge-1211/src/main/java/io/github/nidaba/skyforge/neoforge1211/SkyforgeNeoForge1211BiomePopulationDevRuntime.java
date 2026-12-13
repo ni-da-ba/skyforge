@@ -246,7 +246,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         var anchor = new ChunkPos(new BlockPos(389, SkyforgeClusterLake.Y, -34));
         if (level.getChunkSource().getChunkNow(anchor.x, anchor.z) == null) return false;
         var basin = catalog().volumes().get(1);
-        var audit = new SurfaceBiomeAudit(basin.id());
+        var audit = new SurfaceBiomeAudit(basin.id(), UPPER_BIOME);
         for (long key : providerProofChunkKeys) {
             var chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key));
             if (chunk != null) audit.collectGround(chunk);
