@@ -31,7 +31,8 @@ final class SkyforgeClusterLake extends SavedData {
 
     static boolean enabled(ServerLevel level) {
         return Boolean.getBoolean(SkyforgeNeoForge1211DevRuntime.ALPHA_CLUSTER_REVIEW_PROPERTY)
-                && level.dimension().equals(Level.OVERWORLD) && level.getSeed() == 592850352L;
+                && level.dimension().equals(Level.OVERWORLD) && level.getSeed() == 592850352L
+                && level.getChunkSource().getGenerator() instanceof SkyforgeNoiseBasedChunkGenerator;
     }
 
     static SkyforgeClusterLake data(ServerLevel level) {

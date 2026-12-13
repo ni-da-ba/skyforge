@@ -2,7 +2,7 @@
 
 ## Basin provider passage trial — 2026-12-13
 
-Test a bounded noise passage with automatic access on a fresh cluster. Preserve the carver pocket beneath the lake and the prior passage as a fallback. Human review of the resulting walk is pending.
+The owner accepted the provider cave and its connection on #1563. The descent still feels stair-like. Revisit its shape separately. Forest vegetation was largely missing after switching worlds in the same client. Verify world isolation before extending the cluster.
 
 ## Provider cave investigation — 2026-12-13
 
