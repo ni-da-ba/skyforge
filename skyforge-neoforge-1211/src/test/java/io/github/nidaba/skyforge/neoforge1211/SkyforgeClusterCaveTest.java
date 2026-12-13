@@ -29,6 +29,11 @@ final class SkyforgeClusterCaveTest {
             air.add(landing.above());
             assertTrue(SkyforgeClusterCaveRoute.distance(air, mouth, landing) >= 45);
             assertTrue(SkyforgeClusterCaveRoute.distance(air, landing, mouth) >= 45);
+            var narrow = new java.util.HashSet<>(SkyforgeClusterSlopeSearch.shape(option, true));
+            assertTrue(narrow.size() < air.size());
+            narrow.add(landing);
+            narrow.add(landing.above());
+            assertTrue(SkyforgeClusterCaveRoute.distance(narrow, mouth, landing) >= 45);
         }
     }
 

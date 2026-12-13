@@ -24,6 +24,19 @@ final class SkyforgeClusterSlopeSearch {
     private int tried;
     private Candidate chosen;
     private int alternateChecks;
+    private int candidateCount;
+    private final java.util.ArrayDeque<Candidate> retry = new java.util.ArrayDeque<>();
+    private boolean narrow;
+
+    private Candidate next() {
+        if (!options.isEmpty()) {
+            var c = options.remove();
+            retry.add(c);
+            return c;
+        }
+        narrow = true;
+        return retry.poll();
+    }
     private static final int SIDE = 96;
     private final int minX;
     private final int minZ;
@@ -78,37 +91,42 @@ final class SkyforgeClusterSlopeSearch {
                 if (a != null) options.add(a);
                 if (b != null) options.add(b);
             }
+            candidateCount = options.size();
             return false;
         }
         // On the acceptance server only, exclude the selected hillside and inspect
         // the remaining survey without altering the live entrance or carving twice.
         if (chosen != null) {
-            while (!options.isEmpty() && nearby(chosen.mouth(), options.peek().mouth())) options.remove();
-            if (options.isEmpty() || alternateChecks >= 128) {
+            Candidate alternative;
+            do {
+                alternative = next();
+            } while (alternative != null && nearby(chosen.mouth(), alternative.mouth()));
+            if (alternative == null || alternateChecks >= 256) {
                 SkyforgeAutomatedAcceptanceHarness.record(java.util.Map.of(
                         "slopeAlternateChecks", alternateChecks, "slopeAlternate", "none"));
                 return true;
             }
-            var alternative = options.remove();
             alternateChecks++;
             if (!qualifies(level, owner, new SkyforgeClusterEntrance(), alternative)) return false;
             SkyforgeAutomatedAcceptanceHarness.record(java.util.Map.of(
-                    "slopeAlternateChecks", alternateChecks, "slopeAlternate", alternative.mouth().toShortString()));
+                    "slopeAlternateChecks", alternateChecks, "slopeAlternate", alternative.mouth().toShortString(),
+                    "slopeAlternateNarrow", narrow));
             return true;
         }
-        if (options.isEmpty() || tried >= 128) {
+        if (tried == 128) options.clear();
+        var option = next();
+        if (option == null) {
             if (SkyforgeAutomatedAcceptanceHarness.serverMode()) {
                 throw new IllegalStateException("No qualified Basin slope after " + tried + " candidates");
             }
             return true;
         }
-        var option = options.remove();
         tried++;
         if (!qualifies(level, owner, entrance, option)) return false;
         if (!SkyforgeAutomatedAcceptanceHarness.serverMode()) return true;
         chosen = option;
         SkyforgeAutomatedAcceptanceHarness.record(java.util.Map.of("slopeTried", tried,
-                "slopeCandidates", options.size() + tried, "slopeInward", option.inward()));
+                "slopeCandidates", candidateCount, "slopeNarrow", narrow, "slopeInward", option.inward()));
         return false;
     }
 
@@ -118,7 +136,7 @@ final class SkyforgeClusterSlopeSearch {
 
     private boolean qualifies(ServerLevel level, SkyIslandWorldVolumeId owner, SkyforgeClusterEntrance entrance,
             Candidate option) {
-        var clearance = shape(option);
+        var clearance = shape(option, narrow);
         for (var p : clearance) {
             if (!SkyforgeClusterCave.buffered(p, q -> !pocket.contains(q))) return false;
         }
@@ -126,6 +144,10 @@ final class SkyforgeClusterSlopeSearch {
     }
 
     static Set<BlockPos> shape(Candidate c) {
+        return shape(c, false);
+    }
+
+    static Set<BlockPos> shape(Candidate c, boolean narrow) {
         var line = new ArrayList<BlockPos>();
         int dx = Math.abs(c.join.getX() - c.mouth.getX());
         int dz = Math.abs(c.join.getZ() - c.mouth.getZ());
@@ -137,9 +159,12 @@ final class SkyforgeClusterSlopeSearch {
             int rx = c.join.getX() - p.getX(), rz = c.join.getZ() - p.getZ();
             boolean alongX = i == 0 ? c.inward.getStepX() != 0 :
                     rz == 0 || (rx != 0 && Math.abs(rx) * dz >= Math.abs(rz) * dx);
-            int run = Math.min(Math.abs(alongX ? rx : rz), 4 + Math.floorMod(p.getX() * 17 + p.getZ(), 5));
+            int run = Math.min(Math.abs(alongX ? rx : rz), narrow ? 4
+                    : 4 + Math.floorMod(p.getX() * 17 + p.getZ(), 5));
             for (int k = 0; k < run; k++, i++) {
-                int y = c.mouth.getY() - Math.clamp((i - 2) * drop / (length - 3), 0, drop);
+                int descent = narrow ? Math.max(0, i - (length - drop - 1))
+                        : Math.clamp((i - 2) * drop / (length - 3), 0, drop);
+                int y = c.mouth.getY() - descent;
                 line.add(new BlockPos(p.getX(), y, p.getZ()));
                 p = p.offset(alongX ? Integer.signum(rx) : 0, 0, alongX ? 0 : Integer.signum(rz));
             }
@@ -150,9 +175,9 @@ final class SkyforgeClusterSlopeSearch {
         var air = new HashSet<BlockPos>();
         for (int i = 0; i < line.size(); i++) {
             var pos = line.get(i);
-            int height = i < 5 ? 5 : 3 + (i / 5 % 2);
+            int height = narrow ? 3 : i < 5 ? 5 : 3 + (i / 5 % 2);
             for (int y = 0; y < height; y++) air.add(pos.above(y));
-            if (i >= length - 4) continue;
+            if (i >= length - 4 || (narrow && (i < 3 || i >= length - 9))) continue;
             for (var d : Direction.Plane.HORIZONTAL) {
                 var side = pos.relative(d);
                 if (center.contains(new BlockPos(side.getX(), 0, side.getZ()))) continue;
