@@ -386,7 +386,12 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             return;
         }
         acceptanceCompletionRequested = true;
-        if (alphaClusterReview()) SkyforgeClusterLake.data(event.getServer().overworld()).verify(event.getServer().overworld());
+        if (alphaClusterReview()) {
+            var level = event.getServer().overworld();
+            SkyforgeClusterLake.data(level).verify(level);
+            SkyforgeClusterProviderCaveSurvey.cluster(level,
+                    catalog().volumes().get(0).id(), catalog().volumes().get(1).id());
+        }
         recordClusterBiomeDigest(event.getServer().overworld());
         SkyforgeAutomatedAcceptanceHarness.completeServerCase(
                 event.getServer(),

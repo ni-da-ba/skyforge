@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Provider cave investigation — 2026-12-13
+
+Measure how much noise-generated passage geometry fits the reviewed Massif and Basin before deciding whether to add a second source of cave shapes. Keep automatic access and the existing native carver as controls. The survey changes no world blocks or save format.
+
 ## Automatic Basin access — 2026-12-13
 
 [Draft #1561](https://github.com/ni-da-ba/skyforge/pull/1561) preserves the reviewed west entrance in existing saves. A [fresh server trial](https://github.com/ni-da-ba/skyforge/actions/runs/49140945952) selected an entrance from measured slopes and the native passage. This is a single-seed feasibility result. Human comparison and transfer to different island geometry remain open.

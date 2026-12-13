@@ -482,6 +482,7 @@ final class MinecraftNativeSurfaceSnapshot {
         stageStart = SkyforgeRuntimePerformanceMetrics.start();
         generator.fillFromNoise(blender, randomState, structureManager, providerChunk).join();
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.fillFromNoise", stageStart);
+        SkyforgeClusterProviderCaveSurvey.observe(providerChunk, generator);
         stageStart = SkyforgeRuntimePerformanceMetrics.start();
         generator.buildSurface(level, structureManager, randomState, providerChunk);
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.buildSurface", stageStart);

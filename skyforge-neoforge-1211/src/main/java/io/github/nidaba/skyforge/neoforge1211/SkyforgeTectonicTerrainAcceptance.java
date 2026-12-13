@@ -599,6 +599,7 @@ final class SkyforgeTectonicTerrainAcceptance {
             }
 
             Map<String, Object> evidence = new LinkedHashMap<>();
+            if (!reopening && multiIslandReview) SkyforgeClusterProviderCaveSurvey.controls(evidence);
             evidence.putAll(surfaceSourceRoughnessEvidence);
             evidence.put(
                     "runtimeModSet",

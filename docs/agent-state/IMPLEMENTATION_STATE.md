@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Provider cave survey — 2026-12-13
+
+Fresh dedicated acceptance observes detached noise fill before surface rules and configured carvers. Five matched vanilla/Tectonic chunks report roofed air by depth, fluids and connected floor span. The separate cluster fixture compares 64×64 windows at chunks (-2,-2) and (22,-4), translating each by its median roof difference and ±16 blocks. Only stone inside the confirmed three-block shell can count. The existing cave, entrance and lake remain protected. Window edges and clipping can create artificial floors, and roofed air includes overhangs. Span measures potential horizontal travel within the sample. It proves neither a safe entrance nor a playable network.
+
 ## Automatic Basin access — 2026-12-13
 
 At `1ddb4127b` the [two-boot check](https://github.com/ni-da-ba/skyforge/actions/runs/49140945952) ranked 152 candidates, accepted candidate 61 at (343,262,-6) facing east, and persisted 392 cuts with digest 13841565996924821428. The native passage, biome and lake digests matched #1560. A server-only alternate survey excludes mouths within 16 blocks on both horizontal axes of the winner. It never writes a second tunnel. The search is bounded to the loaded Basin and two native floor endpoints. No viable candidate leaves an interactive world sealed and fails the positive acceptance fixture.
