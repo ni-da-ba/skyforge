@@ -74,6 +74,8 @@ final class SkyforgePopulationExecutionStage {
         }
 
         var ground = vegetationGround(operation);
+        var lake = ground.isPresent() && level.orElse(null) instanceof net.minecraft.server.level.ServerLevel server
+                && SkyforgeClusterLake.enabled(server) ? SkyforgeClusterLake.data(server) : null;
         Predicate<BlockPos> ownerSolid = position -> {
             if (ground.isPresent()) {
                 var snapshot = originChunkContains(operation, position) ? ground
@@ -88,6 +90,7 @@ final class SkyforgePopulationExecutionStage {
                     .orElseThrow(() -> new IllegalStateException("Skyforge runtime binding disappeared during population"));
         };
         Predicate<BlockPos> foreignSolid = position -> {
+            if (lake != null && lake.contains(position)) return true;
             if (ground.isPresent() && !originChunkContains(operation, position)) {
                 var target = new net.minecraft.world.level.ChunkPos(position);
                 if (Math.abs(target.x - operation.originChunk().x) > 2
