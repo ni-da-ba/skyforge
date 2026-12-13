@@ -28,10 +28,10 @@ final class SkyforgeClusterEntrance {
         line.add(p);
         // Follow the hillside before turning toward the low end of the passage.
         for (int[] corner : new int[][]{{353,-5}, {353,-13}, {359,-13}, {359,-18},
-                {364,-18}, {364,-25}, {367,-25}, {367,-29}, {369,-29}}) {
+                {364,-18}, {364,-25}, {369,-25}, {369,-28}, {370,-28}}) {
             while (p.getX() != corner[0] || p.getZ() != corner[1]) {
                 int step = line.size();
-                int y = MOUTH.getY() - Math.clamp((step - 2) * 39 / 46, 0, 39);
+                int y = MOUTH.getY() - Math.clamp((step - 2) * 39 / 47, 0, 39);
                 p = new BlockPos(p.getX() + Integer.signum(corner[0] - p.getX()), y,
                         p.getZ() + Integer.signum(corner[1] - p.getZ()));
                 line.add(p);
@@ -49,7 +49,7 @@ final class SkyforgeClusterEntrance {
             var p = line.get(i);
             int height = i < 6 ? 5 : 3 + (i / 4 % 2);
             for (int y = 0; y < height; y++) air.add(p.above(y));
-            if (i >= line.size() - 2) continue;
+            if (i >= line.size() - 5) continue;
             for (var d : Direction.Plane.HORIZONTAL) {
                 var side = p.relative(d);
                 if (side.getX() < MOUTH.getX() || center.contains(new BlockPos(side.getX(), 0, side.getZ()))) continue;
@@ -77,8 +77,6 @@ final class SkyforgeClusterEntrance {
     Set<BlockPos> plan(ServerLevel level, SkyIslandWorldVolumeId owner, Set<BlockPos> nativeAir) {
         var carve = new LinkedHashSet<BlockPos>();
         var checked = new HashSet<BlockPos>();
-        var unsafe = new java.util.TreeSet<BlockPos>();
-        var materials = new HashSet<String>();
         for (var p : clearance) {
             if (!SkyforgeClusterCave.buffered(p, q -> {
                 if (!checked.add(q)) return true;
@@ -86,7 +84,7 @@ final class SkyforgeClusterEntrance {
                 boolean valid = ground.owns(owner, q) ? solid(level, q) : apron(q) && level.getBlockState(q).isAir()
                         && ground.firstFree(owner, q.getX(), q.getZ(), level.getMinBuildHeight(), level.getHeight())
                                 .orElse(Integer.MAX_VALUE) <= q.getY();
-                if (!valid) unsafe.add(q);
+                if (!valid) throw new IllegalStateException("Unsafe shell at " + q + " near " + p);
                 return true;
             })) throw new IllegalStateException("Unsafe entrance shell near " + p);
             if (level.getBlockState(p).isAir() || nativeAir.contains(p)) continue;
@@ -95,23 +93,9 @@ final class SkyforgeClusterEntrance {
                     || s.is(Blocks.COARSE_DIRT) || s.is(Blocks.GRAVEL) || s.is(Blocks.ANDESITE))
                     || SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
                             owner, p.getX(), p.getY(), p.getZ()).orElse(true)) {
-                materials.add(s.toString());
+                throw new IllegalStateException("Unexpected entrance material " + s + " at " + p);
             }
             carve.add(p);
-        }
-        if (!unsafe.isEmpty() || !materials.isEmpty()) {
-            var depths = new StringBuilder();
-            for (int z = -40; z <= -4; z++) {
-                for (int x = 344; x <= 381; x++) {
-                    var g = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(x >> 4, z >> 4)).orElseThrow();
-                    int y = 246;
-                    while (y >= 200 && g.owns(owner, new BlockPos(x,y,z))) y--;
-                    depths.append(String.format("%02x", y + 1));
-                }
-            }
-            throw new IllegalStateException("West slope rejected: unsafe=" + unsafe.size()
-                    + ", first=" + unsafe.stream().limit(4).toList() + ", last=" + (unsafe.isEmpty() ? null : unsafe.last())
-                    + ", materials=" + materials + ", depths=" + depths);
         }
         for (var p : carve) {
             if (!clearance.contains(p.above()) && level.getBlockState(p.above()).getBlock() instanceof FallingBlock) {
