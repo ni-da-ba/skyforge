@@ -162,7 +162,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
             level.setDefaultSpawnPos(providerReviewSpawn, 0.0F);
             providerWarmupPrepared = true;
-            if (alphaClusterReview() && !SkyforgeAutomatedAcceptanceHarness.serverMode()) {
+            if (alphaClusterReview() && !REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId())) {
                 reviewCatchup.addAll(islandChunkKeys);
             } else if (!SkyforgeAutomatedAcceptanceHarness.serverMode()) {
                 reconcileLoadedInteractiveReviewChunks(level, islandChunkKeys, Integer.MAX_VALUE);
@@ -224,18 +224,28 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             if (chunk == null) {
                 continue;
             }
-            SkyforgeRuntimePerformanceMetrics.measure("cluster.catchup",
-                    () -> {
-                        // Previously saved chunks have no pre-decoration snapshot this boot.
-                        // Never infer terrain ownership from player edits or replay decoration.
-                        if (!alphaClusterReview()
-                                || SkyforgeNeoForge1211SurfaceStage.clusterGround(chunkPos).isPresent()) {
-                            populate(level, chunk, generator);
-                        }
-                    });
+            if (alphaClusterReview()) {
+                // A saved chunk without a fresh snapshot must not be redecorated.
+                if (SkyforgeNeoForge1211SurfaceStage.clusterGround(chunkPos).isEmpty()) {
+                    iterator.remove();
+                    continue;
+                }
+                if (!loadedFeatureMargin(level, chunkPos)) continue;
+            }
+            SkyforgeRuntimePerformanceMetrics.measure("cluster.catchup", () -> populate(level, chunk, generator));
             iterator.remove();
             budget--;
         }
+    }
+
+    // Match the server fixture's feature margin without requesting any new chunks.
+    private static boolean loadedFeatureMargin(ServerLevel level, ChunkPos origin) {
+        for (int x = origin.x - 2; x <= origin.x + 2; x++) {
+            for (int z = origin.z - 2; z <= origin.z + 2; z++) {
+                if (level.getChunkSource().getChunkNow(x, z) == null) return false;
+            }
+        }
+        return true;
     }
 
     private static void serviceLoadedReviewBiomeChunks(ServerLevel level, int budget) {
@@ -311,7 +321,13 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             return;
         }
         if (!warmupProofFootprintReconciled) {
-            reconcileWarmupProofFootprint(event.getServer().overworld());
+            if (alphaClusterReview()) {
+                reconcileLoadedInteractiveReviewChunks(
+                        event.getServer().overworld(), reviewCatchup, REVIEW_CHUNKS_PER_TICK);
+                if (!reviewCatchup.isEmpty()) return;
+            } else {
+                reconcileWarmupProofFootprint(event.getServer().overworld());
+            }
             warmupProofFootprintReconciled = true;
         }
         if (!proofComplete) {
@@ -958,6 +974,9 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         if (!enabled() || proofComplete) {
             return;
         }
+        // Never let a canopy occupy the future provider surface of a neighboring
+        // ProtoChunk. The post-tick pass above owns cluster decoration.
+        if (alphaClusterReview() && !(level instanceof ServerLevel)) return;
         boolean providerMode = Boolean.getBoolean(PROVIDER_BIOME_PROPERTY);
         // A partial discovery set can otherwise satisfy evaluateCompletion prematurely.
         if (providerMode && (!providerWarmupPrepared
