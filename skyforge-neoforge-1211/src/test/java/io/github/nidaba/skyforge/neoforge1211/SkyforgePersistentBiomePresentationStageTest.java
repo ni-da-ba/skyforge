@@ -25,6 +25,15 @@ final class SkyforgePersistentBiomePresentationStageTest {
         written.set(15 + 16 * 8 + 256 * 19);
         written.set(15 + 16 * 8 + 256 * 3);
         var ground = new SkyforgeClusterGround(owner, terrain, new MinecraftChunkWriteResult(2, 2, 1), written);
+        assertEquals(12, ground.firstFree(owner, -1, 40, -8, 32).orElseThrow());
+        assertEquals(-4, ground.firstFree(owner, -1, 40, -8, 18).orElseThrow());
+        assertTrue(ground.firstFree(owner, -1, 40, -4, 10).isEmpty());
+        assertTrue(ground.firstFree(owner, -2, 40, -8, 32).isEmpty());
+        assertTrue(ground.firstFree(owner, 15, 40, -8, 32).isEmpty());
+        assertTrue(ground.owns(owner, new BlockPos(-1, 11, 40)));
+        assertFalse(ground.owns(owner, new BlockPos(-1, 0, 40)));
+        assertFalse(ground.owns(owner, new BlockPos(15, 11, 40)));
+        assertFalse(ground.owns(new SkyIslandWorldVolumeId(42L, "other", 0, 0, 18L), new BlockPos(-1, 11, 40)));
         assertEquals(new BlockPos(-1, 11, 40), ground.sample(owner, -1, 2, 10).orElseThrow());
         assertEquals(new BlockPos(-1, 11, 40), ground.sample(owner, -1, 3, 10).orElseThrow());
         assertEquals(new BlockPos(-1, -5, 40), ground.sample(owner, -1, -1, 10).orElseThrow());
@@ -39,6 +48,7 @@ final class SkyforgePersistentBiomePresentationStageTest {
         written.clear(15 + 16 * 8 + 256 * 19);
         var partial = new SkyforgeClusterGround(owner, terrain, new MinecraftChunkWriteResult(1, 1, 1), written);
         assertTrue(partial.sample(owner, -1, 2, 10).isEmpty());
+        assertEquals(-4, partial.firstFree(owner, -1, 40, -8, 32).orElseThrow());
         assertTrue(ground.sample(owner, -1, 2, 10).isPresent());
     }
 

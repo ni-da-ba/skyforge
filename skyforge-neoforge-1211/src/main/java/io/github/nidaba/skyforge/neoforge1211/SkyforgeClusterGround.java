@@ -3,6 +3,7 @@ package io.github.nidaba.skyforge.neoforge1211;
 import io.github.nidaba.skyforge.world.SkyIslandWorldVolumeId;
 import java.util.BitSet;
 import java.util.Optional;
+import java.util.OptionalInt;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
 
@@ -12,6 +13,7 @@ final class SkyforgeClusterGround {
     private final ChunkPos chunk;
     private final int minimumY;
     private final BitSet solids;
+    private final int[] tops = new int[256];
     private final QuartSupport[] support = new QuartSupport[16];
 
     static final class QuartSupport {
@@ -37,6 +39,7 @@ final class SkyforgeClusterGround {
         this.owner = owner;
         chunk = terrain.chunkPos();
         minimumY = terrain.minimumY();
+        java.util.Arrays.fill(tops, Integer.MIN_VALUE);
         java.util.Arrays.setAll(support, ignored -> new QuartSupport());
         solids = (BitSet) written.clone();
         if (solids.cardinality() != result.solidBlockCount()) {
@@ -48,8 +51,29 @@ final class SkyforgeClusterGround {
             }
             int localX = i & 15;
             int localZ = (i >> 4) & 15;
+            tops[i & 255] = minimumY + (i >> 8);
             support[localX / 4 + 4 * (localZ / 4)].include(minimumY + (i >> 8));
         }
+    }
+
+    boolean owns(SkyIslandWorldVolumeId expected, BlockPos pos) {
+        if (!contains(expected, pos.getX(), pos.getZ()) || pos.getY() < minimumY) return false;
+        int column = (pos.getX() & 15) + 16 * (pos.getZ() & 15);
+        return pos.getY() <= tops[column] && solids.get(column + 256 * (pos.getY() - minimumY));
+    }
+
+    private boolean contains(SkyIslandWorldVolumeId expected, int x, int z) {
+        return owner.equals(expected) && (x >> 4) == chunk.x && (z >> 4) == chunk.z;
+    }
+
+    OptionalInt firstFree(SkyIslandWorldVolumeId expected, int x, int z, int minY, int height) {
+        if (!contains(expected, x, z)) return OptionalInt.empty();
+        int column = (x & 15) + 16 * (z & 15);
+        int top = Math.min(tops[column], Math.addExact(minY, height) - 1);
+        for (int y = top; y >= Math.max(minimumY, minY); y--) {
+            if (solids.get(column + 256 * (y - minimumY))) return OptionalInt.of(y + 1);
+        }
+        return OptionalInt.empty();
     }
 
     Optional<BlockPos> sample(SkyIslandWorldVolumeId expected, int quartX, int quartY, int quartZ) {

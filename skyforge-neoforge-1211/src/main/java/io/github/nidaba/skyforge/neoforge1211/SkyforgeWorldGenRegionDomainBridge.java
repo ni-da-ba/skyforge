@@ -130,8 +130,17 @@ public final class SkyforgeWorldGenRegionDomainBridge {
         if (execution.isEmpty()) {
             return OptionalInt.empty();
         }
+        var operation = execution.orElseThrow().operation();
+        if ((worldX >> 4) == operation.originChunk().x && (worldZ >> 4) == operation.originChunk().z) {
+            var ground = SkyforgePopulationExecutionStage.vegetationGround(operation);
+            if (ground.isPresent()) {
+                var y = ground.orElseThrow().firstFree(operation.volumeId(), worldX, worldZ, minimumY, height);
+                SkyforgeRuntimePerformanceMetrics.recordSample("cluster.vegetationGroundQueries", 1);
+                return OptionalInt.of(y.orElse(minimumY));
+            }
+        }
         var claim = SkyforgeNeoForge1211SurfaceStage.queryBaseHeightClaim(
-                execution.orElseThrow().operation().volumeId(),
+                operation.volumeId(),
                 worldX,
                 worldZ,
                 heightmapType,

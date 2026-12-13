@@ -110,6 +110,11 @@ final class SkyforgeNativePlacedFeatureRunner {
             ChunkPos chunkPos,
             SkyforgePopulationOperation operation) {
         int middleX = chunkPos.getMiddleBlockX();
+        if (SkyforgeNeoForge1211SurfaceStage.clusterGround(chunkPos).isPresent()) {
+            var sample = SkyforgeNativeSurfacePopulationCoordinator.findSurface(level, operation.volumeId(), chunkPos)
+                    .orElseThrow(() -> new IllegalStateException("missing cluster ground for tree probe"));
+            return new SurfaceProbe(sample.x(), sample.z(), sample.firstFreeY());
+        }
         int middleZ = chunkPos.getMiddleBlockZ();
         SurfaceProbe best = null;
         int bestDistance = Integer.MAX_VALUE;

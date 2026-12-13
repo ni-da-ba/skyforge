@@ -138,6 +138,11 @@ launch_server ":skyforge-neoforge-1211:runModdedBiomePopulationServer" "$server_
 cat "$server_result"
 verify_server_result "$server_result"
 verify_full_surface_coverage "$server_result"
+if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
+  grep -Eq '^perf\.cluster\.vegetationGroundQueries\.samples=[1-9][0-9]*$' "$server_result"
+  grep -Eq '^forestLogColumnsAtSurface=[1-9][0-9]*$' "$server_result"
+  grep -Eq '^shrublandLogColumnsAtSurface=[1-9][0-9]*$' "$server_result"
+fi
 grep -Fq 'islandBiomeField=biomesoplenty\:rocky_shrubland' "$server_result"
 grep -Eq '^islandBiomeFieldMatchesPopulation=true$' "$server_result"
 cp "$server_result" "$acceptance_dir/server-initial.properties"

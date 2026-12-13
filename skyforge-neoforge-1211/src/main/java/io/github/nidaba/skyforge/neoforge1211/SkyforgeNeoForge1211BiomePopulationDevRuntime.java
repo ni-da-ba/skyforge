@@ -557,6 +557,9 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         private final SkyIslandWorldVolumeId owner;
         private final ResourceKey<Biome> expected;
         private final SkyforgeSurfaceHeightAudit heights = new SkyforgeSurfaceHeightAudit();
+        private int logColumnsAtSurface;
+        private int logColumnsBelowSurface;
+        private int logColumnsAboveSurface;
 
         SurfaceBiomeAudit(SkyIslandWorldVolumeId owner, ResourceKey<Biome> expected) {
             this.owner = owner;
@@ -564,6 +567,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         }
 
         void sample(LevelChunk chunk) {
+            SkyforgeNeoForge1211SurfaceStage.clusterGround(chunk.getPos())
+                    .ifPresent(ground -> sampleLogBases(chunk, ground));
             var pos = new BlockPos.MutableBlockPos();
             for (int x = chunk.getPos().getMinBlockX() + 2; x <= chunk.getPos().getMaxBlockX(); x += 4) {
                 for (int z = chunk.getPos().getMinBlockZ() + 2; z <= chunk.getPos().getMaxBlockZ(); z += 4) {
@@ -585,8 +590,40 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
         }
 
+        // Lowest log in each X/Z column, including branches. Elevated branches
+        // are normal, so only the surface category is a positive rooting signal.
+        private void sampleLogBases(LevelChunk chunk, SkyforgeClusterGround ground) {
+            var seen = new java.util.BitSet(256);
+            for (int i = 0; i < chunk.getSections().length; i++) {
+                var section = chunk.getSections()[i];
+                if (section.hasOnlyAir() || !section.maybeHas(state -> state.is(BlockTags.LOGS))) continue;
+                for (int y = 0; y < 16; y++) {
+                    for (int column = 0; column < 256; column++) {
+                        if (seen.get(column)) continue;
+                        int x = column & 15;
+                        int z = column >> 4;
+                        if (!section.getBlockState(x, y, z).is(BlockTags.LOGS)) continue;
+                        seen.set(column);
+                        var firstFree = ground.firstFree(owner, chunk.getPos().getMinBlockX() + x,
+                                chunk.getPos().getMinBlockZ() + z, chunk.getMinBuildHeight(), chunk.getHeight());
+                        if (firstFree.isEmpty()) continue;
+                        int delta = chunk.getSectionYFromSectionIndex(i) * 16 + y - firstFree.getAsInt();
+                        if (delta == 0) logColumnsAtSurface++;
+                        else if (delta < 0) logColumnsBelowSurface++;
+                        else logColumnsAboveSurface++;
+                    }
+                }
+            }
+        }
+
         void record(String island) {
             SkyforgeAutomatedAcceptanceHarness.record(heights.evidence(island));
+            if (!REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId())) {
+                SkyforgeAutomatedAcceptanceHarness.record(Map.of(
+                        island + "LogColumnsAtSurface", logColumnsAtSurface,
+                        island + "LogColumnsBelowSurface", logColumnsBelowSurface,
+                        island + "LogColumnsAboveSurface", logColumnsAboveSurface));
+            }
         }
     }
 

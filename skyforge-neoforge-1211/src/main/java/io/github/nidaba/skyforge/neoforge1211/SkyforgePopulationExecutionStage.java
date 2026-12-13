@@ -73,13 +73,24 @@ final class SkyforgePopulationExecutionStage {
             throw new IllegalStateException("population execution requires an active Skyforge runtime binding");
         }
 
-        Predicate<BlockPos> ownerSolid = position -> SkyforgeNeoForge1211SurfaceStage.isSolidOwnedBy(
+        var ground = vegetationGround(operation);
+        Predicate<BlockPos> ownerSolid = position ->
+                ground.isPresent() && originChunkContains(operation, position)
+                ? ground.orElseThrow().owns(operation.volumeId(), position)
+                : SkyforgeNeoForge1211SurfaceStage.isSolidOwnedBy(
                         operation.volumeId(), position.getX(), position.getY(), position.getZ())
                 .orElseThrow(() -> new IllegalStateException("Skyforge runtime binding disappeared during population"));
         Predicate<BlockPos> foreignSolid = position -> SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
                         operation.volumeId(), position.getX(), position.getY(), position.getZ())
                 .orElseThrow(() -> new IllegalStateException("Skyforge runtime binding disappeared during population"));
         return open(level, operation, domainBiome, ownerSolid, foreignSolid, maximumAttachmentDepth);
+    }
+
+    static Optional<SkyforgeClusterGround> vegetationGround(SkyforgePopulationOperation operation) {
+        return operation.generationStep()
+                == net.minecraft.world.level.levelgen.GenerationStep.Decoration.VEGETAL_DECORATION.ordinal()
+                ? SkyforgeNeoForge1211SurfaceStage.clusterGround(operation.originChunk())
+                : Optional.empty();
     }
 
     static Scope openForTest(

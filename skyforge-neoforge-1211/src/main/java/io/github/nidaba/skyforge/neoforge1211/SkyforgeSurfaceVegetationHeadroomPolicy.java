@@ -24,10 +24,17 @@ final class SkyforgeSurfaceVegetationHeadroomPolicy {
         }
 
         int maximumOwnerSurfaceY = Integer.MIN_VALUE;
+        var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(chunkPos);
         for (int localX = 0; localX < CHUNK_WIDTH; localX++) {
             for (int localZ = 0; localZ < CHUNK_WIDTH; localZ++) {
                 int worldX = chunkPos.getMinBlockX() + localX;
                 int worldZ = chunkPos.getMinBlockZ() + localZ;
+                if (ground.isPresent()) {
+                    var y = ground.orElseThrow().firstFree(
+                            volumeId, worldX, worldZ, level.getMinBuildHeight(), level.getHeight());
+                    if (y.isPresent()) maximumOwnerSurfaceY = Math.max(maximumOwnerSurfaceY, y.getAsInt() - 1);
+                    continue;
+                }
                 var range = SkyforgeNeoForge1211SurfaceStage.integerSolidRange(
                         volumeId, worldX, worldZ);
                 if (range.isPresent()) {

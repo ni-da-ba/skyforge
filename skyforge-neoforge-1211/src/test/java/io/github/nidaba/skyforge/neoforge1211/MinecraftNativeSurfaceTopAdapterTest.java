@@ -308,6 +308,8 @@ final class MinecraftNativeSurfaceTopAdapterTest {
                 BlockPos.asLong(8, support.maximumY(), 8)));
         assertTrue(profile.materialization().solidBlockCount() > original.solidBlockCount());
         var raised = reviewGround(volume.id(), profile.materialization());
+        assertEquals(realizedTopY + 1, raised.firstFree(volume.id(), 8, 8,
+                original.minimumY(), original.height()).orElseThrow());
         assertTrue(raised.sample(volume.id(), 2, Math.floorDiv(realizedTopY + 1, 4), 2).isPresent());
     }
 
@@ -461,6 +463,8 @@ final class MinecraftNativeSurfaceTopAdapterTest {
         int maximumCutDepth = Math.toIntExact(-MinecraftNativeSurfaceTopAdapter.projectProviderRelief(-15));
         assertTrue(loweredTopY < supportMaximumY, "negative provider relief should cut into the cap");
         var cut = reviewGround(volume.id(), profile.materialization());
+        assertEquals(loweredTopY + 1, cut.firstFree(volume.id(), surfaceX, surfaceZ,
+                materialized.minimumY(), materialized.height()).orElseThrow());
         assertTrue(cut.sample(volume.id(), surfaceX >> 2, Math.floorDiv(loweredTopY + 1, 4),
                 surfaceZ >> 2).isPresent());
         assertTrue(
