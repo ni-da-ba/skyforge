@@ -9,6 +9,7 @@ import net.minecraft.world.level.ChunkPos;
 
 /** Confirmed writes before decoration of a single-owner alpha review chunk. */
 final class SkyforgeClusterGround {
+    final SkyforgeClusterProviderCaveSurvey.Sample caveSample;
     private final SkyIslandWorldVolumeId owner;
     private final ChunkPos chunk;
     private final int minimumY;
@@ -43,6 +44,7 @@ final class SkyforgeClusterGround {
             throw new IllegalArgumentException("cluster ground requires a single terrain owner");
         }
         this.owner = owner;
+        caveSample = provider.map(snapshot -> snapshot.caveSample).orElse(null);
         chunk = terrain.chunkPos();
         provider.ifPresent(snapshot -> {
             for (int i = 0; i < 256; i++) {

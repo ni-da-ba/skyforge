@@ -71,8 +71,12 @@ final class SkyforgeClusterSlopeSearch {
         return new Candidate(mouth, join, far, inward, Math.abs(length * 2 - drop * 3) + drop - Math.min(8, rise));
     }
 
+    boolean found() {
+        return chosen != null;
+    }
+
     boolean advance(ServerLevel level, SkyIslandWorldVolumeId owner, SkyforgeClusterLake lake,
-            SkyforgeClusterEntrance entrance) {
+            SkyforgeClusterEntrance entrance, boolean allowFallback) {
         Surface surface = (x, z) -> SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(x >> 4, z >> 4))
                 .orElseThrow().firstFree(owner, x, z, level.getMinBuildHeight(), level.getHeight())
                 .orElse(level.getMinBuildHeight());
@@ -116,6 +120,7 @@ final class SkyforgeClusterSlopeSearch {
         if (tried == 128) options.clear();
         var option = next();
         if (option == null) {
+            if (allowFallback) return true;
             if (SkyforgeAutomatedAcceptanceHarness.serverMode()) {
                 throw new IllegalStateException("No qualified Basin slope after " + tried + " candidates");
             }
@@ -123,8 +128,8 @@ final class SkyforgeClusterSlopeSearch {
         }
         tried++;
         if (!qualifies(level, owner, entrance, option)) return false;
-        if (!SkyforgeAutomatedAcceptanceHarness.serverMode()) return true;
         chosen = option;
+        if (!SkyforgeAutomatedAcceptanceHarness.serverMode()) return true;
         SkyforgeAutomatedAcceptanceHarness.record(java.util.Map.of("slopeTried", tried,
                 "slopeCandidates", candidateCount, "slopeNarrow", narrow, "slopeInward", option.inward()));
         return false;

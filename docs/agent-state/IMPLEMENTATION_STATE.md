@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Basin provider passage trial — 2026-12-13
+
+The fresh development cluster can select a rigidly translated patch from detached noise fill. Require intact dry columns, a three-block owned shell and a traversable slope. Keep the protected native pocket. If the provider route or slope fails, retain the native carver route. The positive server fixture must demonstrate provider selection and stable cave evidence across reopen. Existing saves retain their cells. Larger networks, other seeds and production admission remain open.
+
 ## Provider cave survey — 2026-12-13
 
 Fresh dedicated acceptance observes detached noise fill before surface rules and configured carvers. Five matched vanilla/Tectonic chunks report roofed air by depth, fluids and connected floor span. The separate cluster fixture compares 64×64 windows at chunks (-2,-2) and (22,-4), translating each by its median roof difference and ±16 blocks. Only stone inside the confirmed three-block shell can count. The existing cave, entrance and lake remain protected. Window edges and clipping can create artificial floors, and roofed air includes overhangs. Span measures potential horizontal travel within the sample. It proves neither a safe entrance nor a playable network.

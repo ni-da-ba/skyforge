@@ -38,6 +38,8 @@ import net.minecraft.world.level.levelgen.blending.Blender;
  * mistaking post-surface vegetation or structures for terrain.
  */
 final class MinecraftNativeSurfaceSnapshot {
+    // Assigned before cache publication, carried with the exact provider snapshot.
+    SkyforgeClusterProviderCaveSurvey.Sample caveSample;
     private static final int CHUNK_WIDTH = 16;
     private static final int SAMPLE_COUNT = CHUNK_WIDTH * CHUNK_WIDTH;
     static final int SURFACE_STRATA_DEPTH = 8;
@@ -224,7 +226,7 @@ final class MinecraftNativeSurfaceSnapshot {
                 chunkPos,
                 (worldX, worldZ) -> cachedProviderSurfaceHeight(
                         level, structureManager, generator, randomState, worldX, worldZ));
-        return new MinecraftNativeSurfaceSnapshot(
+        var result = new MinecraftNativeSurfaceSnapshot(
                 chunkPos,
                 baselineY,
                 worldYs,
@@ -232,6 +234,8 @@ final class MinecraftNativeSurfaceSnapshot {
                 surfaceStrata,
                 heightHalo,
                 providerReliefDatums, waterBeds);
+        result.caveSample = caveSample;
+        return result;
     }
 
     /** Samples the complete filter window through one world-coordinate terrain source. */
@@ -482,7 +486,7 @@ final class MinecraftNativeSurfaceSnapshot {
         stageStart = SkyforgeRuntimePerformanceMetrics.start();
         generator.fillFromNoise(blender, randomState, structureManager, providerChunk).join();
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.fillFromNoise", stageStart);
-        SkyforgeClusterProviderCaveSurvey.observe(providerChunk, generator);
+        var sample = SkyforgeClusterProviderCaveSurvey.observe(providerChunk, generator);
         stageStart = SkyforgeRuntimePerformanceMetrics.start();
         generator.buildSurface(level, structureManager, randomState, providerChunk);
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.buildSurface", stageStart);
@@ -490,6 +494,7 @@ final class MinecraftNativeSurfaceSnapshot {
         MinecraftNativeSurfaceSnapshot captured = capture(
                 providerChunk,
                 providerTerrainDatumY(generator, level, randomState));
+        captured.caveSample = sample;
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.captureSurface", stageStart);
         return captured;
     }

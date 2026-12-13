@@ -30,17 +30,18 @@ final class SkyforgeClusterProviderCaveSurvey {
         return p.x >= origin.x && p.x < origin.x + 4 && p.z >= origin.z && p.z < origin.z + 4;
     }
 
-    static void observe(ProtoChunk chunk, NoiseBasedChunkGenerator generator) {
-        if (!SkyforgeAutomatedAcceptanceHarness.serverMode()) return;
+    static Sample observe(ProtoChunk chunk, NoiseBasedChunkGenerator generator) {
         var pos = chunk.getPos();
-        boolean wanted = switch (SkyforgeAutomatedAcceptanceHarness.caseId()) {
+        boolean basin = Boolean.getBoolean(SkyforgeNeoForge1211DevRuntime.ALPHA_CLUSTER_REVIEW_PROPERTY)
+                && inside(pos, BASIN);
+        boolean wanted = SkyforgeAutomatedAcceptanceHarness.serverMode() && switch (SkyforgeAutomatedAcceptanceHarness.caseId()) {
             case "sf-imp-0054-tectonic-vanilla", "sf-imp-0054-tectonic-treatment" -> CONTROL.containsValue(pos);
             case "sf-imp-0054-modded-biome" ->
                     Boolean.getBoolean(SkyforgeNeoForge1211DevRuntime.ALPHA_CLUSTER_REVIEW_PROPERTY)
                             && (inside(pos, MASSIF) || inside(pos, BASIN));
             default -> false;
         };
-        if (!wanted) return;
+        if (!wanted && !basin) return null;
         int bottom = Math.max(chunk.getMinBuildHeight(), generator.getMinY());
         int limit = Math.min(chunk.getMaxBuildHeight(), generator.getMinY() + generator.getGenDepth());
         var sample = new Sample(pos, bottom);
@@ -53,7 +54,8 @@ final class SkyforgeClusterProviderCaveSurvey {
                 sample.visit(i, y, state.isAir(), !fluid.isEmpty(), fluid.is(FluidTags.LAVA));
             }
         }
-        SAMPLES.put(pos, sample);
+        if (wanted) SAMPLES.put(pos, sample);
+        return basin ? sample : null;
     }
 
     static final class Sample {
@@ -61,6 +63,7 @@ final class SkyforgeClusterProviderCaveSurvey {
         final int bottom;
         final int[] roof = new int[256];
         final BitSet dry = new BitSet();
+        final BitSet rock = new BitSet();
         int shallow, middle, deep, wet, lava;
 
         Sample(ChunkPos pos, int bottom) {
@@ -71,6 +74,7 @@ final class SkyforgeClusterProviderCaveSurvey {
 
         // Descending scan. A roof excludes open sky and ocean water, but can include overhangs.
         void visit(int i, int y, boolean air, boolean fluid, boolean molten) {
+            if (!air && !fluid) rock.set(i + 256 * (y - bottom));
             if (roof[i] == Integer.MIN_VALUE) {
                 if (!air && !fluid) roof[i] = y;
             } else if (fluid) {
@@ -121,14 +125,21 @@ final class SkyforgeClusterProviderCaveSurvey {
         survey(level, basin, BASIN, "providerCaveBasin");
     }
 
-    private static void survey(ServerLevel level, SkyIslandWorldVolumeId owner, ChunkPos origin, String key) {
+    record Window(Sample[] samples, int count, int shift) {}
+
+    static Window basin(ServerLevel level, SkyIslandWorldVolumeId owner) {
+        return window(level, owner, BASIN);
+    }
+
+    private static Window window(ServerLevel level, SkyIslandWorldVolumeId owner, ChunkPos origin) {
         int[] delta = new int[4096];
         int count = 0;
         var samples = new Sample[16];
         for (int j = 0; j < 16; j++) {
             var pos = new ChunkPos(origin.x + j % 4, origin.z + j / 4);
             var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(pos).orElseThrow();
-            var sample = require(pos);
+            var sample = origin.equals(BASIN) ? ground.caveSample : require(pos);
+            if (sample == null) return null;
             samples[j] = sample;
             for (int i = 0; i < 256; i++) {
                 if (sample.roof[i] == Integer.MIN_VALUE) continue;
@@ -137,10 +148,18 @@ final class SkyforgeClusterProviderCaveSurvey {
                 if (top.isPresent()) delta[count++] = top.getAsInt() - 1 - sample.roof[i];
             }
         }
-        if (count == 0) throw new IllegalStateException("Missing paired roof columns for " + key);
+        if (count == 0) return null;
         Arrays.sort(delta, 0, count);
         // One rigid translation across all 16 chunks. Per-column warping would split passages.
-        int shift = delta[count / 2];
+        return new Window(samples, count, delta[count / 2]);
+    }
+
+    private static void survey(ServerLevel level, SkyIslandWorldVolumeId owner, ChunkPos origin, String key) {
+        var window = window(level, owner, origin);
+        if (window == null) throw new IllegalStateException("Missing provider window " + key);
+        int shift = window.shift();
+        int count = window.count();
+        var samples = window.samples();
         var lake = SkyforgeClusterLake.data(level);
         var checked = new HashMap<BlockPos, Boolean>();
         Predicate<BlockPos> solid = p -> checked.computeIfAbsent(p, q -> {
