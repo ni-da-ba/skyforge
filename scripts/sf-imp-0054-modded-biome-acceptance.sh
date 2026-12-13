@@ -90,6 +90,8 @@ verify_server_result() {
     grep -Eq '^caveCells=[1-9][0-9]*$' "$result"
     grep -Eq '^caveBelowLake=[1-9][0-9]*$' "$result"
     grep -Eq '^caveDigest=[0-9]+$' "$result"
+    grep -Eq '^caveSpan=([4-9]|[1-9][0-9]+)$' "$result"
+    grep -Eq '^caveComponents=[12]$' "$result"
     grep -E '^cave' "$result" | sort
     grep -E '^(forest|shrubland)SurfaceBiome[A-Za-z]+=' "$result" | sort
     # The regression only appeared above raised terrain. Both islands must still
@@ -148,6 +150,9 @@ verify_server_result "$server_result"
 verify_full_surface_coverage "$server_result"
 if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   grep -Eq '^perf\.cluster\.vegetationGroundQueries\.samples=[1-9][0-9]*$' "$server_result"
+  for stage in Survey Shell Select Commit; do
+    grep -Eq "^perf\.cluster\.cave${stage}\.calls=[1-9][0-9]*$" "$server_result"
+  done
   grep -Eq '^forestLogColumnsAtSurface=[1-9][0-9]*$' "$server_result"
   grep -Eq '^shrublandLogColumnsAtSurface=[1-9][0-9]*$' "$server_result"
   for island in forest shrubland; do
@@ -172,7 +177,7 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   grep -Eq '^lowerLogChunks=[1-9][0-9]*$' "$reopen_result"
   grep -Eq '^upperLogChunks=[1-9][0-9]*$' "$reopen_result"
 fi
-stable_fields='^(lowerIslandVolume|upperIslandVolume|forestSurfaceChunks|providerSurfaceChunks|clusterBiomeDigest|lakeDigest|caveCells|caveBelowLake|caveDigest)='
+stable_fields='^(lowerIslandVolume|upperIslandVolume|forestSurfaceChunks|providerSurfaceChunks|clusterBiomeDigest|lakeDigest|cave[A-Za-z]+)='
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)
 grep -Eq '^generationReapplied=false$' "$reopen_result"

@@ -10,6 +10,35 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterCaveTest {
     @Test
+    void requiresJumpClearanceAndNeverCountsAConnectedAirShaftAsAWalk() {
+        var p = new BlockPos(15, 220, -1);
+        var high = p.east().above();
+        var cells = new java.util.HashSet<>(Set.of(p, p.above(), high, high.above()));
+        assertEquals(0, SkyforgeClusterCaveRoute.best(cells).span());
+        cells.add(p.above(2));
+        assertEquals(1, SkyforgeClusterCaveRoute.best(cells).span());
+        cells.add(high.east().above(2));
+        cells.add(high.east().above(3));
+        assertEquals(2, SkyforgeClusterCaveRoute.best(cells).floorCells());
+    }
+
+    @Test
+    void countsOnlyReachableFloorAndChoosesStableEndpoints() {
+        var air = new java.util.LinkedHashSet<BlockPos>();
+        for (int x = -3; x <= 3; x++) {
+            var p = new BlockPos(x, 210, 0);
+            air.add(p);
+            air.add(p.above());
+        }
+        var route = SkyforgeClusterCaveRoute.best(air);
+        assertEquals(6, route.span());
+        assertEquals(7, route.floorCells());
+        assertEquals(route, SkyforgeClusterCaveRoute.best(air.reversed()));
+        air.remove(new BlockPos(0, 211, 0));
+        assertEquals(2, SkyforgeClusterCaveRoute.best(air).span());
+    }
+
+    @Test
     void prefersSubstantialNativeOverlapWithoutJoiningSeparateComponents() {
         var candidates = new java.util.LinkedHashSet<BlockPos>();
         for (int x = 0; x < 90; x++) candidates.add(new BlockPos(x, 215, 0));
