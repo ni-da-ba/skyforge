@@ -10,6 +10,22 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterCaveTest {
     @Test
+    void generatedSlopeRequiresReliefAndWorksAcrossMirroredChunks() {
+        for (int sign : new int[]{-1, 1}) {
+            var mouth = new BlockPos(0, 100, 0);
+            var landing = new BlockPos(sign * 25, 70, 20);
+            var end = landing.south();
+            assertEquals(null, SkyforgeClusterSlopeSearch.candidate((x,z) -> 100, mouth, landing, end));
+            var option = SkyforgeClusterSlopeSearch.candidate((x,z) -> 100 + sign * x, mouth, landing, end);
+            var air = new java.util.HashSet<>(SkyforgeClusterSlopeSearch.shape(option));
+            air.add(landing);
+            air.add(landing.above());
+            assertTrue(SkyforgeClusterCaveRoute.distance(air, mouth, landing) >= 45);
+            assertTrue(SkyforgeClusterCaveRoute.distance(air, landing, mouth) >= 45);
+        }
+    }
+
+    @Test
     void westEntranceReachesNativeLandingWithReversibleClearance() {
         var air = new java.util.HashSet<>(SkyforgeClusterEntrance.shape());
         var join = SkyforgeClusterEntrance.JOIN;
