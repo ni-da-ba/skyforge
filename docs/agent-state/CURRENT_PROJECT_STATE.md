@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## West entrance traversal accepted — 2026-12-13
+
+The owner traversed the Basin entrance on [#1560](https://github.com/ni-da-ba/skyforge/pull/1560) at `cd1facae2` and found it plausible in ordinary play. The descent looked somewhat artificial from outside in spectator mode. Revisit that shape when comparing multiple entrances. This connection was authored for seed 592850352. Preserve it as a control while investigating whether terrain and native passages can supply safe entrance routes without fixed waypoints.
+
 ## Basin passage — 2026-12-13
 
 [Two server boots](https://github.com/ni-da-ba/skyforge/actions/runs/49081785543) retained the original under-lake pocket and a separate 366-cell native passage. A floor connectivity check found 74 linked standing positions. The next question is safe surface access to the passage. No exterior entrance, natural flow or interactive traversal is established.

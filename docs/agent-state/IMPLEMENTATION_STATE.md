@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## West entrance traversal accepted — 2026-12-13
+
+The owner confirmed traversal and ordinary-play plausibility at `cd1facae2` on [#1560](https://github.com/ni-da-ba/skyforge/pull/1560). The externally visible regularity of the descent in spectator mode is a deferred comparison point. [Server checks](https://github.com/ni-da-ba/skyforge/actions/runs/49092115453) measured 433 added air cells and a 73-step route from (344,264,-5) to (381,230,-41) across restart, retaining the native cave, lake and biome digests. Keep the authored route as the control. For automatic selection, check the lower boundary as well as the surface, require dry footing and reversible access, and allow no entrance where the shell cannot support one. General placement and lighting quality remain unproved.
+
 ## Basin passage — 2026-12-13
 
 [Server evidence](https://github.com/ni-da-ba/skyforge/actions/runs/49081785543) at `779c7be30` found two enclosed components totaling 434 cells, digest 7347758222772247587. The passage connects (370,225,-29) to (381,230,-41) with 74 reachable standing positions and horizontal Manhattan span 23. No cells touch the survey edge. This graph assumes cardinal movement and one-block jumps with clearance. It does not prove player traversal. Keep the 68 submerged-footprint cells dry. Survey access against real slopes and water before permitting an intentional entrance. Keep cursor setup separate from native starts and retain the bounded atomic write for this fixture.
