@@ -573,6 +573,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         private final SkyIslandWorldVolumeId owner;
         private final ResourceKey<Biome> expected;
         private final SkyforgeSurfaceHeightAudit heights = new SkyforgeSurfaceHeightAudit();
+        private final SkyforgeClusterWaterSurvey water = new SkyforgeClusterWaterSurvey();
         private int logColumnsAtSurface;
         private int logColumnsBelowSurface;
         private int logColumnsAboveSurface;
@@ -584,7 +585,10 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
 
         void sample(LevelChunk chunk) {
             SkyforgeNeoForge1211SurfaceStage.clusterGround(chunk.getPos())
-                    .ifPresent(ground -> sampleLogBases(chunk, ground));
+                    .ifPresent(ground -> {
+                        ground.survey(owner, water);
+                        sampleLogBases(chunk, ground);
+                    });
             var pos = new BlockPos.MutableBlockPos();
             for (int x = chunk.getPos().getMinBlockX() + 2; x <= chunk.getPos().getMaxBlockX(); x += 4) {
                 for (int z = chunk.getPos().getMinBlockZ() + 2; z <= chunk.getPos().getMaxBlockZ(); z += 4) {
@@ -635,6 +639,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         void record(String island) {
             SkyforgeAutomatedAcceptanceHarness.record(heights.evidence(island));
             if (!REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId())) {
+                SkyforgeAutomatedAcceptanceHarness.record(water.evidence(island));
                 SkyforgeAutomatedAcceptanceHarness.record(Map.of(
                         island + "LogColumnsAtSurface", logColumnsAtSurface,
                         island + "LogColumnsBelowSurface", logColumnsBelowSurface,

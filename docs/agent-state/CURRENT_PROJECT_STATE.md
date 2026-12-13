@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Reviewed alpha cluster — 2026-12-12
+
+The owner accepted vegetation and the integrated two-island visual result on [#1556](https://github.com/ni-da-ba/skyforge/pull/1556) at `6f6c2d32a`. This branch is stacked above the provider work. Main was `0e4f838` at review. The historical pilot notes below predate this result. The next cluster question is whether provider water beds overlap enclosed depressions on the finished islands. Preserve the reviewed sample and test containment before allowing fluid writes. Caves, packaged seed-driven province generation and private-server play remain open.
+
 ## Owner-approved private-server alpha direction — 2026-10-18
 
 Immediate target: one playable private-server province in a purely floating Overworld. Skyforge owns island form/underside, island and cluster placement, province/world coherence, sky-biome identity, and exact generation boundaries. Vanilla and selected modded generation should shape local island terrain, biomes, hydrology, and useful features inside those boundaries. Nether and End remain on the selected mod-stack paths.

@@ -13,6 +13,7 @@ final class SkyforgeClusterGround {
     private final ChunkPos chunk;
     private final int minimumY;
     private final BitSet solids;
+    private final BitSet waterBeds = new BitSet(256);
     private final int[] tops = new int[256];
     private final QuartSupport[] support = new QuartSupport[16];
 
@@ -33,11 +34,21 @@ final class SkyforgeClusterGround {
 
     SkyforgeClusterGround(SkyIslandWorldVolumeId owner, MinecraftChunkMaterialization terrain,
             MinecraftChunkWriteResult result, BitSet written) {
+        this(owner, terrain, result, written, Optional.empty());
+    }
+
+    SkyforgeClusterGround(SkyIslandWorldVolumeId owner, MinecraftChunkMaterialization terrain,
+            MinecraftChunkWriteResult result, BitSet written, Optional<MinecraftNativeSurfaceSnapshot> provider) {
         if (terrain.candidateVolumeReferences() != 1 || result.candidateVolumeReferences() != 1) {
             throw new IllegalArgumentException("cluster ground requires a single terrain owner");
         }
         this.owner = owner;
         chunk = terrain.chunkPos();
+        provider.ifPresent(snapshot -> {
+            for (int i = 0; i < 256; i++) {
+                if (snapshot.waterAboveBed(i & 15, i >> 4)) waterBeds.set(i);
+            }
+        });
         minimumY = terrain.minimumY();
         java.util.Arrays.fill(tops, Integer.MIN_VALUE);
         java.util.Arrays.setAll(support, ignored -> new QuartSupport());
@@ -53,6 +64,15 @@ final class SkyforgeClusterGround {
             int localZ = (i >> 4) & 15;
             tops[i & 255] = minimumY + (i >> 8);
             support[localX / 4 + 4 * (localZ / 4)].include(minimumY + (i >> 8));
+        }
+    }
+
+    void survey(SkyIslandWorldVolumeId expected, SkyforgeClusterWaterSurvey survey) {
+        if (!owner.equals(expected)) throw new IllegalArgumentException("wrong island for water survey");
+        for (int i = 0; i < tops.length; i++) {
+            if (tops[i] == Integer.MIN_VALUE) continue;
+            survey.add(chunk.getMinBlockX() + (i & 15), chunk.getMinBlockZ() + (i >> 4),
+                    tops[i], waterBeds.get(i));
         }
     }
 

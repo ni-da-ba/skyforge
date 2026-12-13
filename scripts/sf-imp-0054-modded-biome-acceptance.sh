@@ -142,6 +142,12 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   grep -Eq '^perf\.cluster\.vegetationGroundQueries\.samples=[1-9][0-9]*$' "$server_result"
   grep -Eq '^forestLogColumnsAtSurface=[1-9][0-9]*$' "$server_result"
   grep -Eq '^shrublandLogColumnsAtSurface=[1-9][0-9]*$' "$server_result"
+  for island in forest shrubland; do
+    grep -Eq "^${island}SurveyColumns=[1-9][0-9]*$" "$server_result"
+    for metric in ProviderWaterBeds DepressionColumns WetDepressionColumns MaxSpillDepth; do
+      grep -Eq "^${island}${metric}=[0-9]+$" "$server_result"
+    done
+  done
 fi
 grep -Fq 'islandBiomeField=biomesoplenty\:rocky_shrubland' "$server_result"
 grep -Eq '^islandBiomeFieldMatchesPopulation=true$' "$server_result"
