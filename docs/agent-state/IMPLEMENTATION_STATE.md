@@ -1,5 +1,15 @@
 # Skyforge Implementation lane state
 
+## Reviewed cluster and next integration — 2026-12-12
+
+The owner accepted [#1556](https://github.com/ni-da-ba/skyforge/pull/1556) at `6f6c2d32a`. Vegetation and perceived performance improved. The [two-boot server check](https://github.com/ni-da-ba/skyforge/actions/runs/49044252982) matched 3,455 exposed biome samples. Keep this fixed Massif/Basin cluster as the integration baseline. Survey provider water against confirmed pre-decoration ground before considering placement. A height depression cannot establish solid walls, underfloor safety, fluid containment or excavation permission.
+
+Carry these observations into future design reviews without blocking water diagnostics.
+
+- Scale mountain relief and slope against the usable island footprint.
+- Inspect rim silhouettes for machined edges when revisiting morphology.
+- Check both floors of an ordinary house and flight into open sky when defining local biome transitions. Preserve distinct SkyBiome identity. No cutoff height was chosen.
+
 **Canonical lane:** IMPLEMENTATION  
 **Updated:** 2026-10-18 (private-server alpha sequencing override; broader lane inventory below retains its historical milestone detail)
 **Repository snapshot observed at migration:** `main@3f300346e598a6bc87a3a1468ec028bdee7eec0b`  

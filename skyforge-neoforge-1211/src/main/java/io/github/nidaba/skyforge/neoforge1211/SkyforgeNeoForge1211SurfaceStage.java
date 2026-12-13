@@ -142,7 +142,8 @@ public final class SkyforgeNeoForge1211SurfaceStage {
             if (candidates.size() != 1) {
                 throw new IllegalStateException("ambiguous alpha review footprint at " + chunk.getPos());
             }
-            var ground = new SkyforgeClusterGround(candidates.getFirst().id(), materialization, result, written);
+            var ground = new SkyforgeClusterGround(candidates.getFirst().id(), materialization, result, written,
+                    nativeSurfaceSnapshot);
             binding.clusterGround().put(chunk.getPos().toLong(), ground);
         }
         applyHydrology(chunk, binding);

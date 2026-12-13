@@ -1,0 +1,105 @@
+package io.github.nidaba.skyforge.neoforge1211;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import org.junit.jupiter.api.Test;
+
+final class SkyforgeClusterWaterSurveyTest {
+    private record Fixture(BlockPos hole, BlockPos obstruction) implements SkyforgeClusterWaterSurvey.Terrain {
+        public boolean barrier(int x, int y, int z) {
+            return !new BlockPos(x, y, z).equals(hole);
+        }
+
+        public boolean empty(int x, int y, int z) {
+            return !new BlockPos(x, y, z).equals(obstruction);
+        }
+    }
+
+    @Test
+    void requiresWholeConnectedPoolAcrossChunkEdgeAndRejectsHiddenLeaks() {
+        var survey = new SkyforgeClusterWaterSurvey();
+        for (int x = 14; x <= 17; x++) {
+            for (int z = -1; z <= 1; z++) {
+                boolean interior = z == 0 && (x == 15 || x == 16);
+                survey.add(x, z, interior ? 8 : 10, x == 15 && z == 0);
+            }
+        }
+        var clear = survey.evidence("test", new Fixture(null, null));
+        assertEquals(2, clear.get("testClearPoolArea"));
+        assertEquals(1, clear.get("testClearPoolWet"));
+        assertEquals(9, clear.get("testClearPoolY"));
+        assertEquals(2, clear.get("testClearPoolVolume"));
+        for (var gap : new BlockPos[] {new BlockPos(16, 7, 0), new BlockPos(15, 8, 0),
+                new BlockPos(17, 9, 0), new BlockPos(15, 9, -1)}) {
+            var leaking = survey.evidence("test", new Fixture(gap, null));
+            assertEquals(0, leaking.get("testBoundedPoolArea"));
+        }
+        var blocked = survey.evidence("test", new Fixture(null, new BlockPos(16, 9, 0)));
+        assertEquals(2, blocked.get("testBoundedPoolArea"));
+        assertEquals(1, blocked.get("testBoundedPoolOccupied"));
+        assertEquals(0, blocked.get("testClearPoolArea"));
+        assertFalse(blocked.containsKey("testShallowPoolArea"));
+    }
+
+    @Test
+    void comparesLowerProviderBackedLevelWithoutIgnoringExistingPlants() {
+        var survey = new SkyforgeClusterWaterSurvey();
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -2; z <= 2; z++) {
+                int radius = Math.max(Math.abs(x), Math.abs(z));
+                survey.add(x, z, radius * 8, radius == 0 || x == 1);
+            }
+        }
+        var result = survey.evidence("test", new SkyforgeClusterWaterSurvey.Terrain() {
+            public boolean barrier(int x, int y, int z) { return true; }
+            public boolean empty(int x, int y, int z) { return y != 1; }
+            public boolean vegetation(int x, int y, int z) { return y == 1; }
+        });
+        assertEquals(9, result.get("testBoundedPoolArea"));
+        assertEquals(1, result.get("testShallowPoolArea"));
+        assertEquals(1, result.get("testMajorityPoolArea"));
+        assertEquals(1, result.get("testMajorityPoolVegetation"));
+        assertEquals(0, result.get("testClearPoolArea"));
+    }
+
+    @Test
+    void countsOnlyWaterDirectlyOnTheProviderBed() {
+        var chunk = MinecraftTestChunkFactory.protoChunk(new ChunkPos(0, 0));
+        for (int x = 0; x < 3; x++) {
+            chunk.setBlockState(new BlockPos(x, 64, 0), Blocks.STONE.defaultBlockState(), false);
+        }
+        chunk.setBlockState(new BlockPos(0, 65, 0), Blocks.WATER.defaultBlockState(), false);
+        chunk.setBlockState(new BlockPos(1, 65, 0), Blocks.LAVA.defaultBlockState(), false);
+        chunk.setBlockState(new BlockPos(2, 66, 0), Blocks.WATER.defaultBlockState(), false);
+        var snapshot = MinecraftNativeSurfaceSnapshot.capture(chunk);
+        assertTrue(snapshot.waterAboveBed(0, 0));
+        assertFalse(snapshot.waterAboveBed(1, 0));
+        assertFalse(snapshot.waterAboveBed(2, 0));
+        assertEquals(64, snapshot.surface(0, 0).orElseThrow().worldY());
+    }
+
+    @Test
+    void lowestSaddleControlsDepthAcrossChunksAndMissingGroundDrains() {
+        for (boolean gap : new boolean[] {false, true}) {
+            var survey = new SkyforgeClusterWaterSurvey();
+            for (int x = -2; x <= 2; x++) {
+                for (int z = -2; z <= 2; z++) {
+                    if (gap && x == 1 && z == 0) continue;
+                    int y = Math.max(Math.abs(x), Math.abs(z)) == 2 ? 14 : 8;
+                    if (x == -2 && z == 0) y = 10;
+                    survey.add(x, z, y, x == 0);
+                }
+            }
+            var result = survey.evidence("test");
+            assertEquals(5, result.get("testProviderWaterBeds"));
+            assertEquals(gap ? 0 : 9, result.get("testDepressionColumns"));
+            assertEquals(gap ? 0 : 3, result.get("testWetDepressionColumns"));
+            assertEquals(gap ? 0 : 2, result.get("testMaxSpillDepth"));
+        }
+    }
+}
