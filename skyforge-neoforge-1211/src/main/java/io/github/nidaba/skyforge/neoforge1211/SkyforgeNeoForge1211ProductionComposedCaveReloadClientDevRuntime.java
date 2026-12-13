@@ -1,6 +1,9 @@
 package io.github.nidaba.skyforge.neoforge1211;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.BackupConfirmScreen;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.neoforged.api.distmarker.Dist;
@@ -15,6 +18,7 @@ final class SkyforgeNeoForge1211ProductionComposedCaveReloadClientDevRuntime {
             System.getLogger(SkyforgeNeoForge1211ProductionComposedCaveReloadClientDevRuntime.class.getName());
     private static final long CLIENT_TIMEOUT_NANOS = 90_000_000_000L;
     private static boolean proofComplete;
+    private static boolean backupRequested;
     private static long firstClientTickNanos = Long.MIN_VALUE;
 
     private SkyforgeNeoForge1211ProductionComposedCaveReloadClientDevRuntime() {}
@@ -26,6 +30,29 @@ final class SkyforgeNeoForge1211ProductionComposedCaveReloadClientDevRuntime {
         }
         if (firstClientTickNanos == Long.MIN_VALUE) {
             firstClientTickNanos = System.nanoTime();
+        }
+        if (!backupRequested && SkyforgeAutomatedAcceptanceHarness.clientMode()) {
+            var client = Minecraft.getInstance();
+            String directory = switch (SkyforgeAutomatedAcceptanceHarness.caseId()) {
+                case "dr-40-production-ecology-reload" -> "run-dr40-auto-b";
+                case "dr-50-integrated-region-reload" -> "run-dr50-auto-b";
+                default -> "";
+            };
+            // Only the two disposable server-B saves opened by the automated reload tasks.
+            if (!directory.isEmpty() && directory.equals(client.gameDirectory.getAbsoluteFile()
+                    .toPath().normalize().getFileName().toString())
+                    && client.screen instanceof BackupConfirmScreen screen
+                    && screen.getTitle().equals(Component.translatable("selectWorld.backupQuestion.experimental"))) {
+                for (var child : screen.children()) {
+                    if (child instanceof Button button && button.active && button.visible
+                            && button.getMessage().equals(Component.translatable("selectWorld.backupJoinConfirmButton"))) {
+                        backupRequested = true;
+                        LOGGER.log(System.Logger.Level.INFO, "Backing up disposable experimental reload fixture");
+                        button.onPress();
+                        return;
+                    }
+                }
+            }
         }
         if (SkyforgeAutomatedAcceptanceHarness.clientMode()
                 && System.nanoTime() - firstClientTickNanos > CLIENT_TIMEOUT_NANOS) {
