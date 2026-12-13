@@ -34,9 +34,11 @@ In creative flight, use `/tp @s 389 320 -34 0 90` and allow the surrounding chun
 Check for a level pool between the hills at Y260 with terrestrial vegetation on land.
 The fixed seed matters. Existing saves are not upgraded for this experiment.
 
-The cave experiment uses native carvers in a bounded part of Basin. It retains the dry
-under-lake pocket and a separate passage. Neither has a surface entrance. Use spectator
-mode and the current cluster server check's
-`caveStandingSpace` coordinates to inspect the dry cavity. Verify the roof separates
-it from the lake and look for accidental exposure to the void. The Massif remains a control.
+The west-slope entrance is a Skyforge-authored connection to a native passage. The
+under-lake pocket stays sealed. Wait for the Basin vegetation, then use
+`/tp @s 344.5 264 -4.5 -90 10` to face east at the opening. Enable night vision with
+`/effect give @s minecraft:night_vision 600 0 true`. Walk and jump down to (370,225,-29),
+then follow the native passage toward (381,230,-41). Try returning without flight or mining.
+Check the silhouette, exposed soil, vegetation, headroom and any unintended daylight.
+The Massif remains a control.
 This does not exercise aquifers, player breaches, general drainage or other seeds.

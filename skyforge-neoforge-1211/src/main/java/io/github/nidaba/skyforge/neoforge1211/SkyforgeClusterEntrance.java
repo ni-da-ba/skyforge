@@ -56,7 +56,8 @@ final class SkyforgeClusterEntrance {
                 int width = (i < 7 || (i + d.ordinal()) % 7 == 0) ? 2 : 1;
                 for (int r = 1; r <= width; r++) {
                     var q = p.relative(d, r);
-                    if (q.getX() < MOUTH.getX() || (q.getX() == 344 && q.getZ() < -6)
+                    if (q.getX() < MOUTH.getX() || (q.getX() == 344 && q.getZ() < -5)
+                            || (q.getX() == 345 && q.getZ() < -6)
                             || center.contains(new BlockPos(q.getX(), 0, q.getZ()))) break;
                     for (int y = 0; y < height - r; y++) air.add(q.above(y));
                 }
@@ -78,7 +79,10 @@ final class SkyforgeClusterEntrance {
         var carve = new LinkedHashSet<BlockPos>();
         var checked = new HashSet<BlockPos>();
         for (var p : clearance) {
-            if (!SkyforgeClusterCave.buffered(p, q -> {
+            if (!clearance.contains(p.below()) && !nativeAir.contains(p.below()) && !solid(level, p.below())) {
+                throw new IllegalStateException("Unsupported entrance floor at " + p);
+            }
+            SkyforgeClusterCave.buffered(p, q -> {
                 if (!checked.add(q)) return true;
                 var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(q)).orElseThrow();
                 boolean valid = ground.owns(owner, q) ? solid(level, q) : apron(q) && level.getBlockState(q).isAir()
@@ -86,7 +90,7 @@ final class SkyforgeClusterEntrance {
                                 .orElse(Integer.MAX_VALUE) <= q.getY();
                 if (!valid) throw new IllegalStateException("Unsafe shell at " + q + " near " + p);
                 return true;
-            })) throw new IllegalStateException("Unsafe entrance shell near " + p);
+            });
             if (level.getBlockState(p).isAir() || nativeAir.contains(p)) continue;
             var s = level.getBlockState(p);
             if (!(s.is(Blocks.STONE) || s.is(Blocks.DIRT) || s.is(Blocks.GRASS_BLOCK)
@@ -145,7 +149,8 @@ final class SkyforgeClusterEntrance {
         for (var p : clearance) {
             if (!level.getBlockState(p).isAir() || (cut(p) && !level.getBlockState(p).is(Blocks.CAVE_AIR))
                     || (!clearance.contains(p.below()) && !nativeAir.contains(p.below()) && !solid(level, p.below()))) {
-                throw new IllegalStateException("Blocked or unsupported entrance at " + p);
+                throw new IllegalStateException("Blocked or unsupported entrance at " + p
+                        + " state=" + level.getBlockState(p) + " floor=" + level.getBlockState(p.below()));
             }
             if (!SkyforgeClusterCave.buffered(p, q -> !seen.add(q) || clearance.contains(q)
                     || nativeAir.contains(q) || solid(level, q)
