@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Basin entrance relief — 2026-12-13
+
+Owner accepted the expanded passage on #1565 at 539e32ec6. Preserve its full interior digest 2883260686963591144. Keep the terrain-selected hillside and test flatter bends with asymmetric ledges and variable overhead space. The existing cut remains a fallback if neither radius passes shell and traversal checks. Require the new cut in dedicated acceptance and compare on reopen. Existing saves retain their stored shape.
+
 ## Basin passage continuation — 2026-12-13
 
 Extend along connected provider floors at the selected shift, up to 768 additional blocks. Keep complete dry columns. Require eight steps beyond the original reachable floor and verify the path from daylight on reopen. The original cave and entrance hashes remain controls. Preserve existing saves. This tests a continuous passage within one window. Separate cave connections and entrance reshaping remain open.

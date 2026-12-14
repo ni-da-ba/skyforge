@@ -92,7 +92,9 @@ verify_server_result() {
     grep -Fxq 'caveSource=provider' "$result"
     grep -Fxq 'caveControlDigest=13992276893674801117' "$result"
     grep -Eq '^caveExtensionSteps=[1-9][0-9]+$' "$result"
-    grep -Fxq 'caveEntranceDigest=3292632001923525948' "$result"
+    grep -Fxq 'caveDigest=2883260686963591144' "$result"
+    grep -Fxq 'caveEntrance=343, 262, -6' "$result"
+    grep -Fxq 'caveJoin=369, 233, -24' "$result"
     grep -Fxq 'caveProviderShift=200' "$result"
     grep -Fxq 'caveWindowEdge=0' "$result"
     grep -Eq '^caveSpan=(1[2-9]|[2-9][0-9]|[1-9][0-9]{2,})$' "$result"
@@ -160,6 +162,7 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   grep -q '^providerCaveBasin=' "$server_result"
   grep -Eq '^perf\.cluster\.vegetationGroundQueries\.samples=[1-9][0-9]*$' "$server_result"
   grep -Eq '^slopeTried=[1-9][0-9]*$' "$server_result"
+  grep -Fxq 'slopeSculpted=true' "$server_result"
   grep -Eq '^slopeAlternate=.+' "$server_result"
   grep -Eq '^perf\.cluster\.slopeSearch\.calls=[1-9][0-9]*$' "$server_result"
   for stage in Setup Survey Shell Select Commit; do

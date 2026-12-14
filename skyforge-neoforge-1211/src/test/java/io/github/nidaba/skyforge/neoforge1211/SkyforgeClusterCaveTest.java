@@ -10,6 +10,46 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterCaveTest {
     @Test
+    void variableLedgesKeepBothDirectionsAndLandingSupport() {
+        for (int sign : new int[]{-1, 1}) {
+            for (int dz : new int[]{0, 9, 18, 24}) {
+                var mouth = new BlockPos(0, 100, 0);
+                var landing = new BlockPos(sign * (44 - dz), 71, dz);
+                var c = SkyforgeClusterSlopeSearch.candidate((x,z) -> 100 + Math.abs(x) + Math.abs(z),
+                        mouth, landing, landing.south());
+                for (int radius : new int[]{2, 3}) {
+                    var air = new java.util.HashSet<>(SkyforgeClusterSlopeSearch.relief(c, radius));
+                    assertFalse(air.equals(SkyforgeClusterSlopeSearch.shape(c)));
+                    assertEquals(air, SkyforgeClusterSlopeSearch.relief(c, radius));
+                    assertFalse(air.contains(mouth.below()));
+                    assertFalse(air.contains(landing.below()));
+                    air.add(landing);
+                    air.add(landing.above());
+                    assertTrue(SkyforgeClusterCaveRoute.distance(air, mouth, landing) >= 44);
+                    assertTrue(SkyforgeClusterCaveRoute.distance(air, landing, mouth) >= 44);
+                }
+            }
+        }
+    }
+
+    @Test
+    void levelsTheTurnWithoutChangingTotalDrop() {
+        var line = new java.util.ArrayList<BlockPos>();
+        for (int i = 0; i < 24; i++) {
+            line.add(new BlockPos(Math.min(i, 11), 100 - i * 2 / 3, Math.max(0, i - 11)));
+        }
+        var original = java.util.List.copyOf(line);
+        SkyforgeClusterSlopeSearch.settleTurns(line);
+        assertEquals(original.getFirst(), line.getFirst());
+        assertEquals(original.getLast(), line.getLast());
+        assertEquals(line.get(10).getY(), line.get(12).getY());
+        for (int i = 1; i < line.size(); i++) {
+            int drop = line.get(i - 1).getY() - line.get(i).getY();
+            assertTrue(drop == 0 || drop == 1);
+        }
+    }
+
+    @Test
     void alternateSurveyExcludesSameHillsideRegardlessOfElevation() {
         var origin = new BlockPos(-12, 100, 10);
         assertTrue(SkyforgeClusterSlopeSearch.nearby(origin, origin.offset(-15, 40, 15)));
