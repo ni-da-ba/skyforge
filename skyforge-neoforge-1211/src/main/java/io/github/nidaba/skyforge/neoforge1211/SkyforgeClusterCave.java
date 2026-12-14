@@ -419,7 +419,7 @@ final class SkyforgeClusterCave {
             long waterDigest = 0xcbf29ce484222325L;
             for (long key : savedPool()) waterDigest = (waterDigest ^ key) * 0x100000001b3L;
             var surface = pool.stream().filter(p -> parts.best.contains(p.above()) && !water(p.above()))
-                    .min(java.util.Comparator.comparingLong(BlockPos::asLong)).orElseThrow();
+                    .min(java.util.Comparator.comparingLong((BlockPos p) -> p.asLong())).orElseThrow();
             lake.verifyPoolTick(level, surface);
             SkyforgeAutomatedAcceptanceHarness.record(Map.of("cavePoolCells", pool.size(),
                     "cavePoolDigest", Long.toUnsignedString(waterDigest), "cavePoolSurface", surface.toShortString(),

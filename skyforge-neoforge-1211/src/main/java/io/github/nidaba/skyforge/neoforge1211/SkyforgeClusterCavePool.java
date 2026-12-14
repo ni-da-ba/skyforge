@@ -12,7 +12,7 @@ import net.minecraft.core.Direction;
 final class SkyforgeClusterCavePool {
     static Set<BlockPos> fill(Set<BlockPos> pocket, Predicate<BlockPos> belowLake) {
         if (pocket.isEmpty() || pocket.stream().anyMatch(p -> !belowLake.test(p))) return Set.of();
-        var bottom = pocket.stream().min(Comparator.comparingInt(BlockPos::getY)
+        var bottom = pocket.stream().min(Comparator.comparingInt((BlockPos p) -> p.getY())
                 .thenComparingLong(BlockPos::asLong)).orElseThrow();
         int top = pocket.stream().mapToInt(BlockPos::getY).max().orElseThrow();
         if (top - bottom.getY() < 2) return Set.of();
