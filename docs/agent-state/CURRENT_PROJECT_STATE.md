@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Visible Basin shoreline — 2026-12-13
+
+Owner clarified that caves may be inaccessible. The dry bank and high passage are witnesses for this one specimen. Allow the previous low endpoint to flood. Keep the sealed pocket and surface lake as controls. Review water placement in the existing cave before adding drainage.
+
 ## Basin underground water — 2026-12-13
 
 The owner found #1566 improved but still too stair-like. Defer the entrance redesign while testing retained water inside the sealed pocket below the lake. Revisit the zigzag centerline itself, including alternatives to alternating straight cardinal runs. Preserve the reviewed dry routes.

@@ -8,7 +8,7 @@ import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 
-/** Development cluster only. Flood one connected depression in an existing sealed pocket. */
+/** Development cluster only. Flood connected depressions within the approved cave mask. */
 final class SkyforgeClusterCavePool {
     static Set<BlockPos> fill(Set<BlockPos> pocket, Predicate<BlockPos> belowLake) {
         if (pocket.isEmpty() || pocket.stream().anyMatch(p -> !belowLake.test(p))) return Set.of();
@@ -17,11 +17,36 @@ final class SkyforgeClusterCavePool {
         int top = pocket.stream().mapToInt(BlockPos::getY).max().orElseThrow();
         if (top - bottom.getY() < 2) return Set.of();
         int stage = bottom.getY() + (top - bottom.getY()) / 2;
+        return flood(pocket, bottom, stage);
+    }
+
+    static Set<BlockPos> shallow(Set<BlockPos> passage) {
+        if (passage.isEmpty()) return Set.of();
+        var bottom = passage.stream().min(Comparator.comparingInt((BlockPos p) -> p.getY())
+                .thenComparingLong(BlockPos::asLong)).orElseThrow();
+        return flood(passage, bottom, bottom.getY() + 1);
+    }
+
+    private static Set<BlockPos> flood(Set<BlockPos> pocket, BlockPos bottom, int stage) {
         var submerged = new HashSet<>(pocket);
         submerged.removeIf(p -> p.getY() > stage);
         var wet = component(submerged, bottom);
         if (wet.stream().noneMatch(p -> p.getY() == stage && pocket.contains(p.above()))) return Set.of();
         return Set.copyOf(wet);
+    }
+
+    static Set<BlockPos> banks(Set<BlockPos> passage, Set<BlockPos> water) {
+        var banks = new HashSet<BlockPos>();
+        for (var p : water) {
+            if (!passage.contains(p.above()) || !passage.contains(p.above(2))
+                    || water.contains(p.above())) continue;
+            for (var d : Direction.Plane.HORIZONTAL) {
+                var feet = p.above().relative(d);
+                if (!passage.contains(feet.below()) && passage.contains(feet)
+                        && passage.contains(feet.above())) banks.add(feet);
+            }
+        }
+        return banks;
     }
 
     static Set<BlockPos> component(Set<BlockPos> cave, BlockPos start) {

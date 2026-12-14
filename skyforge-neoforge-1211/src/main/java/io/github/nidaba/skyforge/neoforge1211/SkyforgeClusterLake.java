@@ -76,6 +76,7 @@ final class SkyforgeClusterLake extends SavedData {
         lake.cave.restorePool(tag.getLongArray("cavePool"), lake);
         if (tag.contains("providerShift")) lake.cave.restoreShift(tag.getInt("providerShift"));
         lake.cave.entrance.loadShape(tag);
+        lake.cave.restoreShallows(tag.getLongArray("shoreWater"));
         return lake;
     }
 
@@ -86,6 +87,8 @@ final class SkyforgeClusterLake extends SavedData {
         tag.putLongArray("providerExtension", cave.savedExtension());
         var pool = cave.savedPool();
         if (pool.length > 0) tag.putLongArray("cavePool", pool);
+        var shore = cave.savedShallows();
+        if (shore.length > 0) tag.putLongArray("shoreWater", shore);
         if (cave.providerShift() != null) tag.putInt("providerShift", cave.providerShift());
         tag.putLongArray("westEntrance", cave.entrance.saved());
         cave.entrance.saveShape(tag);

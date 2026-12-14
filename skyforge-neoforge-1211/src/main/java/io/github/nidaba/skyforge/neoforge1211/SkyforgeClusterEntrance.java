@@ -134,10 +134,22 @@ final class SkyforgeClusterEntrance {
         return carve;
     }
 
-    int walkTo(Set<BlockPos> air, BlockPos target) {
+    int walkTo(Set<BlockPos> air, Set<BlockPos> water, BlockPos target) {
         var all = new HashSet<>(air);
         all.addAll(clearance);
-        return SkyforgeClusterCaveRoute.distance(all, mouth, target);
+        return SkyforgeClusterCaveRoute.distance(all, water, mouth, target);
+    }
+
+    BlockPos bank(Set<BlockPos> passage, Set<BlockPos> water) {
+        if (cuts.isEmpty() || water.isEmpty()) return null;
+        for (var p : water) {
+            if (!SkyforgeClusterCave.buffered(p, q -> !clearance.contains(q))) return null;
+        }
+        return SkyforgeClusterCavePool.banks(passage, water).stream()
+                .sorted(java.util.Comparator.comparingInt((BlockPos p) -> p.distManhattan(far))
+                        .thenComparingLong(BlockPos::asLong))
+                .filter(p -> SkyforgeClusterCaveRoute.distance(passage, water, join, p) > 0)
+                .findFirst().orElse(null);
     }
 
     boolean admitsExtension(Set<BlockPos> first, Set<BlockPos> extra) {
@@ -202,7 +214,7 @@ final class SkyforgeClusterEntrance {
         cuts = Set.copyOf(restored);
     }
 
-    void verify(ServerLevel level, Set<BlockPos> nativeAir) {
+    void verify(ServerLevel level, Set<BlockPos> nativeAir, Set<BlockPos> water) {
         if (cuts.isEmpty() || !level.canSeeSky(mouth)) throw new IllegalStateException("Missing daylight entrance");
         var seen = new HashSet<BlockPos>();
         long digest = 0xcbf29ce484222325L;
@@ -220,10 +232,14 @@ final class SkyforgeClusterEntrance {
                 throw new IllegalStateException("Entrance shell changed near " + p);
             }
         }
-        int steps = checkRoute(nativeAir);
+        var destination = water.isEmpty() ? far : bank(nativeAir, water);
+        if (destination == null || walkTo(nativeAir, water, join) < 1) {
+            throw new IllegalStateException("Lost entrance or dry bank");
+        }
+        int steps = walkTo(nativeAir, water, destination);
         if (steps < 1) throw new IllegalStateException("Lost entrance route");
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("caveEntrance", mouth.toShortString(),
-                "caveJoin", join.toShortString(), "caveDestination", far.toShortString(),
+                "caveJoin", join.toShortString(), "caveDestination", destination.toShortString(),
                 "caveEntranceCells", cuts.size(), "caveEntranceDigest", Long.toUnsignedString(digest),
                 "caveEntranceSteps", steps));
     }
