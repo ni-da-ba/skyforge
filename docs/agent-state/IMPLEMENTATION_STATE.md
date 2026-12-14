@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Basin spring — 2026-12-14
+
+The owner found the #1568 water natural at 9a8724121. Use the existing cavity to find a roofed vertical run with a continuous rock wall and open opposite side, terminating directly in the accepted pool. Place one source and falling water states. Limit the static tick fence to the saved mask, exercise both fluid types and verify the surrounding air and both dry walks after reopen. No new excavation, dynamic flow simulation, surface lake drain or retrofit. Keep the zigzag entrance redesign open.
+
 ## Visible Basin shoreline — 2026-12-13
 
 In the reviewed development cluster, fill the lowest connected two layers of the provider passage where a dry bank and upper walk survive. Distinguish cavity geometry from dry traversal. Water supplies neither footing nor jump clearance. Keep the previous sealed pool, lake and entrance masks and validate source retention after reopen. Access is a fixture check only. Other caves may have no surface access or dry route. Flow, shoreline dressing and entrance redesign remain open.

@@ -47,6 +47,18 @@ final class SkyforgeClusterLake extends SavedData {
         return true;
     }
 
+    void verifyFallingTick(ServerLevel level, BlockPos p) {
+        var state = level.getFluidState(p);
+        int before = fenced;
+        if (state.getType() != Fluids.FLOWING_WATER || !state.getValue(net.minecraft.world.level.material.FlowingFluid.FALLING)) {
+            throw new IllegalStateException("Missing falling water at " + p);
+        }
+        Fluids.FLOWING_WATER.tick(level, p, state);
+        if (fenced <= before || !level.getFluidState(p).equals(state)) {
+            throw new IllegalStateException("Cave spring tick fence failed");
+        }
+    }
+
     void verifyPoolTick(ServerLevel level, BlockPos anchor) {
         int before = fenced;
         Fluids.WATER.tick(level, anchor, level.getFluidState(anchor));
@@ -77,6 +89,7 @@ final class SkyforgeClusterLake extends SavedData {
         if (tag.contains("providerShift")) lake.cave.restoreShift(tag.getInt("providerShift"));
         lake.cave.entrance.loadShape(tag);
         lake.cave.restoreShallows(tag.getLongArray("shoreWater"));
+        lake.cave.restoreCascade(tag.getLongArray("caveSpring"));
         return lake;
     }
 
@@ -89,6 +102,8 @@ final class SkyforgeClusterLake extends SavedData {
         if (pool.length > 0) tag.putLongArray("cavePool", pool);
         var shore = cave.savedShallows();
         if (shore.length > 0) tag.putLongArray("shoreWater", shore);
+        var spring = cave.savedCascade();
+        if (spring.length > 0) tag.putLongArray("caveSpring", spring);
         if (cave.providerShift() != null) tag.putInt("providerShift", cave.providerShift());
         tag.putLongArray("westEntrance", cave.entrance.saved());
         cave.entrance.saveShape(tag);
