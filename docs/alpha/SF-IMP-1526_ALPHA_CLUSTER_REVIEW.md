@@ -39,9 +39,10 @@ the translated provider floor. The native under-lake pocket stays sealed. Wait f
 `/tp @s 343.5 262 -5.5 -90 10` to face east at the opening. The old hand-authored
 entrance in existing control saves remains at (344,264,-5). Enable night vision with
 `/effect give @s minecraft:night_vision 600 0 true`. Walk and jump down to (369,233,-24),
-then follow the provider passage toward (392,228,-15) and the extension at (383,235,-26).
-Try returning without flight or mining. Compare the rhythm of the descent, the flatter turns
-and the side ledges with the previous walk. The interior and hillside should remain familiar.
+then follow the provider passage toward the former low endpoint (392,228,-15).
+Expect water there. Approach from the dry bank and check whether the level follows
+the rock naturally. The upper extension at (383,235,-26) should remain dry.
+The separate pool directly beneath the surface lake is sealed. No new entrance is expected.
 Look for an abrupt transition, a flat cut at the chamber end or any leaking water.
 Check the silhouette, exposed soil, vegetation, headroom and any unintended daylight.
 The Massif remains a control.

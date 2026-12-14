@@ -12,9 +12,20 @@ record SkyforgeClusterCaveRoute(BlockPos start, BlockPos end, int span, int floo
 
     /** Shortest reversible cardinal walk between specific feet positions, including one-block jumps. */
     static int distance(Set<BlockPos> air, BlockPos start, BlockPos goal) {
+        return distance(air, Set.of(), start, goal);
+    }
+
+    // Keep water in the cavity mask so it cannot act as a solid floor.
+    static int distance(Set<BlockPos> air, Set<BlockPos> water, BlockPos start, BlockPos goal) {
         var feet = new HashSet<BlockPos>();
         for (var pos : air) {
-            if (!air.contains(pos.below()) && air.contains(pos.above())) feet.add(pos);
+            if (!air.contains(pos.below()) && air.contains(pos.above())
+                    && !water.contains(pos) && !water.contains(pos.above())) feet.add(pos);
+        }
+        var clear = air;
+        if (!water.isEmpty()) {
+            clear = new HashSet<>(air);
+            clear.removeAll(water);
         }
         if (!feet.remove(start)) return -1;
         var queue = new ArrayDeque<BlockPos>();
@@ -23,7 +34,7 @@ record SkyforgeClusterCaveRoute(BlockPos start, BlockPos end, int span, int floo
             for (int n = queue.size(); n > 0; n--) {
                 var pos = queue.remove();
                 if (goal.equals(pos)) return steps;
-                expand(air, feet, queue, pos);
+                expand(clear, feet, queue, pos);
             }
         }
         return -1;

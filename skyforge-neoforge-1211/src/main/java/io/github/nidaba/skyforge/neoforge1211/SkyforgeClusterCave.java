@@ -44,9 +44,25 @@ final class SkyforgeClusterCave {
     private final Set<BlockPos> proposals = new LinkedHashSet<>();
     private Set<BlockPos> cells = Set.of();
     private Set<BlockPos> pool = Set.of();
+    private Set<BlockPos> shallows = Set.of();
 
     boolean water(BlockPos pos) {
-        return pool.contains(pos);
+        return pool.contains(pos) || shallows.contains(pos);
+    }
+
+    long[] savedShallows() {
+        return shallows.stream().mapToLong(BlockPos::asLong).sorted().toArray();
+    }
+
+    void restoreShallows(long[] keys) {
+        if (keys.length == 0) return;
+        var passage = SkyforgeClusterCavePool.component(cells, BlockPos.of(keys[0]));
+        var expected = SkyforgeClusterCavePool.shallow(passage);
+        if (!java.util.Arrays.equals(keys, expected.stream().mapToLong(BlockPos::asLong).sorted().toArray())
+                || entrance.bank(passage, expected) == null) {
+            throw new IllegalStateException("Invalid persisted cave shoreline");
+        }
+        shallows = expected;
     }
 
     long[] savedPool() {
@@ -264,6 +280,14 @@ final class SkyforgeClusterCave {
                 p -> lake.contains(new BlockPos(p.getX(), SkyforgeClusterLake.Y, p.getZ())));
         if (water.isEmpty()) passage.addAll(selection.best);
         plan.addAll(entrance.plan(level, owner, passage));
+        // Only the reviewed two-route fixture asks for a dry bank and an upper bypass.
+        var visible = Set.<BlockPos>of();
+        if (!accepted.isEmpty() && !water.isEmpty()) {
+            var candidate = SkyforgeClusterCavePool.shallow(passage);
+            var upper = SkyforgeClusterCaveContinuation.measure(selection.passage, accepted, selection.route.start());
+            if (entrance.bank(passage, candidate) != null && upper != null
+                    && entrance.walkTo(passage, candidate, upper.end()) > 0) visible = candidate;
+        }
         if (!water.isEmpty()) {
             for (var p : selection.best) {
                 if (!buffered(p, q -> !passage.contains(q) && !entrance.cut(q))) {
@@ -276,7 +300,7 @@ final class SkyforgeClusterCave {
         try {
             for (var p : plan) {
                 written.put(p, level.getBlockState(p));
-                var target = water.contains(p) ? Blocks.WATER : Blocks.CAVE_AIR;
+                var target = water.contains(p) || visible.contains(p) ? Blocks.WATER : Blocks.CAVE_AIR;
                 if (!level.setBlock(p, target.defaultBlockState(), flags)) {
                     throw new IllegalStateException("Cave write rejected at " + p);
                 }
@@ -289,6 +313,7 @@ final class SkyforgeClusterCave {
         }
         cells = nativeAir;
         pool = water;
+        shallows = visible;
         extension = accepted;
         if (option != null) providerShift = option.shift();
         lake.setDirty();
@@ -425,7 +450,21 @@ final class SkyforgeClusterCave {
                     "cavePoolDigest", Long.toUnsignedString(waterDigest), "cavePoolSurface", surface.toShortString(),
                     "cavePoolAir", parts.best.size() - pool.size(), "cavePoolTickFenced", true));
         }
-        entrance.verify(level, walk);
+        if (!shallows.isEmpty()) {
+            if (!shallows.equals(SkyforgeClusterCavePool.shallow(walk))) {
+                throw new IllegalStateException("Shoreline changed");
+            }
+            long wetDigest = 0xcbf29ce484222325L;
+            for (long key : savedShallows()) wetDigest = (wetDigest ^ key) * 0x100000001b3L;
+            var surface = shallows.stream().filter(p -> walk.contains(p.above()) && !water(p.above()))
+                    .min(java.util.Comparator.comparingLong((BlockPos p) -> p.asLong())).orElseThrow();
+            lake.verifyPoolTick(level, surface);
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of("caveShoreCells", shallows.size(),
+                    "caveShoreDigest", Long.toUnsignedString(wetDigest), "caveShoreY", surface.getY(),
+                    "caveShoreBanks", SkyforgeClusterCavePool.banks(walk, shallows).size(),
+                    "caveShoreTickFenced", true));
+        }
+        entrance.verify(level, walk, shallows);
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("caveControlDigest", Long.toUnsignedString(control),
                 "caveExtensionCells", extension.size()));
         if (!extension.isEmpty()) {
@@ -435,12 +474,12 @@ final class SkyforgeClusterCave {
                 }
             }
             var reach = SkyforgeClusterCaveContinuation.measure(parts.passage, extension, route.start());
-            if (reach == null || reach.depth() < 8 || entrance.walkTo(walk, reach.end()) < 1) {
+            if (reach == null || reach.depth() < 8 || entrance.walkTo(walk, shallows, reach.end()) < 1) {
                 throw new IllegalStateException("Lost provider continuation");
             }
             SkyforgeAutomatedAcceptanceHarness.record(Map.of("caveExtensionEnd", reach.end().toShortString(),
                     "caveExtensionDepth", reach.depth(), "caveExtensionFloors", reach.floors(),
-                    "caveExtensionSteps", entrance.walkTo(walk, reach.end())));
+                    "caveExtensionSteps", entrance.walkTo(walk, shallows, reach.end())));
         }
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("caveProviderShift", providerShift == null ? "none" : providerShift.toString(),
                 "caveSource", providerShift == null ? "carver" : "provider"));

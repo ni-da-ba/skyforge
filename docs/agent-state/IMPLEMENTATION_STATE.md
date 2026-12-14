@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Visible Basin shoreline — 2026-12-13
+
+In the reviewed development cluster, fill the lowest connected two layers of the provider passage where a dry bank and upper walk survive. Distinguish cavity geometry from dry traversal. Water supplies neither footing nor jump clearance. Keep the previous sealed pool, lake and entrance masks and validate source retention after reopen. Access is a fixture check only. Other caves may have no surface access or dry route. Flow, shoreline dressing and entrance redesign remain open.
+
 ## Basin underground water — 2026-12-13
 
 At #1566 wider turns helped but the owner still sees the underlying zigzag stairs. Future entrance work should change route selection, with a comparison against natural provider openings. Keep the descent fixed during water trials.
