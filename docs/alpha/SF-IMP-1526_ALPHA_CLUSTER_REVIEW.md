@@ -42,6 +42,8 @@ entrance in existing control saves remains at (344,264,-5). Enable night vision 
 then follow the provider passage toward the former low endpoint (392,228,-15).
 Expect water there. Approach from the dry bank and check whether the level follows
 the rock naturally. The upper extension at (383,235,-26) should remain dry.
+Look for a narrow wall spring falling into the visible pool. Check where it emerges,
+whether it follows the wall, and whether the lower end meets the pool cleanly.
 The separate pool directly beneath the surface lake is sealed. No new entrance is expected.
 Look for an abrupt transition, a flat cut at the chamber end or any leaking water.
 Check the silhouette, exposed soil, vegetation, headroom and any unintended daylight.

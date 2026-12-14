@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Basin spring — 2026-12-14
+
+Owner accepted the visible shoreline on #1568. Test a wall spring ending in the same pool without excavation. Preserve the upper gallery and a dry bank for comparison. These remain specimen checks only.
+
 ## Visible Basin shoreline — 2026-12-13
 
 Owner clarified that caves may be inaccessible. The dry bank and high passage are witnesses for this one specimen. Allow the previous low endpoint to flood. Keep the sealed pocket and surface lake as controls. Review water placement in the existing cave before adding drainage.
