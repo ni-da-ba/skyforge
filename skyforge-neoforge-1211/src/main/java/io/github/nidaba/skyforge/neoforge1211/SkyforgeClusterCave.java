@@ -43,6 +43,27 @@ final class SkyforgeClusterCave {
     private Selection selection;
     private final Set<BlockPos> proposals = new LinkedHashSet<>();
     private Set<BlockPos> cells = Set.of();
+    private Set<BlockPos> pool = Set.of();
+
+    boolean water(BlockPos pos) {
+        return pool.contains(pos);
+    }
+
+    long[] savedPool() {
+        return pool.stream().mapToLong(BlockPos::asLong).sorted().toArray();
+    }
+
+    void restorePool(long[] keys, SkyforgeClusterLake lake) {
+        if (keys.length == 0) return;
+        var pocket = SkyforgeClusterCavePool.component(cells, BlockPos.of(keys[0]));
+        var expected = SkyforgeClusterCavePool.fill(pocket,
+                p -> lake.contains(new BlockPos(p.getX(), SkyforgeClusterLake.Y, p.getZ())));
+        if (keys.length != expected.size() || !java.util.Arrays.equals(keys,
+                expected.stream().mapToLong(BlockPos::asLong).sorted().toArray())) {
+            throw new IllegalStateException("Invalid saved Basin pool");
+        }
+        pool = expected;
+    }
     private Set<BlockPos> extension = Set.of();
     private Set<BlockPos> proposedExtension;
 
@@ -236,13 +257,27 @@ final class SkyforgeClusterCave {
             })) throw new IllegalStateException("Basin terrain changed before cave commit at " + p);
         }
         var nativeAir = Set.copyOf(plan);
-        plan.addAll(entrance.plan(level, owner, nativeAir));
+        // The sealed pocket is never a route, even above the waterline.
+        var passage = new HashSet<>(nativeAir);
+        passage.removeAll(selection.best);
+        var water = SkyforgeClusterCavePool.fill(selection.best,
+                p -> lake.contains(new BlockPos(p.getX(), SkyforgeClusterLake.Y, p.getZ())));
+        if (water.isEmpty()) passage.addAll(selection.best);
+        plan.addAll(entrance.plan(level, owner, passage));
+        if (!water.isEmpty()) {
+            for (var p : selection.best) {
+                if (!buffered(p, q -> !passage.contains(q) && !entrance.cut(q))) {
+                    throw new IllegalStateException("Basin pool lacks a sealed shell at " + p);
+                }
+            }
+        }
         var written = new java.util.LinkedHashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
         int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         try {
             for (var p : plan) {
                 written.put(p, level.getBlockState(p));
-                if (!level.setBlock(p, Blocks.CAVE_AIR.defaultBlockState(), flags)) {
+                var target = water.contains(p) ? Blocks.WATER : Blocks.CAVE_AIR;
+                if (!level.setBlock(p, target.defaultBlockState(), flags)) {
                     throw new IllegalStateException("Cave write rejected at " + p);
                 }
             }
@@ -253,6 +288,7 @@ final class SkyforgeClusterCave {
             throw failure;
         }
         cells = nativeAir;
+        pool = water;
         extension = accepted;
         if (option != null) providerShift = option.shift();
         lake.setDirty();
@@ -355,17 +391,41 @@ final class SkyforgeClusterCave {
         int edge = 0;
         for (long key : saved()) {
             var pos = BlockPos.of(key);
-            if (!level.getBlockState(pos).is(Blocks.CAVE_AIR) || !buffered(pos, q -> {
+            var stateAt = level.getBlockState(pos);
+            boolean intact = water(pos) ? stateAt.is(Blocks.WATER) && stateAt.getFluidState().isSource()
+                    : stateAt.is(Blocks.CAVE_AIR);
+            if (!intact || !buffered(pos, q -> {
                 if (cells.contains(q) || entrance.cut(q)) return true;
                 var state = level.getBlockState(q);
                 return state.getFluidState().isEmpty() && state.isCollisionShapeFullBlock(level, q);
-            })) throw new IllegalStateException("Dry cave or shell lost at " + pos);
+            })) throw new IllegalStateException("Cave contents or shell lost at " + pos);
             if (lake.contains(new BlockPos(pos.getX(), SkyforgeClusterLake.Y, pos.getZ()))) belowLake++;
             if (pos.getX() == 352 || pos.getX() == 415 || pos.getZ() == -64 || pos.getZ() == -1) edge++;
             digest = (digest ^ key) * 0x100000001b3L;
             if (baseline.contains(pos)) control = (control ^ key) * 0x100000001b3L;
         }
-        entrance.verify(level, cells);
+        var walk = new HashSet<>(cells);
+        if (!pool.isEmpty()) {
+            walk.removeAll(parts.best);
+            if (!pool.equals(SkyforgeClusterCavePool.fill(parts.best,
+                    p -> lake.contains(new BlockPos(p.getX(), SkyforgeClusterLake.Y, p.getZ()))))) {
+                throw new IllegalStateException("Unexpected pool extent");
+            }
+            for (var p : parts.best) {
+                if (!buffered(p, q -> !walk.contains(q) && !entrance.cut(q))) {
+                    throw new IllegalStateException("Lost pool separation at " + p);
+                }
+            }
+            long waterDigest = 0xcbf29ce484222325L;
+            for (long key : savedPool()) waterDigest = (waterDigest ^ key) * 0x100000001b3L;
+            var surface = pool.stream().filter(p -> parts.best.contains(p.above()) && !water(p.above()))
+                    .min(java.util.Comparator.comparingLong((BlockPos p) -> p.asLong())).orElseThrow();
+            lake.verifyPoolTick(level, surface);
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of("cavePoolCells", pool.size(),
+                    "cavePoolDigest", Long.toUnsignedString(waterDigest), "cavePoolSurface", surface.toShortString(),
+                    "cavePoolAir", parts.best.size() - pool.size(), "cavePoolTickFenced", true));
+        }
+        entrance.verify(level, walk);
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("caveControlDigest", Long.toUnsignedString(control),
                 "caveExtensionCells", extension.size()));
         if (!extension.isEmpty()) {
@@ -375,12 +435,12 @@ final class SkyforgeClusterCave {
                 }
             }
             var reach = SkyforgeClusterCaveContinuation.measure(parts.passage, extension, route.start());
-            if (reach == null || reach.depth() < 8 || entrance.walkTo(cells, reach.end()) < 1) {
+            if (reach == null || reach.depth() < 8 || entrance.walkTo(walk, reach.end()) < 1) {
                 throw new IllegalStateException("Lost provider continuation");
             }
             SkyforgeAutomatedAcceptanceHarness.record(Map.of("caveExtensionEnd", reach.end().toShortString(),
                     "caveExtensionDepth", reach.depth(), "caveExtensionFloors", reach.floors(),
-                    "caveExtensionSteps", entrance.walkTo(cells, reach.end())));
+                    "caveExtensionSteps", entrance.walkTo(walk, reach.end())));
         }
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("caveProviderShift", providerShift == null ? "none" : providerShift.toString(),
                 "caveSource", providerShift == null ? "carver" : "provider"));

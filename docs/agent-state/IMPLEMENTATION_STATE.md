@@ -1,5 +1,11 @@
 # Skyforge Implementation lane state
 
+## Basin underground water — 2026-12-13
+
+At #1566 wider turns helped but the owner still sees the underlying zigzag stairs. Future entrance work should change route selection, with a comparison against natural provider openings. Keep the descent fixed during water trials.
+
+On the development seed only, fill from the lowest cell to halfway up the sealed pocket if its entire footprint lies below lake columns. Require face connectivity and retained air. Persist only the wet subset alongside the original geometry. Exclude the pocket from dry walks and check the shell, sources and tick fence after reopen. Existing dry saves remain dry. This tests static containment only. No hydraulic connection, breach handling or general aquifer behavior is claimed.
+
 ## Basin entrance relief — 2026-12-13
 
 Owner accepted the expanded passage on #1565 at 539e32ec6. Preserve its full interior digest 2883260686963591144. Keep the terrain-selected hillside and test flatter bends with asymmetric ledges and variable overhead space. The existing cut remains a fallback if neither radius passes shell and traversal checks. Require the new cut in dedicated acceptance and compare on reopen. Existing saves retain their stored shape.

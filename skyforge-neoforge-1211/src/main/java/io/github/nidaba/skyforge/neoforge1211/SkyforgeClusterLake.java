@@ -40,11 +40,19 @@ final class SkyforgeClusterLake extends SavedData {
     }
 
     static boolean fence(ServerLevel level, BlockPos pos) {
-        if (!enabled(level) || pos.getY() > Y || pos.getY() <= Y - 8) return false;
+        if (!enabled(level) || pos.getY() > Y) return false;
         var lake = data(level);
-        if (!lake.cells.contains(pos.asLong())) return false;
+        if (!lake.contains(pos) && !lake.cave.water(pos)) return false;
         lake.fenced++;
         return true;
+    }
+
+    void verifyPoolTick(ServerLevel level, BlockPos anchor) {
+        int before = fenced;
+        Fluids.WATER.tick(level, anchor, level.getFluidState(anchor));
+        if (fenced <= before || !level.getFluidState(anchor).isSource()) {
+            throw new IllegalStateException("Basin pool tick fence failed");
+        }
     }
 
     boolean placed() {
@@ -65,6 +73,7 @@ final class SkyforgeClusterLake extends SavedData {
         lake.cells = Set.copyOf(positions);
         lake.cave.restore(tag.getLongArray("dryCave"));
         lake.cave.restoreExtension(tag.getLongArray("providerExtension"));
+        lake.cave.restorePool(tag.getLongArray("cavePool"), lake);
         if (tag.contains("providerShift")) lake.cave.restoreShift(tag.getInt("providerShift"));
         lake.cave.entrance.loadShape(tag);
         return lake;
@@ -75,6 +84,8 @@ final class SkyforgeClusterLake extends SavedData {
         tag.putLongArray("cells", cells.stream().mapToLong(Long::longValue).sorted().toArray());
         tag.putLongArray("dryCave", cave.saved());
         tag.putLongArray("providerExtension", cave.savedExtension());
+        var pool = cave.savedPool();
+        if (pool.length > 0) tag.putLongArray("cavePool", pool);
         if (cave.providerShift() != null) tag.putInt("providerShift", cave.providerShift());
         tag.putLongArray("westEntrance", cave.entrance.saved());
         cave.entrance.saveShape(tag);

@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Basin underground water — 2026-12-13
+
+The owner found #1566 improved but still too stair-like. Defer the entrance redesign while testing retained water inside the sealed pocket below the lake. Revisit the zigzag centerline itself, including alternatives to alternating straight cardinal runs. Preserve the reviewed dry routes.
+
 ## Basin entrance relief — 2026-12-13
 
 The owner accepted the expanded provider cave on #1565. The staircase feel remains the visual issue. Compare the descent with the same mouth, underground join, both destinations and saved interior geometry. Forest coverage after a same-client world switch remains unconfirmed.
