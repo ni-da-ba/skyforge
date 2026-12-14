@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Basin entrance relief — 2026-12-13
+
+The owner accepted the expanded provider cave on #1565. The staircase feel remains the visual issue. Compare the descent with the same mouth, underground join, both destinations and saved interior geometry. Forest coverage after a same-client world switch remains unconfirmed.
+
 ## Basin passage continuation — 2026-12-13
 
 Follow the reviewed passage into adjacent dry provider geometry while preserving its entrance, first chamber and sealed lake pocket. Check the new walk and the Forest together in the next fresh client review.

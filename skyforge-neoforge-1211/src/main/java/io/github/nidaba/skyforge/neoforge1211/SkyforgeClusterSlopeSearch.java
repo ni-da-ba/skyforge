@@ -27,6 +27,7 @@ final class SkyforgeClusterSlopeSearch {
     private int candidateCount;
     private final java.util.ArrayDeque<Candidate> retry = new java.util.ArrayDeque<>();
     private boolean narrow;
+    private boolean sculpted;
 
     private Candidate next() {
         if (!options.isEmpty()) {
@@ -131,7 +132,8 @@ final class SkyforgeClusterSlopeSearch {
         chosen = option;
         if (!SkyforgeAutomatedAcceptanceHarness.serverMode()) return true;
         SkyforgeAutomatedAcceptanceHarness.record(java.util.Map.of("slopeTried", tried,
-                "slopeCandidates", candidateCount, "slopeNarrow", narrow, "slopeInward", option.inward()));
+                "slopeCandidates", candidateCount, "slopeNarrow", narrow, "slopeInward", option.inward(),
+                "slopeSculpted", sculpted));
         return false;
     }
 
@@ -141,7 +143,23 @@ final class SkyforgeClusterSlopeSearch {
 
     private boolean qualifies(ServerLevel level, SkyIslandWorldVolumeId owner, SkyforgeClusterEntrance entrance,
             Candidate option) {
-        var clearance = shape(option, narrow);
+        // Select the same terrain-qualified hillside before varying its interior.
+        if (!admit(level, owner, entrance, option, shape(option, narrow))) return false;
+        sculpted = false;
+        if (!narrow) {
+            for (int radius : new int[]{3, 2}) {
+                var relief = relief(option, radius);
+                if (admit(level, owner, new SkyforgeClusterEntrance(), option, relief)) {
+                    sculpted = true;
+                    return entrance.tryCandidate(level, owner, nativeAir, option, relief);
+                }
+            }
+        }
+        return true;
+    }
+
+    private boolean admit(ServerLevel level, SkyIslandWorldVolumeId owner, SkyforgeClusterEntrance entrance,
+            Candidate option, Set<BlockPos> clearance) {
         for (var p : clearance) {
             if (!SkyforgeClusterCave.buffered(p, q -> !pocket.contains(q))) return false;
         }
@@ -153,6 +171,14 @@ final class SkyforgeClusterSlopeSearch {
     }
 
     static Set<BlockPos> shape(Candidate c, boolean narrow) {
+        return carve(c, narrow, 0);
+    }
+
+    static Set<BlockPos> relief(Candidate c, int radius) {
+        return carve(c, false, radius);
+    }
+
+    private static Set<BlockPos> carve(Candidate c, boolean narrow, int radius) {
         var line = new ArrayList<BlockPos>();
         int dx = Math.abs(c.join.getX() - c.mouth.getX());
         int dz = Math.abs(c.join.getZ() - c.mouth.getZ());
@@ -174,12 +200,17 @@ final class SkyforgeClusterSlopeSearch {
                 p = p.offset(alongX ? Integer.signum(rx) : 0, 0, alongX ? 0 : Integer.signum(rz));
             }
         }
+        if (radius > 0) settleTurns(line);
         var center = new HashSet<BlockPos>();
         for (var pos : line) center.add(new BlockPos(pos.getX(), 0, pos.getZ()));
         center.add(new BlockPos(c.join.getX(), 0, c.join.getZ()));
         var air = new HashSet<BlockPos>();
         for (int i = 0; i < line.size(); i++) {
             var pos = line.get(i);
+            if (radius > 0 && i >= 6 && i < length - 6) {
+                erode(line, i, radius, center, air);
+                continue;
+            }
             int height = narrow ? 3 : i < 5 ? 5 : 3 + (i / 5 % 2);
             for (int y = 0; y < height; y++) air.add(pos.above(y));
             if (i >= length - 4 || (narrow && (i < 3 || i >= length - 9))) continue;
@@ -191,5 +222,59 @@ final class SkyforgeClusterSlopeSearch {
             }
         }
         return Set.copyOf(air);
+    }
+
+    private static boolean bend(ArrayList<BlockPos> line, int i) {
+        var before = line.get(i - 1);
+        var after = line.get(i + 1);
+        return before.getX() != after.getX() && before.getZ() != after.getZ();
+    }
+
+    // Move level steps toward bends. Keep both ends fixed and each rise reversible.
+    static void settleTurns(ArrayList<BlockPos> line) {
+        int first = 6;
+        int last = line.size() - 6;
+        if (last <= first) return;
+        var steps = new ArrayList<Integer>();
+        for (int i = first + 1; i <= last; i++) steps.add(i);
+        int flats = last - first - (line.get(first).getY() - line.get(last).getY());
+        steps.sort(Comparator.comparingInt(i -> bend(line, i) ? 0 :
+                bend(line, i - 1) ? 1 : bend(line, i + 1) ? 2 : 3));
+        var shelves = new HashSet<>(steps.subList(0, flats));
+        int y = line.get(first).getY();
+        for (int i = first + 1; i < last; i++) {
+            if (!shelves.contains(i)) y--;
+            var p = line.get(i);
+            line.set(i, new BlockPos(p.getX(), y, p.getZ()));
+        }
+    }
+
+    // Overlapping asymmetric cuts open the outside of bends and leave raised
+    // rock along the walls. Reserve every center column for the guaranteed walk.
+    private static void erode(ArrayList<BlockPos> line, int i, int radius, Set<BlockPos> center,
+            Set<BlockPos> air) {
+        var p = line.get(i);
+        var before = line.get(i - 1);
+        var after = line.get(i + 1);
+        int dx = after.getX() - before.getX();
+        int dz = after.getZ() - before.getZ();
+        boolean turn = bend(line, i);
+        int width = turn ? radius : p.getY() == before.getY() ? 2 : 1;
+        int height = turn ? 6 : width == 2 ? 5 : 4;
+        int biasX = turn ? 2 * p.getX() - before.getX() - after.getX() : 0;
+        int biasZ = turn ? 2 * p.getZ() - before.getZ() - after.getZ() : 0;
+        for (int x = -width; x <= width; x++) {
+            for (int z = -width; z <= width; z++) {
+                boolean spine = x == 0 && z == 0;
+                var base = p.offset(x, 0, z);
+                if (!spine && center.contains(new BlockPos(base.getX(), 0, base.getZ()))) continue;
+                int r2 = x * x + z * z;
+                int shell = r2 - x * biasX - z * biasZ;
+                if (shell > width * width || Math.abs(x * dx + z * dz) > 3) continue;
+                int floor = spine ? 0 : shell >= width * width && x * dz - z * dx > 0 ? 1 : 0;
+                int roof = Math.max(floor + 2, height - Math.max(0, shell) * 2 / (width * width));
+                for (int y = floor; y < roof; y++) air.add(base.above(y));
+            }
+        }
     }
 }
