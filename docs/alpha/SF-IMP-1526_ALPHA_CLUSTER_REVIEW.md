@@ -44,6 +44,9 @@ Expect water there. Approach from the dry bank and check whether the level follo
 the rock naturally. The upper extension at (383,235,-26) should remain dry.
 Look for a narrow wall spring falling into the visible pool. Check where it emerges,
 whether it follows the wall, and whether the lower end meets the pool cleanly.
+Use `/tp @s 384.5 230 -14.5 -143 10` for the bank. Look for small moss patches
+near the water, tuff at the foot of the fall and clay on submerged shelves.
+Check whether materials track the rock naturally or form conspicuous bands.
 The separate pool directly beneath the surface lake is sealed. No new entrance is expected.
 Look for an abrupt transition, a flat cut at the chamber end or any leaking water.
 Check the silhouette, exposed soil, vegetation, headroom and any unintended daylight.

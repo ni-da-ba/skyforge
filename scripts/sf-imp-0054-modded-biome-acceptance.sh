@@ -99,6 +99,11 @@ verify_server_result() {
     grep -Fxq 'caveShoreTickFenced=true' "$result"
     grep -Fxq 'caveShoreDigest=5355937434860635449' "$result"
     grep -Fxq 'caveSpringTickFenced=true' "$result"
+    grep -Fxq 'caveSpringSource=387, 239, -19' "$result"
+    grep -Fxq 'caveSpringLanding=387, 229, -19' "$result"
+    for material in Clay Tuff Moss; do
+      grep -Eq "^caveBank${material}=[1-9][0-9]*$" "$result"
+    done
     grep -Eq '^caveSpringHeight=([4-9]|1[0-2])$' "$result"
     grep -Eq '^caveShoreCells=[1-9][0-9]+$' "$result"
     grep -Eq '^caveShoreBanks=[1-9][0-9]*$' "$result"

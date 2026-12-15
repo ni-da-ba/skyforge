@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Basin shoreline materials — 2026-12-14
+
+Owner passed the #1569 spring at a7fad3bac. Trial clay on shallow shelves, tuff at the impact and moss on adjacent exposed lips in the development cluster. Replace only confirmed owned stone in the same rollback scope as the cave. Recompute expected materials from saved geometry for dedicated acceptance. No new excavation, water, population replay or changes to existing saves. This palette is a visual trial on one seed.
+
 ## Basin spring — 2026-12-14
 
 The owner found the #1568 water natural at 9a8724121. Use the existing cavity to find a roofed vertical run with a continuous rock wall and open opposite side, terminating directly in the accepted pool. Place one source and falling water states. Limit the static tick fence to the saved mask, exercise both fluid types and verify the surrounding air and both dry walks after reopen. No new excavation, dynamic flow simulation, surface lake drain or retrofit. Keep the zigzag entrance redesign open.

@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Basin shoreline materials — 2026-12-14
+
+Owner accepted the wall spring on #1569. Compare the visible pool with a limited material pass while preserving the reviewed cave and water masks. The zigzag entrance still needs a different route design.
+
 ## Basin spring — 2026-12-14
 
 Owner accepted the visible shoreline on #1568. Test a wall spring ending in the same pool without excavation. Preserve the upper gallery and a dry bank for comparison. These remain specimen checks only.
