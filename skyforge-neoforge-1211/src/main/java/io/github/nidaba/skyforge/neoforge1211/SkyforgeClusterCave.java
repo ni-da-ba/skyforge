@@ -316,9 +316,26 @@ final class SkyforgeClusterCave {
             }
         }
         var fall = spring(passage, visible);
+        var shore = SkyforgeClusterShore.plan(plan, visible, fall);
+        for (var p : shore.keySet()) {
+            var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(p)).orElseThrow();
+            if (!ground.owns(owner, p) || plan.contains(p) || lake.contains(p)
+                    || !level.getBlockState(p).is(Blocks.STONE)
+                    || SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
+                            owner, p.getX(), p.getY(), p.getZ()).orElse(true)) {
+                throw new IllegalStateException("Unqualified Basin shore at " + p);
+            }
+        }
         var written = new java.util.LinkedHashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
         int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         try {
+            for (var entry : shore.entrySet()) {
+                var p = entry.getKey();
+                written.put(p, level.getBlockState(p));
+                if (!level.setBlock(p, entry.getValue().block().defaultBlockState(), flags)) {
+                    throw new IllegalStateException("Shore write rejected at " + p);
+                }
+            }
             for (var p : plan) {
                 written.put(p, level.getBlockState(p));
                 var target = water.contains(p) || visible.contains(p) ? Blocks.WATER : Blocks.CAVE_AIR;
@@ -492,6 +509,7 @@ final class SkyforgeClusterCave {
         wet.addAll(cascade.column());
         if (!cascade.column().isEmpty()) {
             if (!spring(walk, shallows).equals(cascade)) throw new IllegalStateException("Lost spring geometry");
+            verifyShore(level);
             var source = cascade.source();
             lake.verifyPoolTick(level, source);
             lake.verifyFallingTick(level, source.below());
@@ -523,5 +541,28 @@ final class SkyforgeClusterCave {
                 "caveComponents", parts.count, "caveWindowEdge", edge,
                 "caveFloorCells", route.floorCells(), "caveSpan", route.span(),
                 "caveStandingSpace", route.start().toShortString(), "caveRouteEnd", route.end().toShortString()));
+    }
+
+    private void verifyShore(ServerLevel level) {
+        var carved = new HashSet<>(cells);
+        for (long cut : entrance.saved()) carved.add(BlockPos.of(cut));
+        var shore = SkyforgeClusterShore.plan(carved, shallows, cascade);
+        long digest = 0xcbf29ce484222325L;
+        var counts = new java.util.EnumMap<SkyforgeClusterShore.Material, Integer>(SkyforgeClusterShore.Material.class);
+        for (long key : shore.keySet().stream().mapToLong(BlockPos::asLong).sorted().toArray()) {
+            var p = BlockPos.of(key);
+            var material = shore.get(p);
+            var state = level.getBlockState(p);
+            if (!state.is(material.block()) || !state.isCollisionShapeFullBlock(level, p)
+                    || !state.getFluidState().isEmpty()) {
+                throw new IllegalStateException("Lost Basin shore material at " + p);
+            }
+            counts.merge(material, 1, Integer::sum);
+            digest = ((digest ^ key) * 0x100000001b3L ^ material.name().hashCode()) * 0x100000001b3L;
+        }
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of("caveBankDigest", Long.toUnsignedString(digest),
+                "caveBankClay", counts.getOrDefault(SkyforgeClusterShore.Material.CLAY, 0),
+                "caveBankTuff", counts.getOrDefault(SkyforgeClusterShore.Material.TUFF, 0),
+                "caveBankMoss", counts.getOrDefault(SkyforgeClusterShore.Material.MOSS, 0)));
     }
 }
