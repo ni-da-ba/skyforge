@@ -91,7 +91,7 @@ final class SkyforgeClusterLake extends SavedData {
         }
         lake.cells = Set.copyOf(positions);
         // A legacy Basin save must never be retrofitted with a second lake.
-        lake.forestResolved = true;
+        lake.forestResolved = !tag.contains("forestResolved") || tag.getBoolean("forestResolved");
         lake.forestY = tag.getInt("forestY");
         var forest = new HashSet<Long>();
         for (long key : tag.getLongArray("forestWater")) {
@@ -118,6 +118,7 @@ final class SkyforgeClusterLake extends SavedData {
         tag.putLongArray("cells", cells.stream().mapToLong(Long::longValue).sorted().toArray());
         tag.putLongArray("forestWater", forest.stream().mapToLong(Long::longValue).sorted().toArray());
         tag.putInt("forestY", forestY);
+        tag.putBoolean("forestResolved", forestResolved);
         tag.putLongArray("dryCave", cave.saved());
         tag.putLongArray("providerExtension", cave.savedExtension());
         var pool = cave.savedPool();
@@ -139,6 +140,7 @@ final class SkyforgeClusterLake extends SavedData {
     void installForest(ServerLevel level, SkyforgeClusterWaterSurvey.Choice choice) {
         if (forestResolved || !enabled(level)) return;
         forestResolved = true;
+        setDirty();
         if (choice == null) return;
         var mask = new HashSet<Long>();
         for (var c : choice.columns()) {
@@ -260,8 +262,18 @@ final class SkyforgeClusterLake extends SavedData {
             }
         }
         if (anchor == null) throw new IllegalStateException("No selected Forest water");
+        int x = 0, z = 0;
+        for (long key : forest) {
+            var p = BlockPos.of(key);
+            if (p.getY() == forestY) {
+                x += p.getX();
+                z += p.getZ();
+            }
+        }
+        var center = new BlockPos(Math.floorDiv(x, area), forestY, Math.floorDiv(z, area));
         verifyPoolTick(level, anchor);
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("forestLakeCells", forest.size(),
+                "forestLakeCenter", center.toShortString(),
                 "forestLakeSurface", area, "forestLakeAnchor", anchor.toShortString(),
                 "forestLakeDigest", Long.toUnsignedString(digest)));
     }

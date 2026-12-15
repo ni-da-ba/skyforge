@@ -87,6 +87,19 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     }
 
     private static void verifyProtectedTrunks(ServerLevel level) {
+        // Pass the exact collision coordinates between acceptance JVMs outside the save.
+        var positions = Path.of(System.getProperty(SkyforgeAutomatedAcceptanceHarness.RESULT_FILE_PROPERTY))
+                .resolveSibling("protected-trunks.txt");
+        try {
+            if (REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId())) {
+                for (var line : Files.readAllLines(positions)) protectedTrunks.add(Long.parseLong(line));
+            } else {
+                Files.createDirectories(positions.toAbsolutePath().getParent());
+                Files.write(positions, protectedTrunks.stream().sorted().map(Object::toString).toList());
+            }
+        } catch (IOException failure) {
+            throw new IllegalStateException("Could not exchange protected trunk evidence", failure);
+        }
         for (long key : protectedTrunks) {
             var pos = BlockPos.of(key);
             var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
@@ -314,7 +327,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         var lake = SkyforgeClusterLake.data(level);
         if (lake.forestResolved()) return true;
         var volume = catalog().volumes().get(0);
-        var audit = new SurfaceBiomeAudit(volume.id(), Biomes.FOREST);
+        var loaded = new ArrayList<LevelChunk>();
         for (long key : forestProofChunkKeys) {
             int x = ChunkPos.getX(key), z = ChunkPos.getZ(key);
             if (!SkyforgeClusterLake.inForestWindow(x, z)) continue;
@@ -324,8 +337,10 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 lake.installForest(level, null);
                 return true;
             }
-            audit.collectGround(chunk);
+            loaded.add(chunk);
         }
+        var audit = new SurfaceBiomeAudit(volume.id(), Biomes.FOREST);
+        loaded.forEach(audit::collectGround);
         var choice = SkyforgeRuntimePerformanceMetrics.measure("cluster.forestWater",
                 () -> audit.water.choose(audit));
         if (choice != null) {
@@ -452,7 +467,10 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             if (!SkyforgeAutomatedAcceptanceHarness.warmupComplete()) {
                 return;
             }
-            if (alphaClusterReview()) SkyforgeClusterLake.data(event.getServer().overworld()).verify(event.getServer().overworld());
+            if (alphaClusterReview()) {
+                verifyProtectedTrunks(event.getServer().overworld());
+                SkyforgeClusterLake.data(event.getServer().overworld()).verify(event.getServer().overworld());
+            }
             completePersistedReopenAcceptance(event.getServer().overworld());
             return;
         }
