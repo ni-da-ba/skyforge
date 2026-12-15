@@ -38,6 +38,21 @@ public final class SkyforgeWorldGenRegionDomainBridge {
                 .orElse(false);
     }
 
+    /** Resolve leaf/log conflicts against physical storage, without changing virtual feature reads. */
+    public static boolean protectsTrunk(net.minecraft.world.level.chunk.LevelChunk chunk,
+            BlockPos pos, BlockState incoming) {
+        if (!populationHeightVirtualizationActive() || !incoming.is(net.minecraft.tags.BlockTags.LEAVES)
+                || chunk.isOutsideBuildHeight(pos)) return false;
+        var section = chunk.getSection(chunk.getSectionIndex(pos.getY()));
+        var stored = section.getBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
+        if (!stored.is(net.minecraft.tags.BlockTags.LOGS)) return false;
+        SkyforgeRuntimePerformanceMetrics.recordSample("population.protectedTrunk", 1);
+        if (SkyforgeAutomatedAcceptanceHarness.serverMode()) {
+            SkyforgeNeoForge1211BiomePopulationDevRuntime.recordProtectedTrunk(pos);
+        }
+        return true;
+    }
+
     public static boolean isVisible(BlockPos position) {
         Objects.requireNonNull(position, "position");
         if (!SkyforgeStructurePlacementExecutionStage.isVisible(position)) {

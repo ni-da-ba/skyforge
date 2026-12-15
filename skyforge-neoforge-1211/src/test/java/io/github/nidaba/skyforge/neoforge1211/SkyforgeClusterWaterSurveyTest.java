@@ -11,6 +11,27 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterWaterSurveyTest {
     @Test
+    void discoversProviderBackedWaterAtLocalElevationAndRejectsAnOpenRim() {
+        for (int y : new int[]{-10, 259, 320}) {
+            var survey = new SkyforgeClusterWaterSurvey();
+            for (int x = -4; x <= 1; x++) {
+                for (int z = 12; z <= 17; z++) {
+                    if (x == 1 && z == 14) continue;
+                    boolean bed = x > -4 && x < 1 && z > 12 && z < 17;
+                    survey.add(x, z, bed ? y - 2 : y, bed);
+                }
+            }
+            var terrain = new Fixture(null, null);
+            assertEquals(null, survey.choose(terrain));
+            survey.add(1, 14, y, false);
+            var choice = survey.choose(terrain);
+            assertEquals(16, choice.columns().size());
+            assertEquals(y - 1, choice.y());
+            assertEquals(null, survey.choose(new Fixture(null, new BlockPos(0, y - 1, 14))));
+        }
+    }
+
+    @Test
     void fillRejectsIncompleteBanksObstructionsAndThinFloorsBeforeAnyWrite() {
         var survey = new SkyforgeClusterWaterSurvey();
         var clear = new Fixture(null, null);

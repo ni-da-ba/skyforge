@@ -72,6 +72,22 @@ final class SkyforgeClusterWaterSurvey {
     }
 
     Map<String, Integer> evidence(String island, Terrain terrain) {
+        var result = new HashMap<String, Integer>();
+        survey(island, terrain, result);
+        return result;
+    }
+
+    record Choice(int y, List<Fill> columns) {}
+
+    // Select from the actual spill levels, with no prescribed anchor or water Y.
+    Choice choose(Terrain terrain) {
+        var pool = survey("", terrain, new HashMap<>());
+        if (pool == null) return null;
+        var fill = connectedFill(pool.anchor.x, pool.y, pool.anchor.z, terrain);
+        return fill.size() == pool.area ? new Choice(pool.y, fill) : null;
+    }
+
+    private Pool survey(String island, Terrain terrain, Map<String, Integer> result) {
         var levels = new HashMap<Integer, HashSet<Point>>();
         // Flood inward from every gap, including unsurveyed chunks and internal voids.
         // The lowest reachable rim determines spill elevation, independent of sea level.
@@ -112,19 +128,19 @@ final class SkyforgeClusterWaterSurvey {
                 queue.add(new Spill(neighbor, spill));
             }
         }
-        var result = new HashMap<>(Map.of(island + "SurveyColumns", beds.size(),
+        result.putAll(Map.of(island + "SurveyColumns", beds.size(),
                 island + "ProviderWaterBeds", wet,
                 island + "DepressionColumns", enclosed,
                 island + "WetDepressionColumns", overlap,
                 island + "MaxSpillDepth", maxDepth));
-        if (terrain != null) analyze(island, terrain, levels, result);
-        return result;
+        return terrain == null ? null : analyze(island, terrain, levels, result);
     }
 
     // A candidate includes the entire connected pool at one Y, even where the
     // provider was dry. Trimming those cells could leave an open side.
-    private void analyze(String island, Terrain terrain, Map<Integer, HashSet<Point>> levels,
+    private Pool analyze(String island, Terrain terrain, Map<Integer, HashSet<Point>> levels,
             Map<String, Integer> result) {
+        Pool selected = null;
         Pool largest = null;
         Pool clear = null;
         Pool shallow = null;
@@ -156,6 +172,8 @@ final class SkyforgeClusterWaterSurvey {
                 }
                 if (pool.betterThan(largest)) largest = pool;
                 if (pool.occupied == 0 && pool.betterThan(clear)) clear = pool;
+                if (pool.occupied == 0 && pool.depth <= 8 && pool.area >= 16 && pool.volume <= 4096
+                        && pool.wet * 2 > pool.area && pool.betterThan(selected)) selected = pool;
                 // Diagnostic comparisons only. Do not silently treat every depression
                 // as provider water or assume these depths are approved design limits.
                 if (pool.occupied == pool.vegetation && pool.depth <= 8 && pool.betterThan(shallow)) {
@@ -173,6 +191,7 @@ final class SkyforgeClusterWaterSurvey {
         if (clear != null) clear.record(island + "ClearPool", result);
         if (shallow != null) shallow.record(island + "ShallowPool", result);
         if (majority != null) majority.record(island + "MajorityPool", result);
+        return selected;
     }
 
     private Pool inspect(Terrain terrain, List<Point> points, int y, int wet) {

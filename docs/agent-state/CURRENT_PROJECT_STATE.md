@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Forest lake and trunk protection — 2026-12-14
+
+Owner accepted #1570 shoreline materials at this scale and observed canopy overwrites. Protect physical logs during native foliage writes. Compare the reviewed Basin with a second surface pool selected from provider water and measured Forest relief. Group these changes into one review.
+
 ## Basin shoreline materials — 2026-12-14
 
 Owner accepted the wall spring on #1569. Compare the visible pool with a limited material pass while preserving the reviewed cave and water masks. The zigzag entrance still needs a different route design.

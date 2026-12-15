@@ -22,6 +22,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(LevelChunk.class)
 abstract class SkyforgeLevelChunkPopulationReadMixin {
     @Inject(
+            method = "setBlockState(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;",
+            at = @At("HEAD"),
+            cancellable = true)
+    private void skyforge$keepExistingTrunk(BlockPos position, BlockState incoming, boolean moved,
+            CallbackInfoReturnable<BlockState> callback) {
+        if (SkyforgeWorldGenRegionDomainBridge.protectsTrunk((LevelChunk) (Object) this, position, incoming)) {
+            callback.setReturnValue(null);
+        }
+    }
+
+    @Inject(
             method = "getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;",
             at = @At("HEAD"),
             cancellable = true)

@@ -50,5 +50,8 @@ Check whether materials track the rock naturally or form conspicuous bands.
 The separate pool directly beneath the surface lake is sealed. No new entrance is expected.
 Look for an abrupt transition, a flat cut at the chamber end or any leaking water.
 Check the silhouette, exposed soil, vegetation, headroom and any unintended daylight.
-The Massif remains a control.
+The western Forest Massif now has a second lake. In creative flight use
+`/tp @s -88 308 -19 -90 65` to look east over the western shore at Y259.
+Check the banks and canopy intersections for flooded trunks, cut-off logs
+or leaves interrupting trunks. The existing Basin remains the water control.
 This does not exercise aquifers, player breaches, general drainage or other seeds.

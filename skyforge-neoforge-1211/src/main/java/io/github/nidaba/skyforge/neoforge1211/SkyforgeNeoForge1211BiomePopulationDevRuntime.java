@@ -80,6 +80,35 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             System.getLogger(SkyforgeNeoForge1211BiomePopulationDevRuntime.class.getName());
 
     private static final Set<Long> scannedProofChunks = new HashSet<>();
+    private static final Set<Long> protectedTrunks = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    static void recordProtectedTrunk(BlockPos pos) {
+        if (alphaClusterReview()) protectedTrunks.add(pos.asLong());
+    }
+
+    private static void verifyProtectedTrunks(ServerLevel level) {
+        // Pass the exact collision coordinates between acceptance JVMs outside the save.
+        var positions = Path.of(System.getProperty(SkyforgeAutomatedAcceptanceHarness.RESULT_FILE_PROPERTY))
+                .resolveSibling("protected-trunks.txt");
+        try {
+            if (REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId())) {
+                for (var line : Files.readAllLines(positions)) protectedTrunks.add(Long.parseLong(line));
+            } else {
+                Files.createDirectories(positions.toAbsolutePath().getParent());
+                Files.write(positions, protectedTrunks.stream().sorted().map(Object::toString).toList());
+            }
+        } catch (IOException failure) {
+            throw new IllegalStateException("Could not exchange protected trunk evidence", failure);
+        }
+        for (long key : protectedTrunks) {
+            var pos = BlockPos.of(key);
+            var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+            if (chunk == null || !chunk.getBlockState(pos).is(BlockTags.LOGS)) {
+                throw new IllegalStateException("Lost protected trunk at " + pos);
+            }
+        }
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of("protectedTrunkCells", protectedTrunks.size()));
+    }
     private static final Set<Long> reviewBiomeChunksPending = new LinkedHashSet<>();
     private static final Set<Long> reviewCatchup = new LinkedHashSet<>();
     private static final int REVIEW_CHUNKS_PER_TICK = 2;
@@ -126,6 +155,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     }
 
     static synchronized void resetClusterWorld() {
+        protectedTrunks.clear();
         scannedProofChunks.clear();
         reviewBiomeChunksPending.clear();
         reviewCatchup.clear();
@@ -263,11 +293,13 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
 
     private static void reconcileLoadedInteractiveReviewChunks(ServerLevel level, Set<Long> pending, int budget) {
         boolean waitForBasin = SkyforgeClusterLake.enabled(level) && !prepareBasin(level);
+        boolean waitForForest = SkyforgeClusterLake.enabled(level) && !prepareForest(level);
         ChunkGenerator generator = level.getChunkSource().getGenerator();
         var iterator = pending.iterator();
         while (budget > 0 && iterator.hasNext()) {
             long chunkKey = iterator.next();
             if (waitForBasin && providerProofChunkKeys.contains(chunkKey)) continue;
+            if (waitForForest && forestProofChunkKeys.contains(chunkKey)) continue;
             if (scannedProofChunks.contains(chunkKey)) {
                 iterator.remove();
                 continue;
@@ -289,6 +321,42 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             iterator.remove();
             budget--;
         }
+    }
+
+    private static boolean prepareForest(ServerLevel level) {
+        var lake = SkyforgeClusterLake.data(level);
+        if (lake.forestResolved()) return true;
+        var volume = catalog().volumes().get(0);
+        var loaded = new ArrayList<LevelChunk>();
+        for (long key : forestProofChunkKeys) {
+            int x = ChunkPos.getX(key), z = ChunkPos.getZ(key);
+            if (!SkyforgeClusterLake.inForestWindow(x, z)) continue;
+            var chunk = level.getChunkSource().getChunkNow(x, z);
+            if (chunk == null) return false;
+            if (SkyforgeNeoForge1211SurfaceStage.clusterGround(chunk.getPos()).isEmpty()) {
+                lake.installForest(level, null);
+                return true;
+            }
+            loaded.add(chunk);
+        }
+        var audit = new SurfaceBiomeAudit(volume.id(), Biomes.FOREST);
+        loaded.forEach(audit::collectGround);
+        var choice = SkyforgeRuntimePerformanceMetrics.measure("cluster.forestWater",
+                () -> audit.water.choose(audit));
+        if (choice != null) {
+            for (var c : choice.columns()) {
+                for (int y = c.floor() + 1; y <= choice.y(); y++) {
+                    if (!volume.bounds().contains(c.x(), y, c.z())
+                            || SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
+                                    volume.id(), c.x(), y, c.z()).orElse(true)) {
+                        lake.installForest(level, null);
+                        return true;
+                    }
+                }
+            }
+        }
+        lake.installForest(level, choice);
+        return true;
     }
 
     private static boolean prepareBasin(ServerLevel level) {
@@ -399,7 +467,10 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             if (!SkyforgeAutomatedAcceptanceHarness.warmupComplete()) {
                 return;
             }
-            if (alphaClusterReview()) SkyforgeClusterLake.data(event.getServer().overworld()).verify(event.getServer().overworld());
+            if (alphaClusterReview()) {
+                verifyProtectedTrunks(event.getServer().overworld());
+                SkyforgeClusterLake.data(event.getServer().overworld()).verify(event.getServer().overworld());
+            }
             completePersistedReopenAcceptance(event.getServer().overworld());
             return;
         }
@@ -439,6 +510,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         acceptanceCompletionRequested = true;
         if (alphaClusterReview()) {
             var level = event.getServer().overworld();
+            verifyProtectedTrunks(level);
             SkyforgeClusterLake.data(level).verify(level);
             SkyforgeClusterProviderCaveSurvey.cluster(level,
                     catalog().volumes().get(0).id(), catalog().volumes().get(1).id());
