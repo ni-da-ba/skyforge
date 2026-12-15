@@ -11,6 +11,30 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterWaterSurveyTest {
     @Test
+    void feederCrossesFlatsWithoutCyclesAndStopsAtCliffsAndGaps() {
+        var survey = new SkyforgeClusterWaterSurvey();
+        int[] heights = {8, 10, 10, 12, 15};
+        for (int i = 0; i < heights.length; i++) survey.add(i, 0, heights[i], i == 0);
+        survey.add(3, 2, 13, false);
+        survey.add(3, -1, 11, false);
+        var lake = new SkyforgeClusterWaterSurvey.Choice(10,
+                java.util.List.of(new SkyforgeClusterWaterSurvey.Fill(0, 0, 8)));
+        var route = survey.feeder(lake);
+        assertEquals(3, route.size());
+        assertEquals(3, route.getFirst().x());
+        assertEquals(1, route.getLast().x());
+    }
+
+    @Test
+    void sedimentRequiresSubmergedSoilAndPreservesOtherRock() {
+        assertEquals(Blocks.CLAY, SkyforgeClusterLakeBed.material(Blocks.DIRT.defaultBlockState(), true, 2));
+        assertEquals(Blocks.DIRT, SkyforgeClusterLakeBed.material(Blocks.GRASS_BLOCK.defaultBlockState(), true, 3));
+        assertEquals(Blocks.GRASS_BLOCK, SkyforgeClusterLakeBed.material(Blocks.GRASS_BLOCK.defaultBlockState(), false, 0));
+        assertEquals(Blocks.STONE, SkyforgeClusterLakeBed.material(Blocks.DEEPSLATE.defaultBlockState(), false, 1));
+        assertEquals(Blocks.TUFF, SkyforgeClusterLakeBed.material(Blocks.TUFF.defaultBlockState(), true, 1));
+    }
+
+    @Test
     void discoversProviderBackedWaterAtLocalElevationAndRejectsAnOpenRim() {
         for (int y : new int[]{-10, 259, 320}) {
             var survey = new SkyforgeClusterWaterSurvey();

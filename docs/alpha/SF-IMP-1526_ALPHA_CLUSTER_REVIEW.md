@@ -15,6 +15,12 @@ the other island to compare the Forest member.
 
 ## What this review is checking
 
+For a new two-lake world, compare Rocky Shrubland near `/tp @s 410 290 -5 0 90` with
+Forest near `/tp @s -75 290 -19 0 90`. Look underwater for clay where soil meets shallow
+water, dirt on deeper soil floors and stone in place of isolated deepslate against lake water.
+Dry walls may still show deep rock. Both waterlines and the cave should remain intact.
+Feeder paths are measured only. No surface streams are placed yet.
+
 - Two islands are placed side by side by the Skyforge archipelago/group planners and carry stable
   group/member identities.
 - Massif and Basin members have visibly different suspension elevations while retaining clear void

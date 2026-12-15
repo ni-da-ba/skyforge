@@ -28,7 +28,7 @@ final class SkyforgeClusterWaterSurvey {
 
     record Fill(int x, int z, int floor) {}
 
-    // Reconstruct the entire connected component from the reviewed anchor. Never
+    // Reconstruct the entire connected component from the selected anchor. Never
     // truncate at a chunk edge, an obstruction, or a dry provider column.
     List<Fill> connectedFill(int x, int y, int z, Terrain terrain) {
         Point anchor = new Point(x, z);
@@ -81,7 +81,7 @@ final class SkyforgeClusterWaterSurvey {
 
     // Select from the actual spill levels, with no prescribed anchor or water Y.
     Choice choose(Terrain terrain) {
-        var pool = survey("", terrain, new HashMap<>());
+        var pool = survey("", terrain, null);
         if (pool == null) return null;
         var fill = connectedFill(pool.anchor.x, pool.y, pool.anchor.z, terrain);
         return fill.size() == pool.area ? new Choice(pool.y, fill) : null;
@@ -128,7 +128,7 @@ final class SkyforgeClusterWaterSurvey {
                 queue.add(new Spill(neighbor, spill));
             }
         }
-        result.putAll(Map.of(island + "SurveyColumns", beds.size(),
+        if (result != null) result.putAll(Map.of(island + "SurveyColumns", beds.size(),
                 island + "ProviderWaterBeds", wet,
                 island + "DepressionColumns", enclosed,
                 island + "WetDepressionColumns", overlap,
@@ -165,6 +165,22 @@ final class SkyforgeClusterWaterSurvey {
                     }
                 }
                 if (wet == 0) continue;
+                // Placement only needs contenders. Avoid physical block reads for
+                // deep, oversized or inferior pools. Diagnostics still inspect all.
+                if (result == null) {
+                    if (points.size() < 16 || wet * 2 <= points.size()
+                            || (selected != null && wet < selected.wet)) continue;
+                    int volume = 0;
+                    for (var point : points) {
+                        int depth = y - beds.get(point).top;
+                        if (depth > 8) {
+                            volume = 4097;
+                            break;
+                        }
+                        volume += depth;
+                    }
+                    if (volume > 4096) continue;
+                }
                 Pool pool = inspect(terrain, points, y, wet);
                 if (pool == null) {
                     rejected++;
@@ -184,6 +200,7 @@ final class SkyforgeClusterWaterSurvey {
                 }
             }
         }
+        if (result == null) return selected;
         result.put(island + "RejectedPoolLevels", rejected);
         result.put(island + "BoundedPoolArea", largest == null ? 0 : largest.area);
         result.put(island + "ClearPoolArea", clear == null ? 0 : clear.area);
@@ -192,6 +209,37 @@ final class SkyforgeClusterWaterSurvey {
         if (shallow != null) shallow.record(island + "ShallowPool", result);
         if (majority != null) majority.record(island + "MajorityPool", result);
         return selected;
+    }
+
+    // Reverse flow from the entire shoreline. Only measured, cardinal, level or
+    // gently descending routes qualify. This measures possible feeders, not runoff.
+    List<Fill> feeder(Choice lake) {
+        var queue = new ArrayDeque<Point>();
+        var downstream = new HashMap<Point, Point>();
+        lake.columns.stream().sorted(Comparator.comparingInt(Fill::x).thenComparingInt(Fill::z))
+                .forEach(c -> {
+                    var p = new Point(c.x, c.z);
+                    downstream.put(p, p);
+                    queue.add(p);
+                });
+        Point source = null;
+        while (!queue.isEmpty()) {
+            var p = queue.remove();
+            int h = Math.max(lake.y, beds.get(p).top);
+            if (h > lake.y) source = p;
+            for (int d = 0; d < 4; d++) {
+                var next = p.neighbor(d);
+                var b = beds.get(next);
+                if (b == null || b.top < h || b.top > h + 2 || downstream.containsKey(next)) continue;
+                downstream.put(next, p);
+                queue.add(next);
+            }
+        }
+        var route = new ArrayList<Fill>();
+        for (var p = source; p != null && !p.equals(downstream.get(p)); p = downstream.get(p)) {
+            route.add(new Fill(p.x, p.z, beds.get(p).top));
+        }
+        return List.copyOf(route);
     }
 
     private Pool inspect(Terrain terrain, List<Point> points, int y, int wet) {
