@@ -139,7 +139,9 @@ final class SkyforgeClusterStream {
         }
         lake.verifyPoolTick(level, mouth);
         lake.verifyFallingTick(level, fall);
-        SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "FeederLength", size(),
+        int columns = (int) water.stream().filter(p -> !has(p.below())).count();
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "FeederLength", columns,
+                prefix + "FeederCells", size(),
                 prefix + "FeederDrop", source.getY() - y, prefix + "FeederSource", source.toShortString(),
                 prefix + "FeederMouth", mouth.toShortString(), prefix + "FeederReeds", reeds.size(),
                 prefix + "FeederDigest", Long.toUnsignedString(digest)));

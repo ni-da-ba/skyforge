@@ -79,6 +79,11 @@ final class SkyforgeClusterWaterSurvey {
 
     record Choice(int y, List<Fill> columns) {}
 
+    boolean stillValid(Choice choice, Terrain terrain) {
+        var start = choice.columns.getFirst();
+        return connectedFill(start.x, choice.y, start.z, terrain).equals(choice.columns);
+    }
+
     // The selected level cannot exceed eight blocks above the lowest bed.
     // Keep the full spill range for diagnostics, including rejected deep pools.
     private static final int MAX_DEPTH = 8;

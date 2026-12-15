@@ -326,6 +326,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     private static boolean prepareForest(ServerLevel level) {
         var lake = SkyforgeClusterLake.data(level);
         if (lake.forestResolved()) return true;
+        if (lake.searchTick == level.getGameTime()) return false;
         var volume = catalog().volumes().get(0);
         var loaded = new ArrayList<LevelChunk>();
         for (long key : forestProofChunkKeys) {
@@ -341,8 +342,16 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         }
         var audit = new SurfaceBiomeAudit(volume.id(), Biomes.FOREST);
         loaded.forEach(audit::collectGround);
-        var choice = SkyforgeRuntimePerformanceMetrics.measure("cluster.forestWater",
-                () -> audit.water.choose(audit));
+        var choice = lake.westChoice;
+        if (choice == null) {
+            lake.searchTick = level.getGameTime();
+            lake.westChoice = SkyforgeRuntimePerformanceMetrics.measure("cluster.forestWater",
+                    () -> audit.water.choose(audit));
+            if (lake.westChoice == null) lake.installForest(level, null);
+            return false;
+        }
+        lake.westChoice = null;
+        if (!audit.water.stillValid(choice, audit)) return false;
         if (choice != null) {
             for (var c : choice.columns()) {
                 for (int y = c.floor() + 1; y <= choice.y(); y++) {
@@ -364,7 +373,10 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
 
     private static boolean prepareBasin(ServerLevel level) {
         var lake = SkyforgeClusterLake.data(level);
-        if (!lake.placed() && !prepareLake(level, lake)) return false;
+        if (!lake.placed()) {
+            if (lake.searchTick != level.getGameTime()) prepareLake(level, lake);
+            return false;
+        }
         var volumes = catalog().volumes();
         var basin = volumes.get(1).id();
         return SkyforgeRuntimePerformanceMetrics.measure("cluster.cave", () ->
@@ -383,8 +395,15 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         }
         var audit = new SurfaceBiomeAudit(basin.id(), UPPER_BIOME);
         loaded.forEach(audit::collectGround);
-        var choice = SkyforgeRuntimePerformanceMetrics.measure("cluster.basinWater",
-                () -> audit.water.choose(audit));
+        var choice = lake.eastChoice;
+        if (choice == null) {
+            lake.searchTick = level.getGameTime();
+            lake.eastChoice = SkyforgeRuntimePerformanceMetrics.measure("cluster.basinWater",
+                    () -> audit.water.choose(audit));
+            if (lake.eastChoice != null) return false;
+        }
+        lake.eastChoice = null;
+        if (choice != null && !audit.water.stillValid(choice, audit)) return false;
         // The reviewed cave is coupled to this lake. Reject drift before writing.
         if (choice == null || choice.y() != SkyforgeClusterLake.Y) {
             if (!SkyforgeAutomatedAcceptanceHarness.serverMode()) return false;
@@ -400,6 +419,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
         }
         boolean placed = lake.install(level, pool);
+        lake.searchTick = level.getGameTime();
         if (placed) lake.feed(level, false, choice, audit.water, audit);
         if (!placed && SkyforgeAutomatedAcceptanceHarness.serverMode()) {
             throw new IllegalStateException("Basin lake preflight rejected " + pool.size() + " columns");

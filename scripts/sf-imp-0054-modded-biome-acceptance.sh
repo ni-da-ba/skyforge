@@ -197,6 +197,7 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   for member in forest shrubland; do
     grep -Eq "^${member}FeederLength=[1-9][0-9]*$" "$server_result"
     grep -Eq "^${member}FeederDrop=[1-9][0-9]*$" "$server_result"
+    grep -Eq "^${member}FeederReeds=[1-9][0-9]*$" "$server_result"
   done
   grep -Eq '^shrublandLogColumnsAtSurface=[1-9][0-9]*$' "$server_result"
   for island in forest shrubland; do

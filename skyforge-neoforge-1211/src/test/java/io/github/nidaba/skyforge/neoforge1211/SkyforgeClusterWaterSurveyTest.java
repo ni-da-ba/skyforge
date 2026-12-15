@@ -66,6 +66,8 @@ final class SkyforgeClusterWaterSurveyTest {
             survey.add(1, 14, y, false);
             var choice = survey.choose(terrain);
             assertEquals(16, choice.columns().size());
+            assertTrue(survey.stillValid(choice, terrain));
+            assertFalse(survey.stillValid(choice, new Fixture(null, new BlockPos(0, y - 1, 14))));
             assertEquals(y - 1, choice.y());
             assertEquals(null, survey.choose(new Fixture(null, new BlockPos(0, y - 1, 14))));
         }
