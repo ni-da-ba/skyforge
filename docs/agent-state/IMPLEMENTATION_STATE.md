@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Forest lake and trunk protection — 2026-12-14
+
+Keep deterministic virtual feature reads. Check the physical LevelChunk section at leaf commit during vegetation and reject replacement of a tagged log. Audit protected positions after cluster decoration. For the Forest trial, select one closed pool within the loaded western survey window, before vegetation. Require provider majority, depth at most eight, intact walls and two floor blocks. Persist and fence the exact mask separately. These limits belong to this development specimen. Existing saves retain their prior water layout.
+
 ## Basin shoreline materials — 2026-12-14
 
 Owner passed the #1569 spring at a7fad3bac. Trial clay on shallow shelves, tuff at the impact and moss on adjacent exposed lips in the development cluster. Replace only confirmed owned stone in the same rollback scope as the cave. Recompute expected materials from saved geometry for dedicated acceptance. No new excavation, water, population replay or changes to existing saves. This palette is a visual trial on one seed.

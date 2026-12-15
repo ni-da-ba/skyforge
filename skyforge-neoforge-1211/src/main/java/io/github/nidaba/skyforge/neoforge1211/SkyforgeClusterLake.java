@@ -15,13 +15,16 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.saveddata.SavedData;
 
-/** Static, non-excavating retained-water experiment for the reviewed Basin only. */
+/** Static, non-excavating retained water for the development cluster. */
 final class SkyforgeClusterLake extends SavedData {
     static final int Y = 260;
     private static final String NAME = "skyforge_cluster_lake_v1";
     private static final Factory<SkyforgeClusterLake> FACTORY =
             new Factory<>(SkyforgeClusterLake::new, SkyforgeClusterLake::load);
     private Set<Long> cells = Set.of();
+    private Set<Long> forest = Set.of();
+    private int forestY;
+    private boolean forestResolved;
     private final SkyforgeClusterCave cave = new SkyforgeClusterCave();
 
     SkyforgeClusterCave cave() {
@@ -40,7 +43,7 @@ final class SkyforgeClusterLake extends SavedData {
     }
 
     static boolean fence(ServerLevel level, BlockPos pos) {
-        if (!enabled(level) || pos.getY() > Y) return false;
+        if (!enabled(level)) return false;
         var lake = data(level);
         if (!lake.contains(pos) && !lake.cave.water(pos)) return false;
         lake.fenced++;
@@ -72,17 +75,34 @@ final class SkyforgeClusterLake extends SavedData {
     }
 
     boolean contains(BlockPos pos) {
-        return cells.contains(pos.asLong());
+        return cells.contains(pos.asLong()) || forest.contains(pos.asLong());
+    }
+
+    boolean forestResolved() {
+        return forestResolved;
     }
 
     private static SkyforgeClusterLake load(CompoundTag tag, HolderLookup.Provider registries) {
         var lake = new SkyforgeClusterLake();
         var positions = new HashSet<Long>();
         for (long key : tag.getLongArray("cells")) positions.add(key);
-        if (positions.size() != 3410 || !positions.contains(BlockPos.asLong(389, Y, -34))) {
+        if (!positions.isEmpty() && (positions.size() != 3410 || !positions.contains(BlockPos.asLong(389, Y, -34)))) {
             throw new IllegalStateException("Invalid persisted Basin lake");
         }
         lake.cells = Set.copyOf(positions);
+        // A legacy Basin save must never be retrofitted with a second lake.
+        lake.forestResolved = true;
+        lake.forestY = tag.getInt("forestY");
+        var forest = new HashSet<Long>();
+        for (long key : tag.getLongArray("forestWater")) {
+            var p = BlockPos.of(key);
+            if (!forest.add(key) || forest.size() > 4096 || !inForestWindow(p.getX() >> 4, p.getZ() >> 4)
+                    || p.getY() > lake.forestY || p.getY() <= lake.forestY - 8) {
+                throw new IllegalStateException("Invalid stored Forest water");
+            }
+        }
+        lake.forest = Set.copyOf(forest);
+        if (positions.isEmpty()) return lake;
         lake.cave.restore(tag.getLongArray("dryCave"));
         lake.cave.restoreExtension(tag.getLongArray("providerExtension"));
         lake.cave.restorePool(tag.getLongArray("cavePool"), lake);
@@ -96,6 +116,8 @@ final class SkyforgeClusterLake extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putLongArray("cells", cells.stream().mapToLong(Long::longValue).sorted().toArray());
+        tag.putLongArray("forestWater", forest.stream().mapToLong(Long::longValue).sorted().toArray());
+        tag.putInt("forestY", forestY);
         tag.putLongArray("dryCave", cave.saved());
         tag.putLongArray("providerExtension", cave.savedExtension());
         var pool = cave.savedPool();
@@ -108,6 +130,42 @@ final class SkyforgeClusterLake extends SavedData {
         tag.putLongArray("westEntrance", cave.entrance.saved());
         cave.entrance.saveShape(tag);
         return tag;
+    }
+
+    static boolean inForestWindow(int x, int z) {
+        return x >= -7 && x <= -2 && z >= -4 && z <= 2;
+    }
+
+    void installForest(ServerLevel level, SkyforgeClusterWaterSurvey.Choice choice) {
+        if (forestResolved || !enabled(level)) return;
+        forestResolved = true;
+        if (choice == null) return;
+        var mask = new HashSet<Long>();
+        for (var c : choice.columns()) {
+            if (!inForestWindow(c.x() >> 4, c.z() >> 4) || c.floor() < choice.y() - 8) return;
+            for (int y = c.floor() + 1; y <= choice.y(); y++) {
+                var p = new BlockPos(c.x(), y, c.z());
+                if (!level.getBlockState(p).isAir() || contains(p) || !mask.add(p.asLong())) return;
+            }
+        }
+        forestY = choice.y();
+        forest = Set.copyOf(mask);
+        int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+        try {
+            for (long key : forest) {
+                if (!level.setBlock(BlockPos.of(key), Blocks.WATER.defaultBlockState(), flags)) {
+                    throw new IllegalStateException("Forest pool write failed");
+                }
+            }
+            setDirty();
+        } catch (RuntimeException failure) {
+            for (long key : forest) {
+                var p = BlockPos.of(key);
+                if (level.getBlockState(p).is(Blocks.WATER)) level.setBlock(p, Blocks.AIR.defaultBlockState(), flags);
+            }
+            forest = Set.of();
+            throw failure;
+        }
     }
 
     boolean install(ServerLevel level, List<SkyforgeClusterWaterSurvey.Fill> pool) {
@@ -145,6 +203,7 @@ final class SkyforgeClusterLake extends SavedData {
     }
 
     void verify(ServerLevel level) {
+        verifyForest(level);
         if (!placed()) throw new IllegalStateException("Missing Basin lake");
         int before = fenced;
         long digest = 0xcbf29ce484222325L;
@@ -174,5 +233,36 @@ final class SkyforgeClusterLake extends SavedData {
         cave.verify(level, this);
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("lakeCells", cells.size(),
                 "lakeSurface", surface, "lakeDigest", Long.toUnsignedString(digest), "lakeTickFenced", true));
+    }
+
+    private void verifyForest(ServerLevel level) {
+        long digest = 0xcbf29ce484222325L;
+        int area = 0;
+        BlockPos anchor = null;
+        for (long key : forest.stream().mapToLong(Long::longValue).sorted().toArray()) {
+            var p = BlockPos.of(key);
+            var state = level.getBlockState(p);
+            if (!state.is(Blocks.WATER) || !state.getFluidState().isSource()) {
+                throw new IllegalStateException("Lost Forest source at " + p);
+            }
+            if (p.getY() == forestY) {
+                if (anchor == null) anchor = p;
+                area++;
+            }
+            digest = (digest ^ key) * 0x100000001b3L;
+            for (var d : Direction.values()) {
+                var q = p.relative(d);
+                if (forest.contains(q.asLong())) continue;
+                var wall = level.getBlockState(q);
+                if (!wall.getFluidState().isEmpty() || (d != Direction.UP && !wall.isCollisionShapeFullBlock(level, q))) {
+                    throw new IllegalStateException("Forest pool boundary changed at " + q);
+                }
+            }
+        }
+        if (anchor == null) throw new IllegalStateException("No selected Forest water");
+        verifyPoolTick(level, anchor);
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of("forestLakeCells", forest.size(),
+                "forestLakeSurface", area, "forestLakeAnchor", anchor.toShortString(),
+                "forestLakeDigest", Long.toUnsignedString(digest)));
     }
 }

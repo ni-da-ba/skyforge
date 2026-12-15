@@ -87,6 +87,8 @@ verify_server_result() {
     grep -Fxq 'lakeSurface=847' "$result"
     grep -Fxq 'lakeTickFenced=true' "$result"
     grep -Fxq 'lakeDigest=6091916317942435462' "$result"
+    grep -Eq '^forestLakeSurface=[1-9][0-9]+$' "$result"
+    grep -Eq '^forestLakeCells=[1-9][0-9]+$' "$result"
     grep -Eq '^caveCells=[1-9][0-9]*$' "$result"
     grep -Eq '^caveBelowLake=[1-9][0-9]*$' "$result"
     grep -Fxq 'caveSource=provider' "$result"
@@ -179,6 +181,7 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   grep -Eq '^perf\.cluster\.vegetationGroundQueries\.samples=[1-9][0-9]*$' "$server_result"
   grep -Eq '^slopeTried=[1-9][0-9]*$' "$server_result"
   grep -Fxq 'slopeSculpted=true' "$server_result"
+  grep -Eq '^protectedTrunkCells=[1-9][0-9]*$' "$server_result"
   grep -Eq '^slopeAlternate=.+' "$server_result"
   grep -Eq '^perf\.cluster\.slopeSearch\.calls=[1-9][0-9]*$' "$server_result"
   for stage in Setup Survey Shell Select Commit; do
@@ -208,7 +211,7 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   grep -Eq '^lowerLogChunks=[1-9][0-9]*$' "$reopen_result"
   grep -Eq '^upperLogChunks=[1-9][0-9]*$' "$reopen_result"
 fi
-stable_fields='^(lowerIslandVolume|upperIslandVolume|forestSurfaceChunks|providerSurfaceChunks|clusterBiomeDigest|lakeDigest|cave[A-Za-z]+)='
+stable_fields='^(lowerIslandVolume|upperIslandVolume|forestSurfaceChunks|providerSurfaceChunks|clusterBiomeDigest|lakeDigest|forestLake[A-Za-z]+|cave[A-Za-z]+)='
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)
 grep -Eq '^generationReapplied=false$' "$reopen_result"
