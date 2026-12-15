@@ -2,6 +2,8 @@
 
 ## Surface streams — 2026-12-15
 
+Rank immutable bed snapshots on a worker. Reacquire the loaded window on the server tick, recheck the complete physical pool, and fall back to full physical selection on obstruction. Timers for lake selection now cover the server-side finish only.
+
 Development seed only. Limit placement search to viable depths while keeping full diagnostics. Derive brook elevations from adjacent beds, bound cuts and falls, check support, persist the water mask and exercise its tick fence. Check downhill connectivity and cave continuity across reopen. Existing saves retain their previous water. Dynamic flow and broader seed coverage remain open.
 
 ## Two-lake drainage — 2026-12-14

@@ -96,7 +96,38 @@ final class SkyforgeClusterWaterSurvey {
         return fill.size() == pool.area ? new Choice(pool.y, fill) : null;
     }
 
+    // Rank against immutable columns only. Absence of a physical obstacle
+    // is a hypothesis until the server checks every wall, floor and water cell.
+    static final class Search {
+        private static final Terrain CLEAR = new Terrain() {
+            public boolean barrier(int x, int y, int z) { return true; }
+            public boolean empty(int x, int y, int z) { return true; }
+        };
+        private final java.util.concurrent.CompletableFuture<Choice> candidate;
+
+        Search(SkyforgeClusterWaterSurvey survey) {
+            var snapshot = new SkyforgeClusterWaterSurvey();
+            snapshot.beds.putAll(survey.beds);
+            candidate = java.util.concurrent.CompletableFuture.supplyAsync(() -> snapshot.choose(CLEAR));
+        }
+
+        boolean ready() { return candidate.isDone(); }
+    }
+
+    Choice finish(Search search, Terrain terrain) {
+        if (!search.ready()) throw new IllegalStateException("Flood pending");
+        var choice = search.candidate.join();
+        if (choice == null || stillValid(choice, terrain)) return choice;
+        // A physical obstruction may leave a different pool eligible.
+        return choose(terrain);
+    }
+
     private Pool survey(String island, Terrain terrain, Map<String, Integer> result) {
+        var levels = flood(island, terrain != null, result);
+        return terrain == null ? null : analyze(island, terrain, levels, result);
+    }
+
+    private Map<Integer, HashSet<Point>> flood(String island, boolean layers, Map<String, Integer> result) {
         var levels = new HashMap<Integer, HashSet<Point>>();
         // Flood inward from every gap, including unsurveyed chunks and internal voids.
         // The lowest reachable rim determines spill elevation, independent of sea level.
@@ -125,7 +156,7 @@ final class SkyforgeClusterWaterSurvey {
                 if (bed == null || !visited.add(neighbor)) continue;
                 int spill = Math.max(current.height(), bed.top());
                 if (spill > bed.top()) {
-                    if (terrain != null) {
+                    if (layers) {
                         int high = result == null ? Math.min(spill, bed.top() + MAX_DEPTH) : spill;
                         for (int y = bed.top() + 1; y <= high; y++) {
                             levels.computeIfAbsent(y, ignored -> new HashSet<>()).add(neighbor);
@@ -143,7 +174,7 @@ final class SkyforgeClusterWaterSurvey {
                 island + "DepressionColumns", enclosed,
                 island + "WetDepressionColumns", overlap,
                 island + "MaxSpillDepth", maxDepth));
-        return terrain == null ? null : analyze(island, terrain, levels, result);
+        return levels;
     }
 
     // A candidate includes the entire connected pool at one Y, even where the

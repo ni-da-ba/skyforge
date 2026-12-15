@@ -26,8 +26,8 @@ final class SkyforgeClusterLake extends SavedData {
     private final SkyforgeClusterStream west = new SkyforgeClusterStream();
     private final SkyforgeClusterStream east = new SkyforgeClusterStream();
     // Transient search results only. Never retain live chunks between ticks.
-    SkyforgeClusterWaterSurvey.Choice westChoice;
-    SkyforgeClusterWaterSurvey.Choice eastChoice;
+    SkyforgeClusterWaterSurvey.Search westSearch;
+    SkyforgeClusterWaterSurvey.Search eastSearch;
     long searchTick = Long.MIN_VALUE;
 
     boolean hasForest() {
