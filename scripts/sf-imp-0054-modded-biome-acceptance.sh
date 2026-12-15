@@ -90,6 +90,10 @@ verify_server_result() {
     grep -Fxq 'forestLakeSurface=320' "$result"
     grep -Fxq 'forestLakeCells=1173' "$result"
     grep -Fxq 'forestLakeDigest=11478737576773685582' "$result"
+    grep -E '^(shore|forestLake)' "$result" | sort
+    for member in Basin Forest; do
+      grep -Eq "^shore${member}Clay=[1-9][0-9]*$" "$result"
+    done
     grep -Eq '^protectedTrunkCells=[1-9][0-9]*$' "$result"
     grep -Eq '^caveCells=[1-9][0-9]*$' "$result"
     grep -Eq '^caveBelowLake=[1-9][0-9]*$' "$result"
@@ -189,6 +193,11 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
     grep -Eq "^perf\.cluster\.cave${stage}\.calls=[1-9][0-9]*$" "$server_result"
   done
   grep -Eq '^forestLogColumnsAtSurface=[1-9][0-9]*$' "$server_result"
+  grep -E '^(forest|shrubland)Feeder' "$server_result" | sort
+  for member in forest shrubland; do
+    grep -Eq "^${member}FeederLength=[1-9][0-9]*$" "$server_result"
+    grep -Eq "^${member}FeederDrop=[1-9][0-9]*$" "$server_result"
+  done
   grep -Eq '^shrublandLogColumnsAtSurface=[1-9][0-9]*$' "$server_result"
   for island in forest shrubland; do
     grep -Eq "^${island}SurveyColumns=[1-9][0-9]*$" "$server_result"
@@ -212,7 +221,7 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   grep -Eq '^lowerLogChunks=[1-9][0-9]*$' "$reopen_result"
   grep -Eq '^upperLogChunks=[1-9][0-9]*$' "$reopen_result"
 fi
-stable_fields='^(protectedTrunkCells|lowerIslandVolume|upperIslandVolume|forestSurfaceChunks|providerSurfaceChunks|clusterBiomeDigest|lakeDigest|forestLake[A-Za-z]+|cave[A-Za-z]+)='
+stable_fields='^(protectedTrunkCells|lowerIslandVolume|upperIslandVolume|forestSurfaceChunks|providerSurfaceChunks|clusterBiomeDigest|lakeDigest|forestLake[A-Za-z]+|shore[A-Za-z]+|cave[A-Za-z]+)='
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)
 grep -Eq '^generationReapplied=false$' "$reopen_result"

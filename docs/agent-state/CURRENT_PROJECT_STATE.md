@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Two-lake drainage — 2026-12-14
+
+Owner accepted the #1571 cluster review with a minor report of exposed deepslate in the Shrubland ravine. Carry both lakes forward together. Share terrain selection, finish submerged faces and measure possible feeder routes before extending surface water. Keep existing cave and trunk protections.
+
 ## Forest lake and trunk protection — 2026-12-14
 
 Owner accepted #1570 shoreline materials at this scale and observed canopy overwrites. Protect physical logs during native foliage writes. Compare the reviewed Basin with a second surface pool selected from provider water and measured Forest relief. Group these changes into one review.

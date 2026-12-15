@@ -356,7 +356,20 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
         }
         lake.installForest(level, choice);
+        if (choice != null && SkyforgeAutomatedAcceptanceHarness.serverMode()) {
+            recordFeeder("forest", audit.water, choice);
+        }
         return true;
+    }
+
+    private static void recordFeeder(String prefix, SkyforgeClusterWaterSurvey survey,
+            SkyforgeClusterWaterSurvey.Choice choice) {
+        var route = survey.feeder(choice);
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of(
+                prefix + "FeederLength", route.size(),
+                prefix + "FeederDrop", route.isEmpty() ? 0 : route.getFirst().floor() - choice.y(),
+                prefix + "FeederSource", route.isEmpty() ? "none" : route.getFirst(),
+                prefix + "FeederMouth", route.isEmpty() ? "none" : route.getLast()));
     }
 
     private static boolean prepareBasin(ServerLevel level) {
@@ -369,15 +382,27 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     }
 
     private static boolean prepareLake(ServerLevel level, SkyforgeClusterLake lake) {
-        var anchor = new ChunkPos(new BlockPos(389, SkyforgeClusterLake.Y, -34));
-        if (level.getChunkSource().getChunkNow(anchor.x, anchor.z) == null) return false;
         var basin = catalog().volumes().get(1);
-        var audit = new SurfaceBiomeAudit(basin.id(), UPPER_BIOME);
+        var loaded = new ArrayList<LevelChunk>();
         for (long key : providerProofChunkKeys) {
-            var chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key));
-            if (chunk != null) audit.collectGround(chunk);
+            int x = ChunkPos.getX(key), z = ChunkPos.getZ(key);
+            if (x < 23 || x > 28 || z < -4 || z > 2) continue;
+            var chunk = level.getChunkSource().getChunkNow(x, z);
+            if (chunk == null) return false;
+            loaded.add(chunk);
         }
-        var pool = audit.water.connectedFill(389, SkyforgeClusterLake.Y, -34, audit);
+        var audit = new SurfaceBiomeAudit(basin.id(), UPPER_BIOME);
+        loaded.forEach(audit::collectGround);
+        var choice = SkyforgeRuntimePerformanceMetrics.measure("cluster.basinWater",
+                () -> audit.water.choose(audit));
+        // The reviewed cave is coupled to this lake. Reject drift before writing.
+        if (choice == null || choice.y() != SkyforgeClusterLake.Y) {
+            if (!SkyforgeAutomatedAcceptanceHarness.serverMode()) return false;
+            throw new IllegalStateException("Basin selection changed: "
+                    + (choice == null ? "no pool" : choice.y() + " area " + choice.columns().size()));
+        }
+        var pool = choice.columns();
+        if (SkyforgeAutomatedAcceptanceHarness.serverMode()) recordFeeder("shrubland", audit.water, choice);
         for (var column : pool) {
             if (!basin.bounds().contains(column.x(), SkyforgeClusterLake.Y, column.z())) return false;
             for (int y = column.floor() + 1; y <= SkyforgeClusterLake.Y; y++) {

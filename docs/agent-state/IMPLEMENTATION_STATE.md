@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Two-lake drainage — 2026-12-14
+
+Owner passed #1571. Use the same closed-pool search in two bounded windows. Keep Basin elevation and mask checks for the coupled cave. On new placement only, treat soil floors and deepslate in direct contact with surface water. Compare physical face digests on reopen. Reverse traversal across measured beds reports potential feeder length and drop. It does not establish a catchment or authorize water outside a closed pool. Dry ravine geology, player edits on old saves and generalized rivers stay out of scope.
+
 ## Forest lake and trunk protection — 2026-12-14
 
 Keep deterministic virtual feature reads. Check the physical LevelChunk section at leaf commit during vegetation and reject replacement of a tagged log. Audit protected positions after cluster decoration. For the Forest trial, select one closed pool within the loaded western survey window, before vegetation. Require provider majority, depth at most eight, intact walls and two floor blocks. Persist and fence the exact mask separately. These limits belong to this development specimen. Existing saves retain their prior water layout.

@@ -159,6 +159,7 @@ final class SkyforgeClusterLake extends SavedData {
                     throw new IllegalStateException("Forest pool write failed");
                 }
             }
+            SkyforgeClusterLakeBed.finish(level, forest, forestY);
             setDirty();
         } catch (RuntimeException failure) {
             for (long key : forest) {
@@ -190,6 +191,7 @@ final class SkyforgeClusterLake extends SavedData {
                     throw new IllegalStateException("Basin lake write failed at " + pos);
                 }
             }
+            SkyforgeClusterLakeBed.finish(level, cells, Y);
             setDirty();
             return true;
         } catch (RuntimeException failure) {
@@ -207,6 +209,8 @@ final class SkyforgeClusterLake extends SavedData {
     void verify(ServerLevel level) {
         verifyForest(level);
         if (!placed()) throw new IllegalStateException("Missing Basin lake");
+        SkyforgeClusterLakeBed.verify(level, cells, Y, "shoreBasin");
+        SkyforgeClusterLakeBed.verify(level, forest, forestY, "shoreForest");
         int before = fenced;
         long digest = 0xcbf29ce484222325L;
         int surface = 0;
