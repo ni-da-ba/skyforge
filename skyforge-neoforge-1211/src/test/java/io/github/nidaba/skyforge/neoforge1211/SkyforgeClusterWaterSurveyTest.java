@@ -11,6 +11,22 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterWaterSurveyTest {
     @Test
+    void streamNeedsTwoSolidLayersAndCannotFollowTheSurveyEdge() {
+        var survey = new SkyforgeClusterWaterSurvey();
+        for (int x = 0; x <= 6; x++) {
+            for (int z = -1; z <= 1; z++) {
+                survey.add(x, z, z == 0 ? 9 + x : 17, x == 0);
+            }
+        }
+        var lake = new SkyforgeClusterWaterSurvey.Choice(10,
+                java.util.List.of(new SkyforgeClusterWaterSurvey.Fill(0, 0, 9)));
+        var channel = survey.channel(lake, new Fixture(null, null));
+        assertEquals(5, channel.size());
+        assertEquals(13, channel.getFirst().surface());
+        assertTrue(survey.channel(lake, new Fixture(new BlockPos(2, 8, 0), null)).isEmpty());
+    }
+
+    @Test
     void feederCrossesFlatsWithoutCyclesAndStopsAtCliffsAndGaps() {
         var survey = new SkyforgeClusterWaterSurvey();
         int[] heights = {8, 10, 10, 12, 15};

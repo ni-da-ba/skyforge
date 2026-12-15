@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Surface streams — 2026-12-15
+
+Review the two feeder channels, banks and lake connections together on the cluster seed. Keep the underground water and vegetation checks in the same acceptance.
+
 ## Two-lake drainage — 2026-12-14
 
 Owner accepted the #1571 cluster review with a minor report of exposed deepslate in the Shrubland ravine. Carry both lakes forward together. Share terrain selection, finish submerged faces and measure possible feeder routes before extending surface water. Keep existing cave and trunk protections.

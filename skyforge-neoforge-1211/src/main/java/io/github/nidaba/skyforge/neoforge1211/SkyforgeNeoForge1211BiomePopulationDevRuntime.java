@@ -356,20 +356,10 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
         }
         lake.installForest(level, choice);
-        if (choice != null && SkyforgeAutomatedAcceptanceHarness.serverMode()) {
-            recordFeeder("forest", audit.water, choice);
+        if (choice != null && lake.hasForest()) {
+            lake.feed(level, true, choice, audit.water, audit);
         }
         return true;
-    }
-
-    private static void recordFeeder(String prefix, SkyforgeClusterWaterSurvey survey,
-            SkyforgeClusterWaterSurvey.Choice choice) {
-        var route = survey.feeder(choice);
-        SkyforgeAutomatedAcceptanceHarness.record(Map.of(
-                prefix + "FeederLength", route.size(),
-                prefix + "FeederDrop", route.isEmpty() ? 0 : route.getFirst().floor() - choice.y(),
-                prefix + "FeederSource", route.isEmpty() ? "none" : route.getFirst(),
-                prefix + "FeederMouth", route.isEmpty() ? "none" : route.getLast()));
     }
 
     private static boolean prepareBasin(ServerLevel level) {
@@ -402,7 +392,6 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     + (choice == null ? "no pool" : choice.y() + " area " + choice.columns().size()));
         }
         var pool = choice.columns();
-        if (SkyforgeAutomatedAcceptanceHarness.serverMode()) recordFeeder("shrubland", audit.water, choice);
         for (var column : pool) {
             if (!basin.bounds().contains(column.x(), SkyforgeClusterLake.Y, column.z())) return false;
             for (int y = column.floor() + 1; y <= SkyforgeClusterLake.Y; y++) {
@@ -411,6 +400,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
         }
         boolean placed = lake.install(level, pool);
+        if (placed) lake.feed(level, false, choice, audit.water, audit);
         if (!placed && SkyforgeAutomatedAcceptanceHarness.serverMode()) {
             throw new IllegalStateException("Basin lake preflight rejected " + pool.size() + " columns");
         }

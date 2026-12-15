@@ -79,6 +79,10 @@ final class SkyforgeClusterWaterSurvey {
 
     record Choice(int y, List<Fill> columns) {}
 
+    // The selected level cannot exceed eight blocks above the lowest bed.
+    // Keep the full spill range for diagnostics, including rejected deep pools.
+    private static final int MAX_DEPTH = 8;
+
     // Select from the actual spill levels, with no prescribed anchor or water Y.
     Choice choose(Terrain terrain) {
         var pool = survey("", terrain, null);
@@ -117,7 +121,8 @@ final class SkyforgeClusterWaterSurvey {
                 int spill = Math.max(current.height(), bed.top());
                 if (spill > bed.top()) {
                     if (terrain != null) {
-                        for (int y = bed.top() + 1; y <= spill; y++) {
+                        int high = result == null ? Math.min(spill, bed.top() + MAX_DEPTH) : spill;
+                        for (int y = bed.top() + 1; y <= high; y++) {
                             levels.computeIfAbsent(y, ignored -> new HashSet<>()).add(neighbor);
                         }
                     }
@@ -155,16 +160,20 @@ final class SkyforgeClusterWaterSurvey {
                 var points = new ArrayList<Point>();
                 queue.add(start);
                 int wet = 0;
+                boolean tooDeep = false;
                 while (!queue.isEmpty()) {
                     Point point = queue.remove();
                     points.add(point);
                     if (beds.get(point).wet()) wet++;
                     for (int d = 0; d < 4; d++) {
                         Point neighbor = point.neighbor(d);
+                        // A depth-capped layer can omit a deeper member. Reject
+                        // every fragment touching it instead of trimming the pool.
+                        if (result == null && beds.get(neighbor).top < y - MAX_DEPTH) tooDeep = true;
                         if (remaining.remove(neighbor)) queue.add(neighbor);
                     }
                 }
-                if (wet == 0) continue;
+                if (tooDeep || wet == 0) continue;
                 // Placement only needs contenders. Avoid physical block reads for
                 // deep, oversized or inferior pools. Diagnostics still inspect all.
                 if (result == null) {
@@ -214,6 +223,27 @@ final class SkyforgeClusterWaterSurvey {
     // Reverse flow from the entire shoreline. Only measured, cardinal, level or
     // gently descending routes qualify. This measures possible feeders, not runoff.
     List<Fill> feeder(Choice lake) {
+        return feeder(lake, null);
+    }
+
+    record Reach(int x, int z, int floor, int surface) {}
+
+    private int bankLevel(Point p, int y) {
+        int h = beds.get(p).top;
+        for (int d = 0; d < 4; d++) {
+            var side = beds.get(p.neighbor(d));
+            if (side == null) return Integer.MIN_VALUE;
+            h = Math.min(h, Math.max(y, side.top));
+        }
+        return h;
+    }
+
+    List<Reach> channel(Choice lake, Terrain terrain) {
+        return feeder(lake, terrain).stream().map(c -> new Reach(c.x, c.z, c.floor,
+                bankLevel(new Point(c.x, c.z), lake.y))).toList();
+    }
+
+    private List<Fill> feeder(Choice lake, Terrain terrain) {
         var queue = new ArrayDeque<Point>();
         var downstream = new HashMap<Point, Point>();
         lake.columns.stream().sorted(Comparator.comparingInt(Fill::x).thenComparingInt(Fill::z))
@@ -225,12 +255,16 @@ final class SkyforgeClusterWaterSurvey {
         Point source = null;
         while (!queue.isEmpty()) {
             var p = queue.remove();
-            int h = Math.max(lake.y, beds.get(p).top);
+            int h = downstream.get(p).equals(p) ? lake.y
+                    : terrain == null ? beds.get(p).top : bankLevel(p, lake.y);
             if (h > lake.y) source = p;
             for (int d = 0; d < 4; d++) {
                 var next = p.neighbor(d);
                 var b = beds.get(next);
-                if (b == null || b.top < h || b.top > h + 2 || downstream.containsKey(next)) continue;
+                if (b == null || b.top < h || downstream.containsKey(next)) continue;
+                int surface = terrain == null ? b.top : bankLevel(next, lake.y);
+                if (surface < h || surface > h + 2 || b.top - h > 4) continue;
+                if (terrain != null && !cuttable(terrain, next, b.top, h)) continue;
                 downstream.put(next, p);
                 queue.add(next);
             }
@@ -240,6 +274,14 @@ final class SkyforgeClusterWaterSurvey {
             route.add(new Fill(p.x, p.z, beds.get(p).top));
         }
         return List.copyOf(route);
+    }
+
+    private boolean cuttable(Terrain terrain, Point p, int top, int bottom) {
+        if (!terrain.empty(p.x, top + 1, p.z)) return false;
+        for (int y = bottom - 2; y <= top; y++) {
+            if (!terrain.barrier(p.x, y, p.z)) return false;
+        }
+        return true;
     }
 
     private Pool inspect(Terrain terrain, List<Point> points, int y, int wet) {
