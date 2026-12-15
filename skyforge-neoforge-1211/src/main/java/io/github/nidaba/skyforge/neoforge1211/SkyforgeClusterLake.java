@@ -23,6 +23,26 @@ final class SkyforgeClusterLake extends SavedData {
             new Factory<>(SkyforgeClusterLake::new, SkyforgeClusterLake::load);
     private Set<Long> cells = Set.of();
     private Set<Long> forest = Set.of();
+    private final SkyforgeClusterStream west = new SkyforgeClusterStream();
+    private final SkyforgeClusterStream east = new SkyforgeClusterStream();
+    // Transient search results only. Never retain live chunks between ticks.
+    SkyforgeClusterWaterSurvey.Search westSearch;
+    SkyforgeClusterWaterSurvey.Search eastSearch;
+    long searchTick = Long.MIN_VALUE;
+
+    boolean hasForest() {
+        return !forest.isEmpty();
+    }
+
+    void feed(ServerLevel level, boolean western, SkyforgeClusterWaterSurvey.Choice choice,
+            SkyforgeClusterWaterSurvey survey, SkyforgeClusterWaterSurvey.Terrain terrain) {
+        var stream = western ? west : east;
+        SkyforgeRuntimePerformanceMetrics.measure("cluster.stream", () -> {
+            stream.place(level, survey.channel(choice, terrain), choice.y(), terrain, this);
+            return stream.size();
+        });
+        setDirty();
+    }
     private int forestY;
     private boolean forestResolved;
     private final SkyforgeClusterCave cave = new SkyforgeClusterCave();
@@ -75,7 +95,7 @@ final class SkyforgeClusterLake extends SavedData {
     }
 
     boolean contains(BlockPos pos) {
-        return cells.contains(pos.asLong()) || forest.contains(pos.asLong());
+        return cells.contains(pos.asLong()) || forest.contains(pos.asLong()) || west.has(pos) || east.has(pos);
     }
 
     boolean forestResolved() {
@@ -102,6 +122,8 @@ final class SkyforgeClusterLake extends SavedData {
             }
         }
         lake.forest = Set.copyOf(forest);
+        lake.west.load(tag.getLongArray("westStream"), true, lake.forestY);
+        lake.east.load(tag.getLongArray("eastStream"), false, Y);
         if (positions.isEmpty()) return lake;
         lake.cave.restore(tag.getLongArray("dryCave"));
         lake.cave.restoreExtension(tag.getLongArray("providerExtension"));
@@ -116,6 +138,8 @@ final class SkyforgeClusterLake extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putLongArray("cells", cells.stream().mapToLong(Long::longValue).sorted().toArray());
+        tag.putLongArray("westStream", west.save());
+        tag.putLongArray("eastStream", east.save());
         tag.putLongArray("forestWater", forest.stream().mapToLong(Long::longValue).sorted().toArray());
         tag.putInt("forestY", forestY);
         tag.putBoolean("forestResolved", forestResolved);
@@ -209,6 +233,8 @@ final class SkyforgeClusterLake extends SavedData {
     void verify(ServerLevel level) {
         verifyForest(level);
         if (!placed()) throw new IllegalStateException("Missing Basin lake");
+        west.verify(level, this, forest, forestY, "forest");
+        east.verify(level, this, cells, Y, "shrubland");
         SkyforgeClusterLakeBed.verify(level, cells, Y, "shoreBasin");
         SkyforgeClusterLakeBed.verify(level, forest, forestY, "shoreForest");
         int before = fenced;
@@ -258,7 +284,7 @@ final class SkyforgeClusterLake extends SavedData {
             digest = (digest ^ key) * 0x100000001b3L;
             for (var d : Direction.values()) {
                 var q = p.relative(d);
-                if (forest.contains(q.asLong())) continue;
+                if (contains(q)) continue;
                 var wall = level.getBlockState(q);
                 if (!wall.getFluidState().isEmpty() || (d != Direction.UP && !wall.isCollisionShapeFullBlock(level, q))) {
                     throw new IllegalStateException("Forest pool boundary changed at " + q);

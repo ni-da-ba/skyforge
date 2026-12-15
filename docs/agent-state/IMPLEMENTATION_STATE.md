@@ -1,5 +1,11 @@
 # Skyforge Implementation lane state
 
+## Surface streams — 2026-12-15
+
+Rank immutable bed snapshots on a worker. Reacquire the loaded window on the server tick, recheck the complete physical pool, and fall back to full physical selection on obstruction. Timers for lake selection now cover the server-side finish only.
+
+Development seed only. Limit placement search to viable depths while keeping full diagnostics. Derive brook elevations from adjacent beds, bound cuts and falls, check support, persist the water mask and exercise its tick fence. Check downhill connectivity and cave continuity across reopen. Existing saves retain their previous water. Dynamic flow and broader seed coverage remain open.
+
 ## Two-lake drainage — 2026-12-14
 
 Owner passed #1571. Use the same closed-pool search in two bounded windows. Keep Basin elevation and mask checks for the coupled cave. On new placement only, treat soil floors and deepslate in direct contact with surface water. Compare physical face digests on reopen. Reverse traversal across measured beds reports potential feeder length and drop. It does not establish a catchment or authorize water outside a closed pool. Dry ravine geology, player edits on old saves and generalized rivers stay out of scope.

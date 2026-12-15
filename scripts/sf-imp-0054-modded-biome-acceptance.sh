@@ -197,6 +197,7 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   for member in forest shrubland; do
     grep -Eq "^${member}FeederLength=[1-9][0-9]*$" "$server_result"
     grep -Eq "^${member}FeederDrop=[1-9][0-9]*$" "$server_result"
+    grep -Eq "^${member}FeederReeds=[1-9][0-9]*$" "$server_result"
   done
   grep -Eq '^shrublandLogColumnsAtSurface=[1-9][0-9]*$' "$server_result"
   for island in forest shrubland; do
@@ -221,7 +222,7 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   grep -Eq '^lowerLogChunks=[1-9][0-9]*$' "$reopen_result"
   grep -Eq '^upperLogChunks=[1-9][0-9]*$' "$reopen_result"
 fi
-stable_fields='^(protectedTrunkCells|lowerIslandVolume|upperIslandVolume|forestSurfaceChunks|providerSurfaceChunks|clusterBiomeDigest|lakeDigest|forestLake[A-Za-z]+|shore[A-Za-z]+|cave[A-Za-z]+)='
+stable_fields='^(protectedTrunkCells|lowerIslandVolume|upperIslandVolume|forestSurfaceChunks|providerSurfaceChunks|clusterBiomeDigest|lakeDigest|forestLake[A-Za-z]+|shore[A-Za-z]+|(forest|shrubland)Feeder[A-Za-z]+|cave[A-Za-z]+)='
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)
 grep -Eq '^generationReapplied=false$' "$reopen_result"
