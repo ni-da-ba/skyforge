@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Stream margins — 2026-12-15
+
+Carry native submerged material keys through the cluster survey. Admit known stable substrates and supported sand or gravel, with local fallbacks. Widen beside single-level sections within confirmed ground. Plant vanilla seagrass in two to four blocks of water with survival and source checks. Native feature placement, evolving flow and general watershed routing remain open. #1573 received a positive route assessment only.
+
 ## Surface streams — 2026-12-15
 
 Rank immutable bed snapshots on a worker. Reacquire the loaded window on the server tick, recheck the complete physical pool, and fall back to full physical selection on obstruction. Timers for lake selection now cover the server-side finish only.

@@ -38,7 +38,7 @@ final class SkyforgeClusterLake extends SavedData {
             SkyforgeClusterWaterSurvey survey, SkyforgeClusterWaterSurvey.Terrain terrain) {
         var stream = western ? west : east;
         SkyforgeRuntimePerformanceMetrics.measure("cluster.stream", () -> {
-            stream.place(level, survey.channel(choice, terrain), choice.y(), terrain, this);
+            stream.place(level, survey.channel(choice, terrain), choice.y(), terrain, this, survey);
             return stream.size();
         });
         setDirty();
@@ -161,7 +161,7 @@ final class SkyforgeClusterLake extends SavedData {
         return x >= -7 && x <= -2 && z >= -4 && z <= 2;
     }
 
-    void installForest(ServerLevel level, SkyforgeClusterWaterSurvey.Choice choice) {
+    void installForest(ServerLevel level, SkyforgeClusterWaterSurvey.Choice choice, SkyforgeClusterWaterSurvey survey) {
         if (forestResolved || !enabled(level)) return;
         forestResolved = true;
         setDirty();
@@ -183,7 +183,7 @@ final class SkyforgeClusterLake extends SavedData {
                     throw new IllegalStateException("Forest pool write failed");
                 }
             }
-            SkyforgeClusterLakeBed.finish(level, forest, forestY);
+            SkyforgeClusterLakeBed.finish(level, forest, forestY, survey, "shoreForest");
             setDirty();
         } catch (RuntimeException failure) {
             for (long key : forest) {
@@ -195,7 +195,7 @@ final class SkyforgeClusterLake extends SavedData {
         }
     }
 
-    boolean install(ServerLevel level, List<SkyforgeClusterWaterSurvey.Fill> pool) {
+    boolean install(ServerLevel level, List<SkyforgeClusterWaterSurvey.Fill> pool, SkyforgeClusterWaterSurvey survey) {
         if (!enabled(level) || placed() || pool.size() != 847) return false;
         var mask = new HashSet<Long>();
         for (var column : pool) {
@@ -215,7 +215,7 @@ final class SkyforgeClusterLake extends SavedData {
                     throw new IllegalStateException("Basin lake write failed at " + pos);
                 }
             }
-            SkyforgeClusterLakeBed.finish(level, cells, Y);
+            SkyforgeClusterLakeBed.finish(level, cells, Y, survey, "shoreBasin");
             setDirty();
             return true;
         } catch (RuntimeException failure) {
@@ -243,7 +243,7 @@ final class SkyforgeClusterLake extends SavedData {
         for (long key : cells.stream().mapToLong(Long::longValue).sorted().toArray()) {
             var pos = BlockPos.of(key);
             var state = level.getBlockState(pos);
-            if (!state.is(Blocks.WATER) || !state.getFluidState().isSource()) {
+            if (!(state.is(Blocks.WATER) || state.is(Blocks.SEAGRASS)) || !state.getFluidState().isSource()) {
                 throw new IllegalStateException("Lost lake source at " + pos);
             }
             if (pos.getY() == Y) surface++;
@@ -274,7 +274,7 @@ final class SkyforgeClusterLake extends SavedData {
         for (long key : forest.stream().mapToLong(Long::longValue).sorted().toArray()) {
             var p = BlockPos.of(key);
             var state = level.getBlockState(p);
-            if (!state.is(Blocks.WATER) || !state.getFluidState().isSource()) {
+            if (!(state.is(Blocks.WATER) || state.is(Blocks.SEAGRASS)) || !state.getFluidState().isSource()) {
                 throw new IllegalStateException("Lost Forest source at " + p);
             }
             if (p.getY() == forestY) {
