@@ -66,14 +66,22 @@ final class SkyforgeClusterStream {
         // Expand low-gradient reaches into intact shoulders. Preserve the centre
         // line and the drop geometry, including vertical clearance at each lip.
         var spine = Set.copyOf(mask);
-        for (var p : spine.stream().sorted().toList()) {
+        var edge = spine;
+        int nativeExtras = 0;
+        for (int distance = 1; distance <= 3 && !edge.isEmpty(); distance++) {
+          var expanded = new HashSet<BlockPos>();
+          for (var p : edge.stream().sorted().toList()) {
             if (spine.contains(p.above()) || spine.contains(p.below())) continue;
             for (var d : Direction.Plane.HORIZONTAL) {
                 var q = p.relative(d);
+                int depth = survey.depth(q.getX(), q.getZ());
+                boolean nativeReach = depth >= distance && survey.depth(p.getX(), p.getZ()) > 0;
                 if (mask.size() >= 1024 || edits.containsKey(q) || edits.containsKey(q.above())
                         || edits.containsKey(q.below()) || lake.contains(q)
-                        || SkyforgeClusterLakeBed.patch(q) < -0.65) continue;
+                        || (!nativeReach && (distance > 1 || SkyforgeClusterLakeBed.patch(q) < -0.65))) continue;
                 if (!shelf(q, survey, terrain, edits, lake)) continue;
+                if (nativeReach && (distance > 1 || SkyforgeClusterLakeBed.patch(q) < -0.65)) nativeExtras++;
+                if (nativeReach) expanded.add(q);
                 mask.add(q);
                 edits.put(q, Blocks.WATER.defaultBlockState());
                 if (survey.top(q.getX(), q.getZ()) > q.getY()) edits.put(q.above(), Blocks.AIR.defaultBlockState());
@@ -81,7 +89,13 @@ final class SkyforgeClusterStream {
                 edits.put(q.below(), SkyforgeClusterLakeBed.sediment(survey.sediment(q.getX(), q.getZ()),
                         soil, true).defaultBlockState());
             }
+          }
+          edge = expanded;
         }
+        String member = route.getFirst().x() < 0 ? "forest" : "shrubland";
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of(member + "NativeWidening", nativeExtras,
+                member + "NativeSpine", route.stream().filter(r -> survey.depth(r.x(), r.z()) > 0).count(),
+                member + "RouteLength", route.size()));
         // Only a lip directly over the next water column may have an open face.
         for (var p : mask) {
             for (var d : Direction.Plane.HORIZONTAL) {

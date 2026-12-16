@@ -15,6 +15,9 @@ the other island to compare the Forest member.
 
 ## What this review is checking
 
+Check whether wider stretches follow the valleys and narrow naturally at drops.
+Look for both short and tall vanilla seagrass underwater. Lake elevations and the cave remain controls.
+
 For a new two-lake world, compare Rocky Shrubland near `/tp @s 410 290 -5 0 90` with
 Forest near `/tp @s -75 290 -19 0 90`. Look underwater for clay where soil meets shallow
 water, dirt on deeper soil floors and stone in place of isolated deepslate against lake water.

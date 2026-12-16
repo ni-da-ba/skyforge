@@ -71,7 +71,7 @@ final class MinecraftNativeSurfaceSnapshot {
     private final ResourceLocation[][] surfaceStrata;
     private final int[] providerHeightHalo;
     private final Map<SkyIslandWorldVolumeId, Integer> providerReliefDatums;
-    private final java.util.BitSet waterBeds;
+    private final int[] waterDepths;
 
     private MinecraftNativeSurfaceSnapshot(
             ChunkPos chunkPos,
@@ -90,7 +90,7 @@ final class MinecraftNativeSurfaceSnapshot {
             ResourceLocation[][] surfaceStrata,
             int[] providerHeightHalo) {
         this(chunkPos, baselineY, worldYs, blockKeys, surfaceStrata, providerHeightHalo, Map.of(),
-                new java.util.BitSet());
+                new int[SAMPLE_COUNT]);
     }
 
     private MinecraftNativeSurfaceSnapshot(
@@ -100,9 +100,9 @@ final class MinecraftNativeSurfaceSnapshot {
             ResourceLocation[] blockKeys,
             ResourceLocation[][] surfaceStrata,
             int[] providerHeightHalo,
-            Map<SkyIslandWorldVolumeId, Integer> providerReliefDatums, java.util.BitSet waterBeds) {
+            Map<SkyIslandWorldVolumeId, Integer> providerReliefDatums, int[] waterDepths) {
         this.chunkPos = Objects.requireNonNull(chunkPos, "chunkPos");
-        this.waterBeds = (java.util.BitSet) waterBeds.clone();
+        this.waterDepths = waterDepths.clone();
         this.baselineY = baselineY;
         if (worldYs.length != SAMPLE_COUNT || blockKeys.length != SAMPLE_COUNT) {
             throw new IllegalArgumentException("native surface snapshot must contain exactly 256 columns");
@@ -233,7 +233,7 @@ final class MinecraftNativeSurfaceSnapshot {
                 blockKeys,
                 surfaceStrata,
                 heightHalo,
-                providerReliefDatums, waterBeds);
+                providerReliefDatums, waterDepths);
         result.caveSample = caveSample;
         return result;
     }
@@ -655,7 +655,7 @@ final class MinecraftNativeSurfaceSnapshot {
 
     static MinecraftNativeSurfaceSnapshot capture(ChunkAccess chunk, int baselineY) {
         Objects.requireNonNull(chunk, "chunk");
-        var beds = new java.util.BitSet(SAMPLE_COUNT);
+        var depths = new int[SAMPLE_COUNT];
         int[] worldYs = new int[SAMPLE_COUNT];
         Arrays.fill(worldYs, Integer.MIN_VALUE);
         ResourceLocation[] blockKeys = new ResourceLocation[SAMPLE_COUNT];
@@ -692,9 +692,10 @@ final class MinecraftNativeSurfaceSnapshot {
                     if (layer == 0) {
                         worldYs[index] = worldY;
                         blockKeys[index] = key;
-                        if (worldY < maximumY && chunk.getBlockState(cursor.set(worldX, worldY + 1, worldZ))
-                                .is(net.minecraft.world.level.block.Blocks.WATER)) {
-                            beds.set(index);
+                        for (int h = worldY + 1; h <= maximumY; h++) {
+                            if (!chunk.getBlockState(cursor.set(worldX, h, worldZ))
+                                    .is(net.minecraft.world.level.block.Blocks.WATER)) break;
+                            depths[index]++;
                         }
                     }
                     surfaceStrata[index][layer++] = key;
@@ -702,11 +703,15 @@ final class MinecraftNativeSurfaceSnapshot {
             }
         }
         return new MinecraftNativeSurfaceSnapshot(chunk.getPos(), baselineY, worldYs, blockKeys, surfaceStrata,
-                edgePaddedProviderHeightHalo(worldYs), Map.of(), beds);
+                edgePaddedProviderHeightHalo(worldYs), Map.of(), depths);
     }
 
     boolean waterAboveBed(int x, int z) {
-        return waterBeds.get(index(x, z));
+        return waterDepth(x, z) > 0;
+    }
+
+    int waterDepth(int x, int z) {
+        return waterDepths[index(x, z)];
     }
 
     private static boolean isNativeSurfaceMantle(BlockState state, ResourceLocation key) {

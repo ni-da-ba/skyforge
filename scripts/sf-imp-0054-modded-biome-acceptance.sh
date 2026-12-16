@@ -94,6 +94,7 @@ verify_server_result() {
     for member in Basin Forest; do
       grep -Eq "^shore${member}Clay=[1-9][0-9]*$" "$result"
       grep -Eq "^shore${member}Seagrass=[1-9][0-9]*$" "$result"
+      grep -Eq "^shore${member}Tall=[1-9][0-9]*$" "$result"
     done
     grep -Eq '^protectedTrunkCells=[1-9][0-9]*$' "$result"
     grep -Eq '^caveCells=[1-9][0-9]*$' "$result"
@@ -194,7 +195,8 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
     grep -Eq "^perf\.cluster\.cave${stage}\.calls=[1-9][0-9]*$" "$server_result"
   done
   grep -Eq '^forestLogColumnsAtSurface=[1-9][0-9]*$' "$server_result"
-  grep -E '^(forest|shrubland)Feeder' "$server_result" | sort
+  grep -E '^(forest|shrubland)(Feeder|Native|Route)' "$server_result" | sort
+  grep -Eq '^(forest|shrubland)NativeWidening=[1-9][0-9]*$' "$server_result"
   for member in forest shrubland; do
     minimum=95
     if [[ "$member" == forest ]]; then minimum=143; fi

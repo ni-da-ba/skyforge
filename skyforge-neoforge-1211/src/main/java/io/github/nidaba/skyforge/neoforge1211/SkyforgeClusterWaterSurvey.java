@@ -22,7 +22,9 @@ final class SkyforgeClusterWaterSurvey {
         }
     }
 
-    private record Bed(int top, boolean wet, net.minecraft.resources.ResourceLocation sediment) {}
+    private record Bed(int top, int depth, net.minecraft.resources.ResourceLocation sediment) {
+        boolean wet() { return depth > 0; }
+    }
     private record Spill(Point point, int height) {}
     private final Map<Point, Bed> beds = new HashMap<>();
 
@@ -42,7 +44,7 @@ final class SkyforgeClusterWaterSurvey {
         while (!queue.isEmpty()) {
             var point = queue.remove();
             points.add(point);
-            if (beds.get(point).wet) wet++;
+            if (beds.get(point).wet()) wet++;
             for (int d = 0; d < 4; d++) {
                 var neighbor = point.neighbor(d);
                 var bed = beds.get(neighbor);
@@ -60,7 +62,16 @@ final class SkyforgeClusterWaterSurvey {
     }
 
     void add(int x, int z, int top, boolean wet, net.minecraft.resources.ResourceLocation sediment) {
-        if (beds.putIfAbsent(new Point(x, z), new Bed(top, wet, wet ? sediment : null)) != null) {
+        add(x, z, top, wet ? 1 : 0, sediment);
+    }
+
+    int depth(int x, int z) {
+        var bed = beds.get(new Point(x, z));
+        return bed == null ? 0 : bed.depth;
+    }
+
+    void add(int x, int z, int top, int depth, net.minecraft.resources.ResourceLocation sediment) {
+        if (beds.putIfAbsent(new Point(x, z), new Bed(top, depth, depth > 0 ? sediment : null)) != null) {
             throw new IllegalArgumentException("duplicate island water survey column");
         }
     }
@@ -303,11 +314,17 @@ final class SkyforgeClusterWaterSurvey {
                     queue.add(p);
                 });
         Point source = null;
+        var scores = new HashMap<Point, Integer>();
+        int best = 0;
         while (!queue.isEmpty()) {
             var p = queue.remove();
             int h = downstream.get(p).equals(p) ? lake.y
                     : terrain == null ? beds.get(p).top : bankLevel(p, lake.y);
-            if (h > lake.y) source = p;
+            int score = scores.getOrDefault(p, 0);
+            if (h > lake.y && score >= best) {
+                source = p;
+                best = score;
+            }
             for (int d = 0; d < 4; d++) {
                 var next = p.neighbor(d);
                 var b = beds.get(next);
@@ -316,6 +333,9 @@ final class SkyforgeClusterWaterSurvey {
                 if (surface < h || surface > h + 2 || b.top - h > 4) continue;
                 if (terrain != null && !cuttable(terrain, next, b.top, h)) continue;
                 downstream.put(next, p);
+                // Reward connected stretches of submerged provider relief. A dry
+                // highland tributary remains eligible where the provider has no river.
+                scores.put(next, score + 1 + (terrain == null ? 0 : Math.min(4, b.depth)));
                 queue.add(next);
             }
         }
