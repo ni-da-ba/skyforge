@@ -11,6 +11,19 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterWaterSurveyTest {
     @Test
+    void valleyFollowsLocalDatumPreservesNativeCliffsAndFadesOut() {
+        for (int y : new int[]{-8, 260, 370}) {
+            assertEquals(y + 1, SkyforgeClusterValley.target(y + 4, y, -3, 1));
+            assertEquals(y + 4, SkyforgeClusterValley.target(y + 4, y, 5, 1));
+            assertEquals(y + 4, SkyforgeClusterValley.target(y + 4, y, 0, 9));
+            assertEquals(y + 6, SkyforgeClusterValley.target(y + 10, y, 1, 1));
+            var p = new BlockPos(15, y + 4, 0);
+            assertTrue(SkyforgeClusterValley.safe(new Fixture(null, null), p, y + 1));
+            assertFalse(SkyforgeClusterValley.safe(new Fixture(new BlockPos(16, y - 1, 0), null), p, y + 1));
+        }
+    }
+
+    @Test
     void nativePoolDepthRespectsNarrowBanksAndTheLakeDatum() {
         assertEquals(0, SkyforgeClusterStream.extraDepth(0, 4, 10));
         assertEquals(0, SkyforgeClusterStream.extraDepth(5, 1, 10));

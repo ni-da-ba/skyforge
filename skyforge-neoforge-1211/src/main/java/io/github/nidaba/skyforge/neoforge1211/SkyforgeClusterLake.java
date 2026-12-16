@@ -124,6 +124,8 @@ final class SkyforgeClusterLake extends SavedData {
         lake.forest = Set.copyOf(forest);
         lake.west.load(tag.getLongArray("westStream"), true, lake.forestY);
         lake.east.load(tag.getLongArray("eastStream"), false, Y);
+        lake.east.loadValley(tag.getLongArray("eastValley"));
+        lake.west.loadValley(tag.getLongArray("westValley"));
         if (positions.isEmpty()) return lake;
         lake.cave.restore(tag.getLongArray("dryCave"));
         lake.cave.restoreExtension(tag.getLongArray("providerExtension"));
@@ -140,6 +142,8 @@ final class SkyforgeClusterLake extends SavedData {
         tag.putLongArray("cells", cells.stream().mapToLong(Long::longValue).sorted().toArray());
         tag.putLongArray("westStream", west.save());
         tag.putLongArray("eastStream", east.save());
+        tag.putLongArray("eastValley", east.valleyKeys());
+        tag.putLongArray("westValley", west.valleyKeys());
         tag.putLongArray("forestWater", forest.stream().mapToLong(Long::longValue).sorted().toArray());
         tag.putInt("forestY", forestY);
         tag.putBoolean("forestResolved", forestResolved);

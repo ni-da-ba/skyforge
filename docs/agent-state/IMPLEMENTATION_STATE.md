@@ -1,5 +1,11 @@
 # Skyforge Implementation lane state
 
+## Valley shoulders — 2026-12-15
+
+Require a provider-wet majority along the selected centerline. Scattered wet edges alone triggered four unwanted cuts on the dry Forest reference in the first run.
+
+Translate native dry and wet bed elevations relative to the nearest provider water surfaces. Blend cuts up to four blocks deep across an eight-block shoulder before vegetation. Preserve original biome support and update physical attachment heights. Require three owned support layers, unchanged water masks and stable floor witnesses on reopen. No new fluid writes or generalized watershed claims.
+
 ## Hybrid stream depth — 2026-12-15
 
 The first hybrid used depth to guide width but kept level reaches one block deep. Allow up to two extra layers in supported native reaches, bounded by the local lake datum. Use the configured simple seagrass feature only on submerged stream floors. Compare floor and water digests across reopen and pin the Forest water control. Source pools and falling steps remain fenced. Broader valley adaptation and multi-seed coverage remain open.

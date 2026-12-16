@@ -202,6 +202,10 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   # Preserve the widened Forest control and the Shrubland footprint from #1575.
   grep -Fxq 'forestFeederDigest=11081429330306175209' "$server_result"
   grep -Fxq 'shrublandFeederColumns=171' "$server_result"
+  grep -E '^(valley|shrublandValley|forestValley)' "$server_result" | sort
+  grep -Fxq 'shrublandFeederDigest=2718675648465423789' "$server_result"
+  grep -Fxq 'forestValleyColumns=0' "$server_result"
+  grep -Eq '^shrublandValleyColumns=[1-9][0-9]+$' "$server_result"
   for member in forest shrubland; do
     minimum=95
     if [[ "$member" == forest ]]; then minimum=143; fi
@@ -236,7 +240,7 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   grep -Eq '^lowerLogChunks=[1-9][0-9]*$' "$reopen_result"
   grep -Eq '^upperLogChunks=[1-9][0-9]*$' "$reopen_result"
 fi
-stable_fields='^(protectedTrunkCells|lowerIslandVolume|upperIslandVolume|forestSurfaceChunks|providerSurfaceChunks|clusterBiomeDigest|lakeDigest|forestLake[A-Za-z]+|shore[A-Za-z]+|(forest|shrubland)Feeder[A-Za-z]+|cave[A-Za-z]+)='
+stable_fields='^(protectedTrunkCells|lowerIslandVolume|upperIslandVolume|forestSurfaceChunks|providerSurfaceChunks|clusterBiomeDigest|lakeDigest|forestLake[A-Za-z]+|shore[A-Za-z]+|(forest|shrubland)(Feeder|Valley)[A-Za-z]+|cave[A-Za-z]+)='
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)
 grep -Eq '^generationReapplied=false$' "$reopen_result"
