@@ -53,6 +53,7 @@ final class SkyforgeClusterAquatics {
         if (feature.feature() != Feature.SEAGRASS) throw new IllegalStateException("Unexpected seagrass feature");
         var view = (WorldGenLevel) Proxy.newProxyInstance(WorldGenLevel.class.getClassLoader(),
                 new Class<?>[]{WorldGenLevel.class}, (proxy, method, args) -> switch (method.getName()) {
+                    case "ensureCanWrite" -> water.contains(((BlockPos) args[0]).asLong());
                     case "getHeight" -> floors.getOrDefault(BlockPos.asLong((int) args[1], 0, (int) args[2]), y + 2);
                     case "getBlockState" -> read((BlockPos) args[0]);
                     case "getFluidState" -> read((BlockPos) args[0]).getFluidState();
