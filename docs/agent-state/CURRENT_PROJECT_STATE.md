@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Stream margins — 2026-12-15
+
+Owner found #1573 routes plausible and water visually stable but primitive. Preserve the routes and evaluate wider reaches, wet provider substrates, shallow aquatic plants and grouped bank vegetation together.
+
 ## Surface streams — 2026-12-15
 
 Review the two feeder channels, banks and lake connections together on the cluster seed. Keep the underground water and vegetation checks in the same acceptance.

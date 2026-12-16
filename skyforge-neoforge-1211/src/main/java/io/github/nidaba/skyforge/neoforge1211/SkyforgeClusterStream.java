@@ -38,14 +38,18 @@ final class SkyforgeClusterStream {
     }
 
     void place(ServerLevel level, List<SkyforgeClusterWaterSurvey.Reach> route, int y,
-            SkyforgeClusterWaterSurvey.Terrain terrain, SkyforgeClusterLake lake) {
+            SkyforgeClusterWaterSurvey.Terrain terrain, SkyforgeClusterLake lake,
+            SkyforgeClusterWaterSurvey survey) {
         if (route.isEmpty() || route.size() > 256 || route.getFirst().surface() > y + 128) return;
         var mask = new HashSet<BlockPos>();
         var edits = new LinkedHashMap<BlockPos, BlockState>();
         int bottom = y;
         for (var r : route.reversed()) {
             var bed = new BlockPos(r.x(), bottom - 1, r.z());
-            edits.put(bed, (r.surface() > bottom ? Blocks.STONE : Blocks.CLAY).defaultBlockState());
+            var base = r.surface() > bottom ? Blocks.STONE
+                    : SkyforgeClusterLakeBed.patch(bed) < -0.4 ? Blocks.DIRT : Blocks.CLAY;
+            edits.put(bed, SkyforgeClusterLakeBed.sediment(survey.sediment(r.x(), r.z()), base, true)
+                    .defaultBlockState());
             for (int h = bottom; h <= r.floor(); h++) {
                 var p = new BlockPos(r.x(), h, r.z());
                 if (lake.contains(p)) return;
@@ -59,6 +63,25 @@ final class SkyforgeClusterStream {
             }
             bottom = r.surface();
         }
+        // Expand low-gradient reaches into intact shoulders. Preserve the centre
+        // line and the drop geometry, including vertical clearance at each lip.
+        var spine = Set.copyOf(mask);
+        for (var p : spine.stream().sorted().toList()) {
+            if (spine.contains(p.above()) || spine.contains(p.below())) continue;
+            for (var d : Direction.Plane.HORIZONTAL) {
+                var q = p.relative(d);
+                if (mask.size() >= 1024 || edits.containsKey(q) || edits.containsKey(q.above())
+                        || edits.containsKey(q.below()) || lake.contains(q)
+                        || SkyforgeClusterLakeBed.patch(q) < -0.65) continue;
+                if (!shelf(q, survey, terrain, edits, lake)) continue;
+                mask.add(q);
+                edits.put(q, Blocks.WATER.defaultBlockState());
+                if (survey.top(q.getX(), q.getZ()) > q.getY()) edits.put(q.above(), Blocks.AIR.defaultBlockState());
+                var soil = SkyforgeClusterLakeBed.patch(q) > 0.8 ? Blocks.CLAY : Blocks.DIRT;
+                edits.put(q.below(), SkyforgeClusterLakeBed.sediment(survey.sediment(q.getX(), q.getZ()),
+                        soil, true).defaultBlockState());
+            }
+        }
         // Only a lip directly over the next water column may have an open face.
         for (var p : mask) {
             for (var d : Direction.Plane.HORIZONTAL) {
@@ -66,6 +89,13 @@ final class SkyforgeClusterStream {
                 if (mask.contains(q) || lake.contains(q) || mask.contains(q.below())
                         || mask.contains(q.below(2))) continue;
                 if (!terrain.barrier(q.getX(), q.getY(), q.getZ())) return;
+                if (!edits.containsKey(q) && survey.top(q.getX(), q.getZ()) == q.getY()
+                        && SkyforgeClusterLakeBed.patch(q.offset(3, 0, 5)) > 0.65) {
+                    var bank = level.getBlockState(q);
+                    if (bank.is(Blocks.GRASS_BLOCK) || bank.is(Blocks.DIRT)) {
+                        edits.put(q, Blocks.COARSE_DIRT.defaultBlockState());
+                    }
+                }
             }
         }
         var old = new LinkedHashMap<BlockPos, BlockState>();
@@ -81,8 +111,8 @@ final class SkyforgeClusterStream {
                 if (has(p.above())) continue;
                 for (var d : Direction.Plane.HORIZONTAL) {
                     var q = p.relative(d);
-                    if (Math.floorMod(q.asLong() ^ (q.getZ() * 31L + q.getX()), 7) != 0
-                            || edits.containsKey(q) || !terrain.barrier(q.getX(), q.getY(), q.getZ())) continue;
+                    if (SkyforgeClusterLakeBed.patch(q.offset(-9, 0, 4)) < 0.92
+                            || !terrain.barrier(q.getX(), q.getY(), q.getZ())) continue;
                     var cane = Blocks.SUGAR_CANE.defaultBlockState();
                     if (level.isEmptyBlock(q.above()) && cane.canSurvive(level, q.above())) {
                         old.putIfAbsent(q.above(), level.getBlockState(q.above()));
@@ -95,6 +125,24 @@ final class SkyforgeClusterStream {
             water = Set.of();
             throw failure;
         }
+    }
+
+    private static boolean shelf(BlockPos q, SkyforgeClusterWaterSurvey survey,
+            SkyforgeClusterWaterSurvey.Terrain terrain, Map<BlockPos, BlockState> edits, SkyforgeClusterLake lake) {
+        int x = q.getX(), y = q.getY(), z = q.getZ();
+        int top = survey.top(x, z);
+        if (top < y || top > y + 1 || !terrain.empty(x, top + 1, z)) return false;
+        for (int h = y - 2; h <= top; h++) {
+            if (!terrain.barrier(x, h, z)) return false;
+        }
+        for (var d : Direction.Plane.HORIZONTAL) {
+            var side = q.relative(d);
+            if (lake.contains(side)) continue;
+            var planned = edits.get(side);
+            if (planned != null && planned.isAir()) return false;
+            if (!terrain.barrier(side.getX(), y, side.getZ())) return false;
+        }
+        return true;
     }
 
     void verify(ServerLevel level, SkyforgeClusterLake lake, Set<Long> pool, int y, String prefix) {
@@ -140,7 +188,7 @@ final class SkyforgeClusterStream {
         lake.verifyPoolTick(level, mouth);
         lake.verifyFallingTick(level, fall);
         int columns = (int) water.stream().filter(p -> !has(p.below())).count();
-        SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "FeederLength", columns,
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "FeederColumns", columns,
                 prefix + "FeederCells", size(),
                 prefix + "FeederDrop", source.getY() - y, prefix + "FeederSource", source.toShortString(),
                 prefix + "FeederMouth", mouth.toShortString(), prefix + "FeederReeds", reeds.size(),

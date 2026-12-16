@@ -19,7 +19,8 @@ For a new two-lake world, compare Rocky Shrubland near `/tp @s 410 290 -5 0 90` 
 Forest near `/tp @s -75 290 -19 0 90`. Look underwater for clay where soil meets shallow
 water, dirt on deeper soil floors and stone in place of isolated deepslate against lake water.
 Dry walls may still show deep rock. Both waterlines and the cave should remain intact.
-Follow each narrow feeder uphill. Inspect falling steps, clay and stone beds, occasional cane,
+Follow each feeder uphill. Compare wider shallows with narrow drops, look for pockets of
+seagrass underwater, and inspect mixed sediment, coarse dirt and groups of cane,
 and joins at the lake. Look for abrupt cuts, hovering water or vegetation obstructing the brook.
 
 - Two islands are placed side by side by the Skyforge archipelago/group planners and carry stable

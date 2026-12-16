@@ -336,7 +336,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             var chunk = level.getChunkSource().getChunkNow(x, z);
             if (chunk == null) return false;
             if (SkyforgeNeoForge1211SurfaceStage.clusterGround(chunk.getPos()).isEmpty()) {
-                lake.installForest(level, null);
+                lake.installForest(level, null, null);
                 return true;
             }
             loaded.add(chunk);
@@ -357,13 +357,13 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     if (!volume.bounds().contains(c.x(), y, c.z())
                             || SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
                                     volume.id(), c.x(), y, c.z()).orElse(true)) {
-                        lake.installForest(level, null);
+                        lake.installForest(level, null, null);
                         return true;
                     }
                 }
             }
         }
-        lake.installForest(level, choice);
+        lake.installForest(level, choice, audit.water);
         if (choice != null && lake.hasForest()) {
             lake.feed(level, true, choice, audit.water, audit);
         }
@@ -417,7 +417,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                         basin.id(), column.x(), y, column.z()).orElse(true)) return false;
             }
         }
-        boolean placed = lake.install(level, pool);
+        boolean placed = lake.install(level, pool, audit.water);
         lake.searchTick = level.getGameTime();
         if (placed) lake.feed(level, false, choice, audit.water, audit);
         if (!placed && SkyforgeAutomatedAcceptanceHarness.serverMode()) {

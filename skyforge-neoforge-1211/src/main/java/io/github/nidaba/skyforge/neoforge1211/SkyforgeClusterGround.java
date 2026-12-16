@@ -15,6 +15,7 @@ final class SkyforgeClusterGround {
     private final int minimumY;
     private final BitSet solids;
     private final BitSet waterBeds = new BitSet(256);
+    private final net.minecraft.resources.ResourceLocation[] sediments = new net.minecraft.resources.ResourceLocation[256];
     private final int[] tops = new int[256];
     private final QuartSupport[] support = new QuartSupport[16];
 
@@ -48,7 +49,11 @@ final class SkyforgeClusterGround {
         chunk = terrain.chunkPos();
         provider.ifPresent(snapshot -> {
             for (int i = 0; i < 256; i++) {
-                if (snapshot.waterAboveBed(i & 15, i >> 4)) waterBeds.set(i);
+                if (snapshot.waterAboveBed(i & 15, i >> 4)) {
+                    waterBeds.set(i);
+                    sediments[i] = snapshot.surface(i & 15, i >> 4)
+                            .map(MinecraftNativeSurfaceSnapshot.NativeSurface::blockKey).orElse(null);
+                }
             }
         });
         minimumY = terrain.minimumY();
@@ -74,7 +79,7 @@ final class SkyforgeClusterGround {
         for (int i = 0; i < tops.length; i++) {
             if (tops[i] == Integer.MIN_VALUE) continue;
             survey.add(chunk.getMinBlockX() + (i & 15), chunk.getMinBlockZ() + (i >> 4),
-                    tops[i], waterBeds.get(i));
+                    tops[i], waterBeds.get(i), sediments[i]);
         }
     }
 

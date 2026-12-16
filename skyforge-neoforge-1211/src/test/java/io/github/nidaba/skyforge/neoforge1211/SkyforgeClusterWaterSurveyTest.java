@@ -11,6 +11,19 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterWaterSurveyTest {
     @Test
+    void sedimentOnlyFollowsWetProviderColumnsAndRequiresStableSupport() {
+        var survey = new SkyforgeClusterWaterSurvey();
+        var key = net.minecraft.resources.ResourceLocation.parse("minecraft:gravel");
+        survey.add(-1, 16, 301, true, key);
+        survey.add(0, 16, 302, false, key);
+        assertEquals(Blocks.GRAVEL, SkyforgeClusterLakeBed.sediment(survey.sediment(-1, 16), Blocks.CLAY, true));
+        assertEquals(Blocks.CLAY, SkyforgeClusterLakeBed.sediment(survey.sediment(0, 16), Blocks.CLAY, true));
+        assertEquals(Blocks.CLAY, SkyforgeClusterLakeBed.sediment(key, Blocks.CLAY, false));
+        assertEquals(Blocks.CLAY, SkyforgeClusterLakeBed.sediment(
+                net.minecraft.resources.ResourceLocation.parse("example:gravel"), Blocks.CLAY, true));
+    }
+
+    @Test
     void streamNeedsTwoSolidLayersAndCannotFollowTheSurveyEdge() {
         var survey = new SkyforgeClusterWaterSurvey();
         for (int x = 0; x <= 6; x++) {

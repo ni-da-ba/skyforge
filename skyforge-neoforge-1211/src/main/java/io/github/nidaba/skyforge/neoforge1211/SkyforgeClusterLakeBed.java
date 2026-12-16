@@ -34,18 +34,59 @@ final class SkyforgeClusterLakeBed {
         return state.is(Blocks.DEEPSLATE) ? Blocks.STONE : state.getBlock();
     }
 
-    static void finish(ServerLevel level, Set<Long> water, int y) {
+    // Smooth variation in world space across chunk edges, shared by bed and bank.
+    static double patch(BlockPos p) {
+        int x = p.getX(), z = p.getZ();
+        return Math.sin(0.42 * x + Math.sin(z * 0.33)) + Math.cos(z * 0.59 - x * 0.24)
+                + 0.45 * Math.sin(x * 1.27 + z * 0.93);
+    }
+
+    static Block sediment(net.minecraft.resources.ResourceLocation key, Block fallback, boolean supported) {
+        if (key == null || !key.getNamespace().equals("minecraft")) return fallback;
+        return switch (key.getPath()) {
+            case "sand" -> supported ? Blocks.SAND : fallback;
+            case "red_sand" -> supported ? Blocks.RED_SAND : fallback;
+            case "gravel" -> supported ? Blocks.GRAVEL : fallback;
+            case "clay" -> Blocks.CLAY;
+            case "stone" -> Blocks.STONE;
+            case "dirt", "grass_block" -> Blocks.DIRT;
+            default -> fallback;
+        };
+    }
+
+    static void finish(ServerLevel level, Set<Long> water, int y, SkyforgeClusterWaterSurvey survey, String prefix) {
         var original = new HashMap<BlockPos, BlockState>();
+        int[] samples = {0, 0};
         try {
             faces(water).forEach((p, floor) -> {
                 var state = level.getBlockState(p);
                 var target = material(state, floor, y - p.getY());
+                if (floor) {
+                    var key = survey.sediment(p.getX(), p.getZ());
+                    if (key != null) samples[0]++;
+                    if (patch(p) > -0.35) {
+                        var nativeBed = sediment(key, target,
+                                level.getBlockState(p.below()).isCollisionShapeFullBlock(level, p.below()));
+                        if (target != nativeBed) samples[1]++;
+                        target = nativeBed;
+                    }
+                }
                 if (state.is(target)) return;
                 original.put(p, state);
                 if (!level.setBlock(p, target.defaultBlockState(), FLAGS)) {
                     throw new IllegalStateException("Lake bed write failed at " + p);
                 }
             });
+            var grass = Blocks.SEAGRASS.defaultBlockState();
+            for (long key : water) {
+                var p = BlockPos.of(key);
+                if (p.getY() >= y || p.getY() < y - 3 || water.contains(p.below().asLong())
+                        || patch(p.offset(7, 0, -3)) < 0.85 || !grass.canSurvive(level, p)) continue;
+                original.put(p, level.getBlockState(p));
+                if (!level.setBlock(p, grass, FLAGS)) throw new IllegalStateException("Seagrass write at " + p);
+            }
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of("native" + prefix + "Samples", samples[0],
+                    "native" + prefix + "Changes", samples[1]));
         } catch (RuntimeException failure) {
             original.forEach((p, state) -> level.setBlock(p, state, FLAGS));
             throw failure;
@@ -55,17 +96,25 @@ final class SkyforgeClusterLakeBed {
     static void verify(ServerLevel level, Set<Long> water, int y, String prefix) {
         var faces = faces(water);
         int clay = 0;
+        int grass = 0;
         long digest = 0xcbf29ce484222325L;
         for (var p : faces.keySet().stream().sorted().toList()) {
             var state = level.getBlockState(p);
-            if (!state.is(material(state, faces.get(p), y - p.getY()))) {
+            if (state.is(Blocks.DEEPSLATE) || (faces.get(p) && state.is(Blocks.GRASS_BLOCK))) {
                 throw new IllegalStateException("Unfinished lake bed at " + p);
+            }
+            if (faces.get(p) && level.getBlockState(p.above()).is(Blocks.SEAGRASS)) {
+                if (!Blocks.SEAGRASS.defaultBlockState().canSurvive(level, p.above())) {
+                    throw new IllegalStateException("Unsupported aquatic plant at " + p);
+                }
+                grass++;
+                digest ^= 0x51eaL;
             }
             if (state.is(Blocks.CLAY)) clay++;
             digest = (digest ^ p.asLong()) * 0x100000001b3L;
             digest = (digest ^ state.getBlock().getDescriptionId().hashCode()) * 0x100000001b3L;
         }
-        SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "Clay", clay,
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "Clay", clay, prefix + "Seagrass", grass,
                 prefix + "Faces", faces.size(), prefix + "Digest", Long.toUnsignedString(digest)));
     }
 }

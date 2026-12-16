@@ -22,7 +22,7 @@ final class SkyforgeClusterWaterSurvey {
         }
     }
 
-    private record Bed(int top, boolean wet) {}
+    private record Bed(int top, boolean wet, net.minecraft.resources.ResourceLocation sediment) {}
     private record Spill(Point point, int height) {}
     private final Map<Point, Bed> beds = new HashMap<>();
 
@@ -56,9 +56,23 @@ final class SkyforgeClusterWaterSurvey {
     }
 
     void add(int x, int z, int top, boolean wet) {
-        if (beds.putIfAbsent(new Point(x, z), new Bed(top, wet)) != null) {
+        add(x, z, top, wet, null);
+    }
+
+    void add(int x, int z, int top, boolean wet, net.minecraft.resources.ResourceLocation sediment) {
+        if (beds.putIfAbsent(new Point(x, z), new Bed(top, wet, wet ? sediment : null)) != null) {
             throw new IllegalArgumentException("duplicate island water survey column");
         }
+    }
+
+    net.minecraft.resources.ResourceLocation sediment(int x, int z) {
+        var bed = beds.get(new Point(x, z));
+        return bed == null ? null : bed.sediment;
+    }
+
+    int top(int x, int z) {
+        var bed = beds.get(new Point(x, z));
+        return bed == null ? Integer.MIN_VALUE : bed.top;
     }
 
     Map<String, Integer> evidence(String island) {

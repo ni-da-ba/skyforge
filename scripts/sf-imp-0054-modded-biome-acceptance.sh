@@ -93,6 +93,7 @@ verify_server_result() {
     grep -E '^(shore|forestLake)' "$result" | sort
     for member in Basin Forest; do
       grep -Eq "^shore${member}Clay=[1-9][0-9]*$" "$result"
+      grep -Eq "^shore${member}Seagrass=[1-9][0-9]*$" "$result"
     done
     grep -Eq '^protectedTrunkCells=[1-9][0-9]*$' "$result"
     grep -Eq '^caveCells=[1-9][0-9]*$' "$result"
@@ -195,9 +196,15 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   grep -Eq '^forestLogColumnsAtSurface=[1-9][0-9]*$' "$server_result"
   grep -E '^(forest|shrubland)Feeder' "$server_result" | sort
   for member in forest shrubland; do
-    grep -Eq "^${member}FeederLength=[1-9][0-9]*$" "$server_result"
+    minimum=95
+    if [[ "$member" == forest ]]; then minimum=143; fi
+    test "$(sed -n "s/^${member}FeederColumns=//p" "$server_result")" -gt "$minimum"
     grep -Eq "^${member}FeederDrop=[1-9][0-9]*$" "$server_result"
     grep -Eq "^${member}FeederReeds=[1-9][0-9]*$" "$server_result"
+  done
+  grep -E '^nativeshore' "$server_result" | sort
+  for member in Forest Basin; do
+    grep -Eq "^nativeshore${member}Changes=[1-9][0-9]*$" "$server_result"
   done
   grep -Eq '^shrublandLogColumnsAtSurface=[1-9][0-9]*$' "$server_result"
   for island in forest shrubland; do
