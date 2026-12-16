@@ -110,8 +110,9 @@ final class SkyforgeClusterStream {
         }
         var pools = deepen(mask, edits, survey, terrain, lake, y);
         String member = route.getFirst().x() < 0 ? "forest" : "shrubland";
+        long nativeSpine = route.stream().filter(r -> survey.depth(r.x(), r.z()) > 0).count();
         SkyforgeAutomatedAcceptanceHarness.record(Map.of(member + "NativeWidening", nativeExtras,
-                member + "NativeSpine", route.stream().filter(r -> survey.depth(r.x(), r.z()) > 0).count(),
+                member + "NativeSpine", nativeSpine,
                 member + "RouteLength", route.size()));
         // Only a lip directly over the next water column may have an open face.
         for (var p : mask) {
@@ -132,7 +133,9 @@ final class SkyforgeClusterStream {
                 }
             }
         }
-        var banks = SkyforgeClusterValley.plan(level, mask, survey, terrain, edits, y);
+        // Incidental wet shoulders must not reshape a dry highland tributary.
+        Map<BlockPos, SkyforgeClusterGround> banks = nativeSpine * 2 > route.size()
+                ? SkyforgeClusterValley.plan(level, mask, survey, terrain, edits, y) : Map.of();
         var old = new LinkedHashMap<BlockPos, BlockState>();
         water = Set.copyOf(mask);
         try {
