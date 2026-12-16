@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Valley shoulders — 2026-12-15
+
+Owner found the #1576 Shrubland brook plausible. Preserve both water masks and compare local native valley relief against the unmodified Forest fallback.
+
 ## Hybrid stream depth — 2026-12-15
 
 Owner preferred the #1575 hybrid to Forest but reported uneven water, planting and materials. Keep the two routes for comparison and evaluate submerged channel profiles, beds and planting together.

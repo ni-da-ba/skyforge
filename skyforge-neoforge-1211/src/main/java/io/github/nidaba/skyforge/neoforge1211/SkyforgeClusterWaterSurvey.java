@@ -22,7 +22,7 @@ final class SkyforgeClusterWaterSurvey {
         }
     }
 
-    private record Bed(int top, int depth, net.minecraft.resources.ResourceLocation sediment) {
+    private record Bed(int top, int depth, net.minecraft.resources.ResourceLocation sediment, int nativeTop) {
         boolean wet() { return depth > 0; }
     }
     private record Spill(Point point, int height) {}
@@ -71,9 +71,18 @@ final class SkyforgeClusterWaterSurvey {
     }
 
     void add(int x, int z, int top, int depth, net.minecraft.resources.ResourceLocation sediment) {
-        if (beds.putIfAbsent(new Point(x, z), new Bed(top, depth, depth > 0 ? sediment : null)) != null) {
+        add(x, z, top, depth, sediment, Integer.MIN_VALUE);
+    }
+
+    void add(int x, int z, int top, int depth, net.minecraft.resources.ResourceLocation sediment, int nativeTop) {
+        if (beds.putIfAbsent(new Point(x, z), new Bed(top, depth, depth > 0 ? sediment : null, nativeTop)) != null) {
             throw new IllegalArgumentException("duplicate island water survey column");
         }
+    }
+
+    int nativeTop(int x, int z) {
+        var bed = beds.get(new Point(x, z));
+        return bed == null ? Integer.MIN_VALUE : bed.nativeTop;
     }
 
     net.minecraft.resources.ResourceLocation sediment(int x, int z) {

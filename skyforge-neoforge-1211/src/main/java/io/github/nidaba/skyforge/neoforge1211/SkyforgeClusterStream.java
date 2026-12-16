@@ -18,6 +18,22 @@ import net.minecraft.world.level.block.state.BlockState;
 final class SkyforgeClusterStream {
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     private Set<BlockPos> water = Set.of();
+    private Set<BlockPos> valley = Set.of();
+
+    long[] valleyKeys() { return valley.stream().mapToLong(BlockPos::asLong).sorted().toArray(); }
+
+    void loadValley(long[] keys) {
+        var floors = new HashSet<BlockPos>();
+        for (long key : keys) {
+            var p = BlockPos.of(key);
+            if (!floors.add(p) || floors.size() > 11000 || water.contains(p)
+                    || water.stream().noneMatch(q -> Math.abs(q.getX() - p.getX()) <= 8
+                            && Math.abs(q.getZ() - p.getZ()) <= 8)) {
+                throw new IllegalArgumentException("Invalid valley floor " + p);
+            }
+        }
+        valley = Set.copyOf(floors);
+    }
 
     boolean has(BlockPos p) { return water.contains(p); }
     int size() { return water.size(); }
@@ -116,6 +132,7 @@ final class SkyforgeClusterStream {
                 }
             }
         }
+        var banks = SkyforgeClusterValley.plan(level, mask, survey, terrain, edits, y);
         var old = new LinkedHashMap<BlockPos, BlockState>();
         water = Set.copyOf(mask);
         try {
@@ -152,6 +169,8 @@ final class SkyforgeClusterStream {
             water = Set.of();
             throw failure;
         }
+        banks.forEach((p, ground) -> ground.lowerBank(p));
+        valley = Set.copyOf(banks.keySet());
     }
 
     static int extraDepth(int nativeDepth, int neighbors, int aboveLake) {
@@ -226,6 +245,7 @@ final class SkyforgeClusterStream {
     }
 
     void verify(ServerLevel level, SkyforgeClusterLake lake, Set<Long> pool, int y, String prefix) {
+        SkyforgeClusterValley.verify(level, valley, prefix);
         var queue = new ArrayDeque<BlockPos>();
         var reached = new HashSet<BlockPos>();
         var reeds = new HashSet<BlockPos>();
