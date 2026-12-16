@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Native water geometry — 2026-12-15
+
+Owner judged #1574 a modest improvement. Test native wet corridors and configured aquatic placement on the same two members, preserving lake masks and cave controls.
+
 ## Stream margins — 2026-12-15
 
 Owner found #1573 routes plausible and water visually stable but primitive. Preserve the routes and evaluate wider reaches, wet provider substrates, shallow aquatic plants and grouped bank vegetation together.

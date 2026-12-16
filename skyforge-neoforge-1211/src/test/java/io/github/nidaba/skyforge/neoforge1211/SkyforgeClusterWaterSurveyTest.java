@@ -170,10 +170,14 @@ final class SkyforgeClusterWaterSurveyTest {
             chunk.setBlockState(new BlockPos(x, 64, 0), Blocks.STONE.defaultBlockState(), false);
         }
         chunk.setBlockState(new BlockPos(0, 65, 0), Blocks.WATER.defaultBlockState(), false);
+        chunk.setBlockState(new BlockPos(0, 66, 0), Blocks.WATER.defaultBlockState(), false);
+        chunk.setBlockState(new BlockPos(0, 68, 0), Blocks.WATER.defaultBlockState(), false);
         chunk.setBlockState(new BlockPos(1, 65, 0), Blocks.LAVA.defaultBlockState(), false);
         chunk.setBlockState(new BlockPos(2, 66, 0), Blocks.WATER.defaultBlockState(), false);
         var snapshot = MinecraftNativeSurfaceSnapshot.capture(chunk);
         assertTrue(snapshot.waterAboveBed(0, 0));
+        assertEquals(2, snapshot.waterDepth(0, 0));
+        assertEquals(0, snapshot.waterDepth(2, 0));
         assertFalse(snapshot.waterAboveBed(1, 0));
         assertFalse(snapshot.waterAboveBed(2, 0));
         assertEquals(64, snapshot.surface(0, 0).orElseThrow().worldY());

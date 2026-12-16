@@ -77,13 +77,10 @@ final class SkyforgeClusterLakeBed {
                     throw new IllegalStateException("Lake bed write failed at " + p);
                 }
             });
-            var grass = Blocks.SEAGRASS.defaultBlockState();
-            for (long key : water) {
-                var p = BlockPos.of(key);
-                if (p.getY() >= y || p.getY() < y - 3 || water.contains(p.below().asLong())
-                        || patch(p.offset(7, 0, -3)) < 0.85 || !grass.canSurvive(level, p)) continue;
+            var plants = new SkyforgeClusterAquatics(level, water, y).plan(survey, y);
+            for (var p : plants.keySet().stream().sorted().toList()) {
                 original.put(p, level.getBlockState(p));
-                if (!level.setBlock(p, grass, FLAGS)) throw new IllegalStateException("Seagrass write at " + p);
+                if (!level.setBlock(p, plants.get(p), FLAGS)) throw new IllegalStateException("Seagrass write at " + p);
             }
             SkyforgeAutomatedAcceptanceHarness.record(Map.of("native" + prefix + "Samples", samples[0],
                     "native" + prefix + "Changes", samples[1]));
@@ -97,15 +94,25 @@ final class SkyforgeClusterLakeBed {
         var faces = faces(water);
         int clay = 0;
         int grass = 0;
+        int tall = 0;
         long digest = 0xcbf29ce484222325L;
         for (var p : faces.keySet().stream().sorted().toList()) {
             var state = level.getBlockState(p);
             if (state.is(Blocks.DEEPSLATE) || (faces.get(p) && state.is(Blocks.GRASS_BLOCK))) {
                 throw new IllegalStateException("Unfinished lake bed at " + p);
             }
-            if (faces.get(p) && level.getBlockState(p.above()).is(Blocks.SEAGRASS)) {
-                if (!Blocks.SEAGRASS.defaultBlockState().canSurvive(level, p.above())) {
+            var plant = level.getBlockState(p.above());
+            if (faces.get(p) && (plant.is(Blocks.SEAGRASS) || plant.is(Blocks.TALL_SEAGRASS))) {
+                if (!plant.canSurvive(level, p.above())) {
                     throw new IllegalStateException("Unsupported aquatic plant at " + p);
+                }
+                if (plant.is(Blocks.TALL_SEAGRASS)) {
+                    var upper = level.getBlockState(p.above(2));
+                    if (!upper.is(Blocks.TALL_SEAGRASS) || !upper.canSurvive(level, p.above(2))) {
+                        throw new IllegalStateException("Incomplete tall seagrass at " + p);
+                    }
+                    tall++;
+                    digest ^= 0x721L;
                 }
                 grass++;
                 digest ^= 0x51eaL;
@@ -115,6 +122,6 @@ final class SkyforgeClusterLakeBed {
             digest = (digest ^ state.getBlock().getDescriptionId().hashCode()) * 0x100000001b3L;
         }
         SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "Clay", clay, prefix + "Seagrass", grass,
-                prefix + "Faces", faces.size(), prefix + "Digest", Long.toUnsignedString(digest)));
+                prefix + "Tall", tall, prefix + "Faces", faces.size(), prefix + "Digest", Long.toUnsignedString(digest)));
     }
 }

@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Native water geometry — 2026-12-15
+
+Capture continuous provider water depth above each bed before adaptation. Use depth as a route preference and to expand contained shoulders. Execute vanilla seagrass against a buffered lake-only floor view. Require surviving tall plants and measured native widening. Water depth alone cannot distinguish rivers from oceans. Provider valley transplantation, generalized modded features and free flow remain open.
+
 ## Stream margins — 2026-12-15
 
 Carry native submerged material keys through the cluster survey. Admit known stable substrates and supported sand or gravel, with local fallbacks. Widen beside single-level sections within confirmed ground. Plant vanilla seagrass in two to four blocks of water with survival and source checks. Native feature placement, evolving flow and general watershed routing remain open. #1573 received a positive route assessment only.

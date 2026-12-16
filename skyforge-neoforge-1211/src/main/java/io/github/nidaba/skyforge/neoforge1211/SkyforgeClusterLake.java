@@ -243,7 +243,8 @@ final class SkyforgeClusterLake extends SavedData {
         for (long key : cells.stream().mapToLong(Long::longValue).sorted().toArray()) {
             var pos = BlockPos.of(key);
             var state = level.getBlockState(pos);
-            if (!(state.is(Blocks.WATER) || state.is(Blocks.SEAGRASS)) || !state.getFluidState().isSource()) {
+            if (!(state.is(Blocks.WATER) || state.is(Blocks.SEAGRASS) || state.is(Blocks.TALL_SEAGRASS))
+                    || !state.getFluidState().isSource()) {
                 throw new IllegalStateException("Lost lake source at " + pos);
             }
             if (pos.getY() == Y) surface++;
@@ -274,7 +275,8 @@ final class SkyforgeClusterLake extends SavedData {
         for (long key : forest.stream().mapToLong(Long::longValue).sorted().toArray()) {
             var p = BlockPos.of(key);
             var state = level.getBlockState(p);
-            if (!(state.is(Blocks.WATER) || state.is(Blocks.SEAGRASS)) || !state.getFluidState().isSource()) {
+            if (!(state.is(Blocks.WATER) || state.is(Blocks.SEAGRASS) || state.is(Blocks.TALL_SEAGRASS))
+                    || !state.getFluidState().isSource()) {
                 throw new IllegalStateException("Lost Forest source at " + p);
             }
             if (p.getY() == forestY) {
