@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Hybrid stream depth — 2026-12-15
+
+Owner preferred the #1575 hybrid to Forest but reported uneven water, planting and materials. Keep the two routes for comparison and evaluate submerged channel profiles, beds and planting together.
+
 ## Native water geometry — 2026-12-15
 
 Owner judged #1574 a modest improvement. Test native wet corridors and configured aquatic placement on the same two members, preserving lake masks and cave controls.

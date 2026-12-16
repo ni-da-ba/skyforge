@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Hybrid stream depth — 2026-12-15
+
+The first hybrid used depth to guide width but kept level reaches one block deep. Allow up to two extra layers in supported native reaches, bounded by the local lake datum. Use the configured simple seagrass feature only on submerged stream floors. Compare floor and water digests across reopen and pin the Forest water control. Source pools and falling steps remain fenced. Broader valley adaptation and multi-seed coverage remain open.
+
 ## Native water geometry — 2026-12-15
 
 Capture continuous provider water depth above each bed before adaptation. Use depth as a route preference and to expand contained shoulders. Execute vanilla seagrass against a buffered lake-only floor view. Require surviving tall plants and measured native widening. Water depth alone cannot distinguish rivers from oceans. Provider valley transplantation, generalized modded features and free flow remain open.

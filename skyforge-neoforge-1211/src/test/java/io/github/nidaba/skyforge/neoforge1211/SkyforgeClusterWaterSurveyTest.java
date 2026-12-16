@@ -11,6 +11,15 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterWaterSurveyTest {
     @Test
+    void nativePoolDepthRespectsNarrowBanksAndTheLakeDatum() {
+        assertEquals(0, SkyforgeClusterStream.extraDepth(0, 4, 10));
+        assertEquals(0, SkyforgeClusterStream.extraDepth(5, 1, 10));
+        assertEquals(0, SkyforgeClusterStream.extraDepth(5, 4, 0));
+        assertEquals(1, SkyforgeClusterStream.extraDepth(5, 4, 1));
+        assertEquals(1, SkyforgeClusterStream.extraDepth(3, 3, 8));
+        assertEquals(2, SkyforgeClusterStream.extraDepth(6, 4, 8));
+    }
+    @Test
     void sedimentOnlyFollowsWetProviderColumnsAndRequiresStableSupport() {
         var survey = new SkyforgeClusterWaterSurvey();
         var key = net.minecraft.resources.ResourceLocation.parse("minecraft:gravel");

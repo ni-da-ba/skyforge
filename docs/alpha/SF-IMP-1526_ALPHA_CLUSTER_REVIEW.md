@@ -15,6 +15,10 @@ the other island to compare the Forest member.
 
 ## What this review is checking
 
+For the depth pass follow Shrubland from `/tp @s 422 290 -63 0 90` toward
+`/tp @s 400 280 -33 0 90`. Inspect below the waterline for planted deeper
+sections, shallow margins and abrupt cuts. Compare Forest at `/tp @s -87 280 -15 0 90`.
+
 Check whether wider stretches follow the valleys and narrow naturally at drops.
 Look for both short and tall vanilla seagrass underwater. Lake elevations and the cave remain controls.
 

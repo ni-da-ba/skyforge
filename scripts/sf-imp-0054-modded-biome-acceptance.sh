@@ -197,6 +197,9 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   grep -Eq '^forestLogColumnsAtSurface=[1-9][0-9]*$' "$server_result"
   grep -E '^(forest|shrubland)(Feeder|Native|Route)' "$server_result" | sort
   grep -Eq '^(forest|shrubland)NativeWidening=[1-9][0-9]*$' "$server_result"
+  grep -Eq '^shrublandFeederSubmerged=[1-9][0-9]*$' "$server_result"
+  grep -Eq '^shrublandFeederPlants=[1-9][0-9]*$' "$server_result"
+  grep -Fxq 'forestFeederDigest=4921887548847354431' "$server_result"
   for member in forest shrubland; do
     minimum=95
     if [[ "$member" == forest ]]; then minimum=143; fi
