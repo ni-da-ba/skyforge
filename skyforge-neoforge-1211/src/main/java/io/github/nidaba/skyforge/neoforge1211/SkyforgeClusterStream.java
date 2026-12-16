@@ -92,6 +92,7 @@ final class SkyforgeClusterStream {
           }
           edge = expanded;
         }
+        var pools = deepen(mask, edits, survey, terrain, lake, y);
         String member = route.getFirst().x() < 0 ? "forest" : "shrubland";
         SkyforgeAutomatedAcceptanceHarness.record(Map.of(member + "NativeWidening", nativeExtras,
                 member + "NativeSpine", route.stream().filter(r -> survey.depth(r.x(), r.z()) > 0).count(),
@@ -103,11 +104,14 @@ final class SkyforgeClusterStream {
                 if (mask.contains(q) || lake.contains(q) || mask.contains(q.below())
                         || mask.contains(q.below(2))) continue;
                 if (!terrain.barrier(q.getX(), q.getY(), q.getZ())) return;
+                boolean nativeBank = survey.depth(p.getX(), p.getZ()) > 0;
+                boolean poolEdge = pools.contains(p.below().asLong()) || pools.contains(p.below(2).asLong());
                 if (!edits.containsKey(q) && survey.top(q.getX(), q.getZ()) == q.getY()
-                        && SkyforgeClusterLakeBed.patch(q.offset(3, 0, 5)) > 0.65) {
+                        && (nativeBank ? poolEdge || mask.contains(p.below())
+                        : SkyforgeClusterLakeBed.patch(q.offset(3, 0, 5)) > 0.65)) {
                     var bank = level.getBlockState(q);
                     if (bank.is(Blocks.GRASS_BLOCK) || bank.is(Blocks.DIRT)) {
-                        edits.put(q, Blocks.COARSE_DIRT.defaultBlockState());
+                        edits.put(q, (nativeBank && !poolEdge ? Blocks.STONE : Blocks.COARSE_DIRT).defaultBlockState());
                     }
                 }
             }
@@ -125,6 +129,7 @@ final class SkyforgeClusterStream {
                 if (has(p.above())) continue;
                 for (var d : Direction.Plane.HORIZONTAL) {
                     var q = p.relative(d);
+                    if (has(q) || (survey.depth(p.getX(), p.getZ()) > 0 && !level.getFluidState(p).isSource())) continue;
                     if (SkyforgeClusterLakeBed.patch(q.offset(-9, 0, 4)) < 0.92
                             || !terrain.barrier(q.getX(), q.getY(), q.getZ())) continue;
                     var cane = Blocks.SUGAR_CANE.defaultBlockState();
@@ -134,11 +139,72 @@ final class SkyforgeClusterStream {
                     }
                 }
             }
+            if (!pools.isEmpty()) {
+                var plants = new SkyforgeClusterAquatics(level, pools).planStream(survey);
+                for (var entry : plants.entrySet()) {
+                    if (!level.setBlock(entry.getKey(), entry.getValue(), FLAGS)) {
+                        throw new IllegalStateException("Failed stream plant at " + entry.getKey());
+                    }
+                }
+            }
         } catch (RuntimeException failure) {
             old.forEach((p, state) -> level.setBlock(p, state, FLAGS));
             water = Set.of();
             throw failure;
         }
+    }
+
+    static int extraDepth(int nativeDepth, int neighbors, int aboveLake) {
+        if (neighbors < 2 || nativeDepth < 2 || aboveLake <= 0) return 0;
+        return Math.min(aboveLake, nativeDepth >= 4 && neighbors == 4 ? 2 : 1);
+    }
+
+    // Only deepen a supported, level interior. Freeze the original footprint so
+    // the order of excavation cannot create new candidates or turn a fall into a pool.
+    private static Set<Long> deepen(Set<BlockPos> mask, Map<BlockPos, BlockState> edits,
+            SkyforgeClusterWaterSurvey survey, SkyforgeClusterWaterSurvey.Terrain terrain,
+            SkyforgeClusterLake lake, int y) {
+        var surface = Set.copyOf(mask);
+        var pools = new HashSet<Long>();
+        for (var p : surface.stream().sorted().toList()) {
+            if (surface.contains(p.below()) || surface.contains(p.above())) continue;
+            int x = p.getX(), z = p.getZ();
+            int neighbors = 0;
+            for (var d : Direction.Plane.HORIZONTAL) {
+                var q = p.relative(d);
+                if (surface.contains(q) && !surface.contains(q.above()) && !surface.contains(q.below())) neighbors++;
+            }
+            int depth = extraDepth(survey.depth(x, z), neighbors, p.getY() - y);
+            int dug = 0;
+            for (int i = 1; i <= depth && mask.size() < 1024; i++) {
+                var cell = p.below(i);
+                if (!sealed(cell, terrain, edits, lake)) break;
+                mask.add(cell);
+                edits.put(cell, Blocks.WATER.defaultBlockState());
+                dug++;
+            }
+            if (dug == 0) continue;
+            var floor = p.below(dug + 1);
+            var fallback = neighbors == 4 ? Blocks.GRAVEL : Blocks.CLAY;
+            edits.put(floor, SkyforgeClusterLakeBed.sediment(survey.sediment(x, z), fallback, true)
+                    .defaultBlockState());
+            pools.add(p.below(dug).asLong());
+        }
+        return pools;
+    }
+
+    private static boolean sealed(BlockPos p, SkyforgeClusterWaterSurvey.Terrain terrain,
+            Map<BlockPos, BlockState> edits, SkyforgeClusterLake lake) {
+        for (int i = 0; i <= 2; i++) {
+            var q = p.below(i);
+            if (lake.contains(q) || !terrain.barrier(q.getX(), q.getY(), q.getZ())) return false;
+        }
+        for (var d : Direction.Plane.HORIZONTAL) {
+            var q = p.relative(d);
+            if (edits.containsKey(q) && edits.get(q).isAir()) return false;
+            if (!terrain.barrier(q.getX(), q.getY(), q.getZ())) return false;
+        }
+        return true;
     }
 
     private static boolean shelf(BlockPos q, SkyforgeClusterWaterSurvey survey,
@@ -164,17 +230,32 @@ final class SkyforgeClusterStream {
         var reached = new HashSet<BlockPos>();
         var reeds = new HashSet<BlockPos>();
         BlockPos source = null, mouth = null, fall = null;
+        int submerged = 0, plants = 0;
+        long bedDigest = 0xcbf29ce484222325L;
         long digest = 0xcbf29ce484222325L;
         for (var p : water.stream().sorted().toList()) {
             var fluid = level.getFluidState(p);
-            if (!level.getBlockState(p).is(Blocks.WATER) || pool.contains(p.asLong())) {
+            var state = level.getBlockState(p);
+            if (!(state.is(Blocks.WATER) || state.is(Blocks.SEAGRASS)) || pool.contains(p.asLong())) {
                 throw new IllegalStateException("Lost stream at " + p);
             }
+            if (state.is(Blocks.SEAGRASS)) {
+                if (!has(p.above()) || !state.canSurvive(level, p)) throw new IllegalStateException("Stranded plant " + p);
+                plants++;
+                bedDigest ^= p.asLong();
+            }
             if (has(p.below())) {
-                if (fluid.isSource()) throw new IllegalStateException("Static drop at " + p);
-                fall = p;
+                if (fluid.isSource()) {
+                    if (!level.getFluidState(p.below()).isSource()) throw new IllegalStateException("Broken pool " + p);
+                    submerged++;
+                } else {
+                    fall = p;
+                }
             } else if (!fluid.isSource() || !solid(level, p.below()) || !solid(level, p.below(2))) {
                 throw new IllegalStateException("Unsealed stream floor at " + p);
+            } else {
+                bedDigest = (bedDigest ^ p.asLong() ^ level.getBlockState(p.below()).getBlock()
+                        .getDescriptionId().hashCode()) * 0x100000001b3L;
             }
             for (var d : Direction.Plane.HORIZONTAL) {
                 var q = p.relative(d);
@@ -189,11 +270,13 @@ final class SkyforgeClusterStream {
             source = p;
             digest = (digest ^ p.asLong()) * 0x100000001b3L;
         }
+        // Reverse traversal may descend within a source pool, never down a fall.
         while (!queue.isEmpty()) {
             var p = queue.remove();
             for (var d : Direction.values()) {
                 var q = p.relative(d);
-                if (d != Direction.DOWN && has(q) && reached.add(q)) queue.add(q);
+                if (has(q) && (d != Direction.DOWN || (level.getFluidState(p).isSource()
+                        && level.getFluidState(q).isSource())) && reached.add(q)) queue.add(q);
             }
         }
         if (mouth == null || fall == null || reached.size() != size()) {
@@ -203,6 +286,8 @@ final class SkyforgeClusterStream {
         lake.verifyFallingTick(level, fall);
         int columns = (int) water.stream().filter(p -> !has(p.below())).count();
         SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "FeederColumns", columns,
+                prefix + "FeederSubmerged", submerged, prefix + "FeederPlants", plants,
+                prefix + "FeederBedDigest", Long.toUnsignedString(bedDigest),
                 prefix + "FeederCells", size(),
                 prefix + "FeederDrop", source.getY() - y, prefix + "FeederSource", source.toShortString(),
                 prefix + "FeederMouth", mouth.toShortString(), prefix + "FeederReeds", reeds.size(),
