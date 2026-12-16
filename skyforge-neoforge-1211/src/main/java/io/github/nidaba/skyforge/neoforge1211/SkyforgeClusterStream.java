@@ -270,6 +270,7 @@ final class SkyforgeClusterStream {
             source = p;
             digest = (digest ^ p.asLong()) * 0x100000001b3L;
         }
+        // Reverse traversal may descend within a source pool, never down a fall.
         while (!queue.isEmpty()) {
             var p = queue.remove();
             for (var d : Direction.values()) {

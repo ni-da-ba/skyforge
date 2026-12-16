@@ -199,7 +199,9 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   grep -Eq '^(forest|shrubland)NativeWidening=[1-9][0-9]*$' "$server_result"
   grep -Eq '^shrublandFeederSubmerged=[1-9][0-9]*$' "$server_result"
   grep -Eq '^shrublandFeederPlants=[1-9][0-9]*$' "$server_result"
-  grep -Fxq 'forestFeederDigest=4921887548847354431' "$server_result"
+  # Preserve the widened Forest control and the Shrubland footprint from #1575.
+  grep -Fxq 'forestFeederDigest=11081429330306175209' "$server_result"
+  grep -Fxq 'shrublandFeederColumns=171' "$server_result"
   for member in forest shrubland; do
     minimum=95
     if [[ "$member" == forest ]]; then minimum=143; fi
