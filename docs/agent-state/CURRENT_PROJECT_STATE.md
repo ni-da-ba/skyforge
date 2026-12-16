@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Early water integration — 2026-12-16
+
+Owner observed promising but subtle #1577 valley shaping. Test provider water during Shrubland cap projection with Forest retained as the reference.
+
 ## Valley shoulders — 2026-12-15
 
 Owner found the #1576 Shrubland brook plausible. Preserve both water masks and compare local native valley relief against the unmodified Forest fallback.

@@ -72,6 +72,10 @@ final class MinecraftNativeSurfaceSnapshot {
     private final int[] providerHeightHalo;
     private final Map<SkyIslandWorldVolumeId, Integer> providerReliefDatums;
     private final int[] waterDepths;
+    // Density-stage water and bed samples, before surface rules. Both the
+    // detached height-only path and the full provider path use the same scan.
+    private int[] formationTile;
+    private int[] formationHalo;
 
     private MinecraftNativeSurfaceSnapshot(
             ChunkPos chunkPos,
@@ -222,10 +226,12 @@ final class MinecraftNativeSurfaceSnapshot {
             NoiseBasedChunkGenerator generator,
             RandomState randomState,
             Map<SkyIslandWorldVolumeId, Integer> providerReliefDatums) {
+        int[] hydro = new int[PROVIDER_HEIGHT_HALO_SAMPLE_COUNT];
         int[] heightHalo = sampleProviderHeightHalo(
                 chunkPos,
                 (worldX, worldZ) -> cachedProviderSurfaceHeight(
-                        level, structureManager, generator, randomState, worldX, worldZ));
+                        level, structureManager, generator, randomState, worldX, worldZ, hydro,
+                        profileHeightIndex(worldX - chunkPos.getMinBlockX(), worldZ - chunkPos.getMinBlockZ())));
         var result = new MinecraftNativeSurfaceSnapshot(
                 chunkPos,
                 baselineY,
@@ -235,7 +241,13 @@ final class MinecraftNativeSurfaceSnapshot {
                 heightHalo,
                 providerReliefDatums, waterDepths);
         result.caveSample = caveSample;
+        result.formationHalo = hydro;
         return result;
+    }
+
+    int formationCut(int x, int z, int top, int minimum, double influence) {
+        return formationHalo == null ? 0 : SkyforgeClusterFormation.cut(formationHalo,
+                profileHeightIndex(x, z), PROFILE_FILTER_WIDTH, top, minimum, influence);
     }
 
     /** Samples the complete filter window through one world-coordinate terrain source. */
@@ -464,7 +476,7 @@ final class MinecraftNativeSurfaceSnapshot {
                         ? "terrain.providerSnapshot.surfaceChunkCacheMisses"
                         : "terrain.providerSnapshot.surfaceChunkCacheHits",
                 1);
-        PROVIDER_HEIGHT_CHUNKS.putIfAbsent(key, captured.copySurfaceHeights());
+        PROVIDER_HEIGHT_CHUNKS.putIfAbsent(key, captured.formationTile);
         trimProviderHeightChunks();
         if (created.get()) {
             trimProviderSurfaceChunks();
@@ -487,6 +499,7 @@ final class MinecraftNativeSurfaceSnapshot {
         generator.fillFromNoise(blender, randomState, structureManager, providerChunk).join();
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.fillFromNoise", stageStart);
         var sample = SkyforgeClusterProviderCaveSurvey.observe(providerChunk, generator);
+        var tile = captureProviderSurfaceHeights(providerChunk);
         stageStart = SkyforgeRuntimePerformanceMetrics.start();
         generator.buildSurface(level, structureManager, randomState, providerChunk);
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.buildSurface", stageStart);
@@ -495,6 +508,9 @@ final class MinecraftNativeSurfaceSnapshot {
                 providerChunk,
                 providerTerrainDatumY(generator, level, randomState));
         captured.caveSample = sample;
+        // Preserve the existing post-surface profile for relief smoothing.
+        System.arraycopy(captured.worldYs, 0, tile, 0, SAMPLE_COUNT);
+        captured.formationTile = tile;
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.captureSurface", stageStart);
         return captured;
     }
@@ -505,7 +521,7 @@ final class MinecraftNativeSurfaceSnapshot {
             NoiseBasedChunkGenerator generator,
             RandomState randomState,
             int worldX,
-            int worldZ) {
+            int worldZ, int[] hydro, int haloIndex) {
         SkyforgeRuntimePerformanceMetrics.recordSample(
                 "terrain.providerSnapshot.providerSurfaceHeightSamples",
                 1);
@@ -533,7 +549,9 @@ final class MinecraftNativeSurfaceSnapshot {
                         ? "terrain.providerSnapshot.heightTileCacheMisses"
                         : "terrain.providerSnapshot.heightTileCacheHits",
                 1);
-        return heights[(worldX & 15) + CHUNK_WIDTH * (worldZ & 15)];
+        int index = (worldX & 15) + CHUNK_WIDTH * (worldZ & 15);
+        hydro[haloIndex] = heights[index + SAMPLE_COUNT];
+        return heights[index];
     }
 
     private static int[] generateProviderHeightChunk(
@@ -555,7 +573,7 @@ final class MinecraftNativeSurfaceSnapshot {
     }
 
     private static int[] captureProviderSurfaceHeights(ChunkAccess chunk) {
-        int[] heights = new int[SAMPLE_COUNT];
+        int[] heights = new int[SAMPLE_COUNT * 2];
         Arrays.fill(heights, Integer.MIN_VALUE);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int maximumY = chunk.getMinBuildHeight() + chunk.getHeight() - 1;
@@ -566,7 +584,13 @@ final class MinecraftNativeSurfaceSnapshot {
                 for (int worldY = maximumY; worldY >= chunk.getMinBuildHeight(); worldY--) {
                     BlockState state = chunk.getBlockState(cursor.set(worldX, worldY, worldZ));
                     if (!state.isAir() && state.getFluidState().isEmpty()) {
-                        heights[index(localX, localZ)] = worldY;
+                        int index = index(localX, localZ);
+                        heights[index] = worldY;
+                        int depth = 0;
+                        while (depth < 255 && worldY + depth < maximumY
+                                && chunk.getBlockState(cursor.set(worldX, worldY + depth + 1, worldZ))
+                                        .is(net.minecraft.world.level.block.Blocks.WATER)) depth++;
+                        heights[index + SAMPLE_COUNT] = (worldY << 8) | depth;
                         break;
                     }
                 }
@@ -789,9 +813,6 @@ final class MinecraftNativeSurfaceSnapshot {
         return worldYs[index(localX, localZ)];
     }
 
-    private int[] copySurfaceHeights() {
-        return Arrays.copyOf(worldYs, worldYs.length);
-    }
 
     Optional<ResourceLocation> surfaceStratum(int localX, int localZ, int depth) {
         if (localX < 0 || localX >= CHUNK_WIDTH || localZ < 0 || localZ >= CHUNK_WIDTH) {

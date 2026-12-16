@@ -101,7 +101,9 @@ public final class SkyforgeNeoForge1211SurfaceStage {
                 var profile = adapter.adaptTerrainProfile(
                         nativeSurfaceSnapshot.orElseThrow(),
                         materialization,
-                        binding.adapter());
+                        binding.adapter(),
+                        binding.clusterGround() == null ? null
+                                : SkyforgeNeoForge1211DevRuntime.catalog().volumes().get(1).id());
                 materialization = profile.materialization();
                 providerWriteClaims = profile.providerWriteClaims();
             } else {

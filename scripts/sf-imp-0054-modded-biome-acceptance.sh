@@ -203,6 +203,8 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   grep -Fxq 'forestFeederDigest=11081429330306175209' "$server_result"
   grep -Fxq 'shrublandFeederColumns=171' "$server_result"
   grep -E '^(valley|shrublandValley|forestValley)' "$server_result" | sort
+  grep -E '^perf\.cluster\.formationCut\.' "$server_result" | sort
+  grep -Eq '^perf\.cluster\.formationCut\.samples=[1-9][0-9]*$' "$server_result"
   grep -Fxq 'shrublandFeederDigest=2718675648465423789' "$server_result"
   grep -Fxq 'forestValleyColumns=0' "$server_result"
   grep -Eq '^shrublandValleyColumns=[1-9][0-9]+$' "$server_result"
