@@ -84,6 +84,18 @@ verify_server_result() {
     grep -Fxq 'tectonicMorphologyPair=planned-MASSIF/BASIN-varied-elevation' "$result"
     grep -E '^member[234]' "$result" | sort
     for member in member2 member3 member4; do
+      if [[ "$result" == "$server_result" ]]; then
+        grep -Eq "^${member}ComposedSamples=[1-9][0-9]*$" "$result"
+        # Fixed five-member seed. Compare identical complete neighborhoods including chunk edges.
+        for metric in Pits Grooves Peaks; do
+          old=$(sed -n "s/^${member}Legacy${metric}=//p" "$result")
+          new=$(sed -n "s/^${member}Formed${metric}=//p" "$result")
+          [[ "$old" =~ ^[0-9]+$ && "$new" =~ ^[0-9]+$ ]] && (( new * 2 < old )) || {
+            echo "Surface regression $member $metric legacy=$old formed=$new"
+            return 1
+          }
+        done
+      fi
       grep -Eq "^${member}Chunks=[1-9][0-9]*$" "$result"
       grep -Eq "^${member}SurfaceBiomeMatches=[1-9][0-9]*$" "$result"
       grep -Fxq "${member}SurfaceBiomeMismatches=0" "$result"

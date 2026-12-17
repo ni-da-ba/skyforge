@@ -245,9 +245,9 @@ final class MinecraftNativeSurfaceSnapshot {
         return result;
     }
 
-    int formationCut(int x, int z, int top, int minimum, double influence, int datum) {
+    int formationCut(int x, int z, int top, int minimum, double influence, int datum, double boundary) {
         return formationHalo == null ? 0 : SkyforgeClusterFormation.cut(formationHalo,
-                profileHeightIndex(x, z), PROFILE_FILTER_WIDTH, top, minimum, influence, datum);
+                profileHeightIndex(x, z), PROFILE_FILTER_WIDTH, top, minimum, influence, datum, boundary);
     }
 
     /** Samples the complete filter window through one world-coordinate terrain source. */
@@ -313,6 +313,14 @@ final class MinecraftNativeSurfaceSnapshot {
     }
 
     static int smoothedProviderSurfaceY(int[] providerHeightHalo, int localX, int localZ) {
+        return (int) Math.round(filteredHeight(providerHeightHalo, localX, localZ));
+    }
+
+    double filteredHeight(int localX, int localZ) {
+        return filteredHeight(providerHeightHalo, localX, localZ);
+    }
+
+    private static double filteredHeight(int[] providerHeightHalo, int localX, int localZ) {
         int weightedHeight = 0;
         int totalWeight = 0;
         int sampleCount = 0;
@@ -322,7 +330,7 @@ final class MinecraftNativeSurfaceSnapshot {
                 if (height == Integer.MIN_VALUE) {
                     continue;
                 }
-                // A triangular 11x11 kernel softens block-scale ledges while preserving broad
+                // A triangular 15x15 kernel softens block-scale ledges while preserving broad
                 // mountain forms. Every sample comes from the same world-coordinate terrain source.
                 int axisWeightX = PROFILE_FILTER_RADIUS + 1 - Math.abs(deltaX);
                 int axisWeightZ = PROFILE_FILTER_RADIUS + 1 - Math.abs(deltaZ);
@@ -338,7 +346,7 @@ final class MinecraftNativeSurfaceSnapshot {
             // smoothed value from a handful of unrelated columns.
             return centerHeight;
         }
-        return (int) Math.round(weightedHeight / (double) totalWeight);
+        return weightedHeight / (double) totalWeight;
     }
 
     private static final int PROVIDER_ISLAND_DATUM_GRID_INTERVALS = 8;

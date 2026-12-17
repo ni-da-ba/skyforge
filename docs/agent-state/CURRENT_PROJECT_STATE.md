@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Cluster surface scoring — 2026-12-16
+
+Owner reports geometric grooves on all three added islands. Compare continuous cap composition against the previous projection on identical columns before expanding hydrology. Forest and Basin remain controls. Visual acceptance is pending.
+
 ## Five-member cluster — 2026-12-16
 
 Owner found the early hydrology pass promising. Preserve the reviewed pair and compare Tableland, Spine and Lobed members under the same terrain and ecology stack. Record dry outcomes and evaluate generalization ahead of further tuning.

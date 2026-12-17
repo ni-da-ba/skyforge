@@ -63,14 +63,14 @@ public final class MinecraftNativeSurfaceTopAdapter {
             MinecraftNativeSurfaceSnapshot snapshot,
             MinecraftChunkMaterialization materialization,
             SkyforgeNeoForge1211ChunkAdapter adapter) {
-        return adaptTerrainProfile(snapshot, materialization, adapter, null, null);
+        return adaptTerrainProfile(snapshot, materialization, adapter, null, null, null);
     }
 
     TerrainProfileAdaptation adaptTerrainProfile(
             MinecraftNativeSurfaceSnapshot snapshot,
             MinecraftChunkMaterialization materialization,
             SkyforgeNeoForge1211ChunkAdapter adapter,
-            SkyIslandWorldVolumeId hydrologyOwner, int[] referenceTops) {
+            SkyIslandWorldVolumeId hydrologyOwner, int[] referenceTops, SkyforgeSurfaceComparison comparison) {
         Objects.requireNonNull(snapshot, "snapshot");
         Objects.requireNonNull(materialization, "materialization");
         Objects.requireNonNull(adapter, "adapter");
@@ -163,7 +163,8 @@ public final class MinecraftNativeSurfaceTopAdapter {
                 double providerInfluence = providerReliefInfluenceAtFootprintEdge(
                         edgeDistance,
                         PROVIDER_RELIEF_EDGE_BLEND_RADIUS_BLOCKS);
-                int filteredProviderY = snapshot.smoothedProviderSurfaceY(localX, localZ);
+                double filteredHeight = snapshot.filteredHeight(localX, localZ);
+                int filteredProviderY = (int) Math.round(filteredHeight);
                 int providerDatumY = snapshot.providerReliefDatumY(ownerId);
                 long providerRelief = (long) filteredProviderY - providerDatumY;
                 long projectedProviderRelief = Math.round(projectProviderRelief(providerRelief) * providerInfluence);
@@ -172,14 +173,26 @@ public final class MinecraftNativeSurfaceTopAdapter {
                         (long) minimumAllowedY,
                         Math.min((long) maximumAllowedY, desiredY));
                 if (hydrologyOwner != null && ownerId.groupOrdinal() > 0) {
+                    double boundary = Double.NaN; // Preserve the reviewed Basin's discrete cut.
+                    if (ownerId.groupOrdinal() >= 2) {
+                        int legacy = targetTopY;
+                        double upper = adapter.upperBoundary(ownerId, worldX, worldZ);
+                        boundary = composedBoundary(originalTopY, upper, filteredHeight - providerDatumY, providerInfluence);
+                        targetTopY = Math.clamp((int) Math.ceil(boundary) - 1, minimumAllowedY, maximumAllowedY);
+                        if (Math.ceil(boundary) - 1 != targetTopY) boundary = targetTopY + 0.5;
+                        projectedProviderRelief = (long) targetTopY - originalTopY;
+                        if (comparison != null) comparison.record(surfaceIndex, originalTopY, legacy, targetTopY);
+                    }
                     referenceTops[surfaceIndex] = targetTopY;
                     // Only the reference Basin has a fixed lake/cave contract.
                     // Other islands use their own suspension plane as a cut limit.
                     int datum = ownerId.equals(hydrologyOwner) ? SkyforgeClusterLake.Y
                             : (int) Math.round(SkyforgeNeoForge1211DevRuntime.catalog().volumes()
                                     .get(ownerId.groupOrdinal()).compiledVolume().descriptor().suspensionElevation());
-                    int cut = snapshot.formationCut(localX, localZ, targetTopY, minimumAllowedY, providerInfluence, datum);
+                    int cut = snapshot.formationCut(localX, localZ, targetTopY, minimumAllowedY, providerInfluence,
+                            datum, boundary);
                     targetTopY -= cut;
+                    if (comparison != null) comparison.formed[surfaceIndex] = targetTopY;
                     projectedProviderRelief -= cut;
                     if (cut > 0) SkyforgeRuntimePerformanceMetrics.recordSample("cluster.formationCut", cut);
                 }
@@ -403,6 +416,15 @@ public final class MinecraftNativeSurfaceTopAdapter {
                 blockKeys,
                 materialization.candidateVolumeReferences());
         return new TerrainProfileAdaptation(adapted, providerWriteClaims);
+    }
+
+    // A solid sample must be strictly below the upper boundary. Keep its fractional
+    // phase until after projection, without raising a density-limited column to the envelope.
+    static double composedBoundary(int original, double upper, double relief, double weight) {
+        double limit = PROVIDER_RELIEF_CURVE_REFERENCE_BLOCKS;
+        double offset = Math.clamp(relief, -limit, limit) * MAX_PROVIDER_SURFACE_RISE_BLOCKS / limit * weight;
+        if (Math.ceil(upper) - 1 != original) return original + 0.5 + offset;
+        return upper + offset;
     }
 
     static double providerReliefInfluenceAtFootprintEdge(double interiorDistance, int blendRadius) {

@@ -566,6 +566,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             SkyforgeAutomatedAcceptanceHarness.record(audit.heights.evidence(s.label));
             if (!REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId())) {
                 SkyforgeAutomatedAcceptanceHarness.record(audit.water.evidence(s.label));
+                SkyforgeAutomatedAcceptanceHarness.record(SkyforgeSurfaceComparison.evidence(s.label, audit.groundByChunk));
             }
             SkyforgeClusterLake.data(level).verifyMember(level, s.label);
             SkyforgeAutomatedAcceptanceHarness.record(Map.of(s.label + "Chunks", s.keys.size(),
