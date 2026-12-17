@@ -176,10 +176,10 @@ final class SkyforgeClusterLake extends SavedData {
         return forestResolved;
     }
 
-    // The cave needs a fixed water plane and anchor. The connected basin's
+    // The cave needs a fixed water plane. The connected basin's
     // area and volume follow the terrain, within the survey's admission limits.
     static boolean validBasin(Set<Long> mask) {
-        if (mask.size() > 4096 || !mask.contains(BlockPos.asLong(389, Y, -34))) return false;
+        if (mask.size() > 4096) return false;
         int area = 0;
         for (long key : mask) {
             var p = BlockPos.of(key);
@@ -191,7 +191,7 @@ final class SkyforgeClusterLake extends SavedData {
         if (area < 16) return false;
         var queue = new java.util.ArrayDeque<BlockPos>();
         var seen = new HashSet<Long>();
-        queue.add(new BlockPos(389, Y, -34));
+        queue.add(surfaceAnchor(mask));
         while (!queue.isEmpty()) {
             var p = queue.remove();
             if (!mask.contains(p.asLong()) || !seen.add(p.asLong())) continue;
@@ -201,6 +201,11 @@ final class SkyforgeClusterLake extends SavedData {
             queue.add(p.east());
         }
         return seen.size() == area;
+    }
+
+    private static BlockPos surfaceAnchor(Set<Long> mask) {
+        return BlockPos.of(mask.stream().mapToLong(Long::longValue)
+                .filter(key -> BlockPos.of(key).getY() == Y).min().orElseThrow());
     }
 
     private static SkyforgeClusterLake load(CompoundTag tag, HolderLookup.Provider registries) {
@@ -380,7 +385,7 @@ final class SkyforgeClusterLake extends SavedData {
             }
         }
         // Exercise the real fluid mixin even if the harness ticket does not tick fluids.
-        var anchor = new BlockPos(389, Y, -34);
+        var anchor = surfaceAnchor(cells);
         Fluids.WATER.tick(level, anchor, level.getFluidState(anchor));
         if (fenced <= before || !validBasin(cells)) throw new IllegalStateException("Basin lake tick fence failed");
         cave.verify(level, this);
