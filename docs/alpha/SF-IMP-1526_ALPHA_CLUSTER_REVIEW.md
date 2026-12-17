@@ -1,6 +1,6 @@
 # SF-IMP-1526 Alpha Cluster Review
 
-Use a fresh world for the surface comparison. Inspect Tableland, Spine and Lobed at X 784, 1176 and 1568 near Z 0. Look along gentle slopes for repeated narrow cuts and isolated holes, then check the transition to the rim and pool banks. The original Forest and Basin still use the previous projection.
+Use a fresh world. All five islands use continuous projection. Inspect Forest and Basin at X 0 and 392 near Z 0 for repeated scoring and exposed vertical stacks of grass. Check stream banks, lake containment and the cave entrance after the surface change.
 
 ## Launch
 
@@ -63,7 +63,7 @@ The fixed seed matters. Existing saves are not upgraded for this experiment.
 
 On the provider passage branch, the connection is selected from surface relief and
 the translated provider floor. The native under-lake pocket stays sealed. Wait for Basin vegetation, then use
-`/tp @s 343.5 262 -5.5 -90 10` to face east at the opening. The old hand-authored
+`/tp @s 343.5 263 -4.5 -90 10` to face east at the opening. The old hand-authored
 entrance in existing control saves remains at (344,264,-5). Enable night vision with
 `/effect give @s minecraft:night_vision 600 0 true`. Walk and jump down to (369,233,-24),
 then follow the provider passage toward the former low endpoint (392,228,-15).

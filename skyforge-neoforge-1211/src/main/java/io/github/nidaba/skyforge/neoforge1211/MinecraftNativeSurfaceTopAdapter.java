@@ -172,24 +172,23 @@ public final class MinecraftNativeSurfaceTopAdapter {
                 int targetTopY = (int) Math.max(
                         (long) minimumAllowedY,
                         Math.min((long) maximumAllowedY, desiredY));
-                if (hydrologyOwner != null && ownerId.groupOrdinal() > 0) {
-                    double boundary = Double.NaN; // Preserve the reviewed Basin's discrete cut.
-                    if (ownerId.groupOrdinal() >= 2) {
-                        int legacy = targetTopY;
-                        double upper = adapter.upperBoundary(ownerId, worldX, worldZ);
-                        boundary = composedBoundary(originalTopY, upper, filteredHeight - providerDatumY, providerInfluence);
-                        targetTopY = Math.clamp((int) Math.ceil(boundary) - 1, minimumAllowedY, maximumAllowedY);
-                        if (Math.ceil(boundary) - 1 != targetTopY) boundary = targetTopY + 0.5;
-                        projectedProviderRelief = (long) targetTopY - originalTopY;
-                        if (comparison != null) comparison.record(surfaceIndex, originalTopY, legacy, targetTopY);
-                    }
-                    referenceTops[surfaceIndex] = targetTopY;
+                if (hydrologyOwner != null) {
+                    int legacy = targetTopY;
+                    double upper = adapter.upperBoundary(ownerId, worldX, worldZ);
+                    double boundary = composedBoundary(originalTopY, upper, filteredHeight - providerDatumY, providerInfluence);
+                    targetTopY = Math.clamp((int) Math.ceil(boundary) - 1, minimumAllowedY, maximumAllowedY);
+                    if (Math.ceil(boundary) - 1 != targetTopY) boundary = targetTopY + 0.5;
+                    projectedProviderRelief = (long) targetTopY - originalTopY;
+                    if (comparison != null) comparison.record(surfaceIndex, originalTopY, legacy, targetTopY);
+                    // Keep the rigid provider cave translation independent of surface
+                    // quantization. Only the cave survey reads this reference grid.
+                    referenceTops[surfaceIndex] = legacy;
                     // Only the reference Basin has a fixed lake/cave contract.
                     // Other islands use their own suspension plane as a cut limit.
                     int datum = ownerId.equals(hydrologyOwner) ? SkyforgeClusterLake.Y
                             : (int) Math.round(SkyforgeNeoForge1211DevRuntime.catalog().volumes()
                                     .get(ownerId.groupOrdinal()).compiledVolume().descriptor().suspensionElevation());
-                    int cut = snapshot.formationCut(localX, localZ, targetTopY, minimumAllowedY, providerInfluence,
+                    int cut = ownerId.groupOrdinal() == 0 ? 0 : snapshot.formationCut(localX, localZ, targetTopY, minimumAllowedY, providerInfluence,
                             datum, boundary);
                     targetTopY -= cut;
                     if (comparison != null) comparison.formed[surfaceIndex] = targetTopY;
@@ -264,11 +263,11 @@ public final class MinecraftNativeSurfaceTopAdapter {
                             }
                             if (stableTerrainProfileMaterial(stratumMaterial)) {
                                 int localY = worldY - materialization.minimumY();
-                                blockKeys[linearIndex(localX, localY, localZ)] = stratumMaterial;
+                                blockKeys[linearIndex(localX, localY, localZ)] = subsoil(stratumMaterial);
                             }
                         } else if (providerTopMaterialSubstituted) {
                             int localY = worldY - materialization.minimumY();
-                            blockKeys[linearIndex(localX, localY, localZ)] = selectedSurfaceMaterial;
+                            blockKeys[linearIndex(localX, localY, localZ)] = subsoil(selectedSurfaceMaterial);
                         }
                     }
                 } else if (targetTopY < originalTopY) {
@@ -297,11 +296,11 @@ public final class MinecraftNativeSurfaceTopAdapter {
                             }
                             if (stableTerrainProfileMaterial(stratumMaterial)) {
                                 int localY = worldY - materialization.minimumY();
-                                blockKeys[linearIndex(localX, localY, localZ)] = stratumMaterial;
+                                blockKeys[linearIndex(localX, localY, localZ)] = subsoil(stratumMaterial);
                             }
                         } else if (providerTopMaterialSubstituted) {
                             int localY = worldY - materialization.minimumY();
-                            blockKeys[linearIndex(localX, localY, localZ)] = selectedSurfaceMaterial;
+                            blockKeys[linearIndex(localX, localY, localZ)] = subsoil(selectedSurfaceMaterial);
                         }
                     }
                 }
@@ -382,7 +381,7 @@ public final class MinecraftNativeSurfaceTopAdapter {
                         continue;
                     }
                     if (stableTerrainProfileMaterial(sideSurfaceMaterial)) {
-                        blockKeys[index] = sideSurfaceMaterial;
+                        blockKeys[index] = worldY < projectedTopY ? subsoil(sideSurfaceMaterial) : sideSurfaceMaterial;
                     }
                 }
             }
@@ -425,6 +424,12 @@ public final class MinecraftNativeSurfaceTopAdapter {
         double offset = Math.clamp(relief, -limit, limit) * MAX_PROVIDER_SURFACE_RISE_BLOCKS / limit * weight;
         if (Math.ceil(upper) - 1 != original) return original + 0.5 + offset;
         return upper + offset;
+    }
+
+    private static final ResourceLocation GRASS = ResourceLocation.withDefaultNamespace("grass_block");
+
+    private static ResourceLocation subsoil(ResourceLocation material) {
+        return GRASS.equals(material) ? SkyforgeMinecraftBlockPalette.DIRT : material;
     }
 
     static double providerReliefInfluenceAtFootprintEdge(double interiorDistance, int blendRadius) {

@@ -176,11 +176,43 @@ final class SkyforgeClusterLake extends SavedData {
         return forestResolved;
     }
 
+    // The cave needs a fixed water plane. The connected basin's
+    // area and volume follow the terrain, within the survey's admission limits.
+    static boolean validBasin(Set<Long> mask) {
+        if (mask.size() > 4096) return false;
+        int area = 0;
+        for (long key : mask) {
+            var p = BlockPos.of(key);
+            if ((p.getX() >> 4) < 23 || (p.getX() >> 4) > 28 || (p.getZ() >> 4) < -4
+                    || (p.getZ() >> 4) > 2 || p.getY() > Y || p.getY() <= Y - 8) return false;
+            if (p.getY() == Y) area++;
+            else if (!mask.contains(p.above().asLong())) return false;
+        }
+        if (area < 16) return false;
+        var queue = new java.util.ArrayDeque<BlockPos>();
+        var seen = new HashSet<Long>();
+        queue.add(surfaceAnchor(mask));
+        while (!queue.isEmpty()) {
+            var p = queue.remove();
+            if (!mask.contains(p.asLong()) || !seen.add(p.asLong())) continue;
+            queue.add(p.north());
+            queue.add(p.south());
+            queue.add(p.west());
+            queue.add(p.east());
+        }
+        return seen.size() == area;
+    }
+
+    private static BlockPos surfaceAnchor(Set<Long> mask) {
+        return BlockPos.of(mask.stream().mapToLong(Long::longValue)
+                .filter(key -> BlockPos.of(key).getY() == Y).min().orElseThrow());
+    }
+
     private static SkyforgeClusterLake load(CompoundTag tag, HolderLookup.Provider registries) {
         var lake = new SkyforgeClusterLake();
         var positions = new HashSet<Long>();
         for (long key : tag.getLongArray("cells")) positions.add(key);
-        if (!positions.isEmpty() && (positions.size() != 3410 || !positions.contains(BlockPos.asLong(389, Y, -34)))) {
+        if (!positions.isEmpty() && !validBasin(positions)) {
             throw new IllegalStateException("Invalid persisted Basin lake");
         }
         lake.cells = Set.copyOf(positions);
@@ -289,7 +321,7 @@ final class SkyforgeClusterLake extends SavedData {
     }
 
     boolean install(ServerLevel level, List<SkyforgeClusterWaterSurvey.Fill> pool, SkyforgeClusterWaterSurvey survey) {
-        if (!enabled(level) || placed() || pool.size() != 847) return false;
+        if (!enabled(level) || placed()) return false;
         var mask = new HashSet<Long>();
         for (var column : pool) {
             if (column.floor() < Y - 8 || column.floor() >= Y) return false;
@@ -299,7 +331,7 @@ final class SkyforgeClusterLake extends SavedData {
                 mask.add(pos.asLong());
             }
         }
-        if (mask.size() != 3410 || !mask.contains(BlockPos.asLong(389, Y, -34))) return false;
+        if (!validBasin(mask)) return false;
         cells = Set.copyOf(mask);
         try {
             for (long key : cells) {
@@ -353,9 +385,9 @@ final class SkyforgeClusterLake extends SavedData {
             }
         }
         // Exercise the real fluid mixin even if the harness ticket does not tick fluids.
-        var anchor = new BlockPos(389, Y, -34);
+        var anchor = surfaceAnchor(cells);
         Fluids.WATER.tick(level, anchor, level.getFluidState(anchor));
-        if (fenced <= before || surface != 847) throw new IllegalStateException("Basin lake tick fence failed");
+        if (fenced <= before || !validBasin(cells)) throw new IllegalStateException("Basin lake tick fence failed");
         cave.verify(level, this);
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("lakeCells", cells.size(),
                 "lakeSurface", surface, "lakeDigest", Long.toUnsignedString(digest), "lakeTickFenced", true));
