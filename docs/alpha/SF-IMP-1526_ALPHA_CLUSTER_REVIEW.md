@@ -1,6 +1,6 @@
 # SF-IMP-1526 Alpha Cluster Review
 
-Use a fresh world for the surface comparison. Inspect Tableland, Spine and Lobed at X 784, 1176 and 1568 near Z 0. Look along gentle slopes for repeated narrow cuts and isolated holes, then check the transition to the rim and pool banks. The original Forest and Basin still use the previous projection.
+Use a fresh world. All five islands use continuous projection. Inspect Forest and Basin at X 0 and 392 near Z 0 for repeated scoring and exposed vertical stacks of grass. Check stream banks, lake containment and the cave entrance after the surface change.
 
 ## Launch
 

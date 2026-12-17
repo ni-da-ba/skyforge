@@ -82,8 +82,8 @@ verify_server_result() {
   grep -Fq 'selectedUpperBiome=biomesoplenty\:rocky_shrubland' "$result"
   if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
     grep -Fxq 'tectonicMorphologyPair=planned-MASSIF/BASIN-varied-elevation' "$result"
-    grep -E '^member[234]' "$result" | sort
-    for member in member2 member3 member4; do
+    grep -E '^(member[0-4]|clusterBiomeDigest|lake|forestLake|cave|forestFeeder|shrubland)' "$result" | sort
+    for member in member0 member1 member2 member3 member4; do
       if [[ "$result" == "$server_result" ]]; then
         grep -Eq "^${member}ComposedSamples=[1-9][0-9]*$" "$result"
         # Fixed five-member seed. Compare identical complete neighborhoods including chunk edges.
@@ -96,6 +96,7 @@ verify_server_result() {
           }
         done
       fi
+      if [[ "$member" == member0 || "$member" == member1 ]]; then continue; fi
       grep -Eq "^${member}Chunks=[1-9][0-9]*$" "$result"
       grep -Eq "^${member}SurfaceBiomeMatches=[1-9][0-9]*$" "$result"
       grep -Fxq "${member}SurfaceBiomeMismatches=0" "$result"

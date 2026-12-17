@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Cluster-wide surface rollout — 2026-12-16
+
+Apply the accepted continuous projection to every alpha member. Keep Forest free of early bank cuts. Treat grass as a cap and substitute dirt for buried grass in projected profiles and side skins. Check adjacent grass on both boots. The Basin remains anchored at Y 260 with a connected surface, continuous water columns, bounded depth and volume. Exact specimen counts belong in acceptance.
+
 ## Cluster surface scoring — 2026-12-16
 
 The first paired projection comparison on 82,823 columns found 710 legacy four-sided pits, zero after continuous projection and 38 after discrete bank cuts. Carry the fraction through erosion too and use the same weighted bed neighborhood for shoulder relief with a local cliff veto. Require final pits, grooves and peaks each below half their legacy pre-cut count per new member for this fixed specimen. This is a regression guard for scoring, not a universal natural-terrain criterion.

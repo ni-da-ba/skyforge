@@ -378,9 +378,9 @@ final class MinecraftNativeSurfaceTopAdapterTest {
         ResourceLocation grass = ResourceLocation.withDefaultNamespace("grass_block");
         for (int depth = 0; depth < 4; depth++) {
             assertEquals(
-                    grass,
+                    depth == 0 ? grass : SkyforgeMinecraftBlockPalette.DIRT,
                     profile.materialization().blockKeyAt(8, expectedTopY - depth, 8),
-                    "rejected falling surface and strata must use the stable regional surface instead of gray filler");
+                    "rejected falling strata must use dirt beneath the grass cap");
         }
         assertFalse(
                 ResourceLocation.withDefaultNamespace("gravel")
@@ -757,10 +757,10 @@ final class MinecraftNativeSurfaceTopAdapterTest {
                 grass,
                 profile.materialization().blockKeyAt(8, projectedTopY, 8),
                 "minority provider stone should follow the dominant stable provider surface material");
-        assertEquals(grass, profile.materialization().blockKeyAt(8, projectedTopY - 1, 8));
-        assertEquals(grass, profile.materialization().blockKeyAt(8, projectedTopY - 2, 8));
+        assertEquals(SkyforgeMinecraftBlockPalette.DIRT, profile.materialization().blockKeyAt(8, projectedTopY - 1, 8));
+        assertEquals(SkyforgeMinecraftBlockPalette.DIRT, profile.materialization().blockKeyAt(8, projectedTopY - 2, 8));
         assertEquals(
-                grass,
+                SkyforgeMinecraftBlockPalette.DIRT,
                 profile.materialization().blockKeyAt(8, projectedTopY - 3, 8),
                 "minority stone in the captured near-surface profile must not recreate a gray exposed wall");
     }

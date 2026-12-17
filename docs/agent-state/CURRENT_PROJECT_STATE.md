@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Cluster-wide surface rollout — 2026-12-16
+
+Owner accepted continuous composition on the three additional islands in #1580. Apply it to the whole alpha cluster and correct buried grass. Verify the coupled lake, cave, stream and persisted ecology before expanding the review.
+
 ## Cluster surface scoring — 2026-12-16
 
 Owner reports geometric grooves on all three added islands. Compare continuous cap composition against the previous projection on identical columns before expanding hydrology. Forest and Basin remain controls. Visual acceptance is pending.

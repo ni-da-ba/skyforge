@@ -917,6 +917,24 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         }
 
         void sample(LevelChunk chunk) {
+            // Check actual blocks on both boots, including pairs spanning section boundaries.
+            var grass = net.minecraft.world.level.block.Blocks.GRASS_BLOCK;
+            var cursor = new BlockPos.MutableBlockPos();
+            for (int i = 0; i < chunk.getSections().length; i++) {
+                var section = chunk.getSections()[i];
+                if (!section.maybeHas(state -> state.is(grass))) continue;
+                for (int y = 0; y < 16; y++) {
+                    for (int column = 0; column < 256; column++) {
+                        int x = column & 15, z = column >> 4;
+                        if (!section.getBlockState(x, y, z).is(grass)) continue;
+                        cursor.set(chunk.getPos().getMinBlockX() + x, chunk.getMinBuildHeight() + i * 16 + y + 1,
+                                chunk.getPos().getMinBlockZ() + z);
+                        if (chunk.getBlockState(cursor).is(grass)) {
+                            throw new IllegalStateException("Stacked grass at " + cursor);
+                        }
+                    }
+                }
+            }
             collectGround(chunk);
             SkyforgeNeoForge1211SurfaceStage.clusterGround(chunk.getPos())
                     .ifPresent(ground -> sampleLogBases(chunk, ground));
@@ -1000,6 +1018,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         void record(String island) {
             SkyforgeAutomatedAcceptanceHarness.record(heights.evidence(island));
             if (!REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId())) {
+                SkyforgeAutomatedAcceptanceHarness.record(SkyforgeSurfaceComparison.evidence("member" + owner.groupOrdinal(), groundByChunk));
                 SkyforgeAutomatedAcceptanceHarness.record(SkyforgeRuntimePerformanceMetrics.measure(
                         "cluster.waterSurvey", () -> water.evidence(island, this)));
                 SkyforgeAutomatedAcceptanceHarness.record(Map.of(
