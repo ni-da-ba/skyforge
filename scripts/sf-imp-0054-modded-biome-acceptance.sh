@@ -84,6 +84,9 @@ verify_server_result() {
     grep -Fxq 'tectonicMorphologyPair=planned-MASSIF/BASIN-varied-elevation' "$result"
     grep -E '^member[234]' "$result" | sort
     for member in member2 member3 member4; do
+      if [[ "$result" == "$server_result" ]]; then
+        grep -Eq "^${member}ComposedSamples=[1-9][0-9]*$" "$result"
+      fi
       grep -Eq "^${member}Chunks=[1-9][0-9]*$" "$result"
       grep -Eq "^${member}SurfaceBiomeMatches=[1-9][0-9]*$" "$result"
       grep -Fxq "${member}SurfaceBiomeMismatches=0" "$result"

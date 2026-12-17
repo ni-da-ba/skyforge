@@ -9,6 +9,7 @@ import net.minecraft.world.level.ChunkPos;
 
 /** Confirmed writes before decoration of a single-owner alpha review chunk. */
 final class SkyforgeClusterGround {
+    SkyforgeSurfaceComparison comparison;
     final SkyforgeClusterProviderCaveSurvey.Sample caveSample;
     private final SkyIslandWorldVolumeId owner;
     private final ChunkPos chunk;

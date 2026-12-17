@@ -1,5 +1,7 @@
 # SF-IMP-1526 Alpha Cluster Review
 
+Use a fresh world for the surface comparison. Inspect Tableland, Spine and Lobed at X 784, 1176 and 1568 near Z 0. Look along gentle slopes for repeated narrow cuts and isolated holes, then check the transition to the rim and pool banks. The original Forest and Basin still use the previous projection.
+
 ## Launch
 
 From the `skyforge-alpha-cluster` checkout, run:

@@ -635,6 +635,10 @@ public final class SkyforgeNeoForge1211ChunkAdapter {
         return (int) floored;
     }
 
+    double upperBoundary(SkyIslandWorldVolumeId owner, int x, int z) {
+        return requireInterpreter(owner).upperSurfaceHeight(x, z);
+    }
+
     private SkyIslandTerrainInterpreter requireInterpreter(SkyIslandWorldVolumeId volumeId) {
         SkyIslandTerrainInterpreter interpreter = interpretersByVolumeId.get(volumeId);
         if (interpreter == null) {

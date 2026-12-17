@@ -95,6 +95,8 @@ public final class SkyforgeNeoForge1211SurfaceStage {
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.realize.materialize", stageStart);
         Map<Long, SkyIslandWorldVolumeId> providerWriteClaims = Map.of();
         int[] referenceTops = binding.clusterGround() == null ? null : new int[256];
+        var comparison = referenceTops != null && SkyforgeAutomatedAcceptanceHarness.enabled()
+                ? new SkyforgeSurfaceComparison() : null;
         if (referenceTops != null) java.util.Arrays.fill(referenceTops, Integer.MIN_VALUE);
         stageStart = SkyforgeRuntimePerformanceMetrics.start();
         if (binding.nativeSurfaceTopAdapter().isPresent()) {
@@ -105,7 +107,7 @@ public final class SkyforgeNeoForge1211SurfaceStage {
                         materialization,
                         binding.adapter(),
                         binding.clusterGround() == null ? null
-                                : SkyforgeNeoForge1211DevRuntime.catalog().volumes().get(1).id(), referenceTops);
+                                : SkyforgeNeoForge1211DevRuntime.catalog().volumes().get(1).id(), referenceTops, comparison);
                 materialization = profile.materialization();
                 providerWriteClaims = profile.providerWriteClaims();
             } else {
@@ -148,6 +150,7 @@ public final class SkyforgeNeoForge1211SurfaceStage {
             }
             var ground = new SkyforgeClusterGround(candidates.getFirst().id(), materialization, result, written,
                     nativeSurfaceSnapshot, referenceTops);
+            ground.comparison = comparison;
             binding.clusterGround().put(chunk.getPos().toLong(), ground);
         }
         applyHydrology(chunk, binding);
