@@ -23,7 +23,7 @@ For the valley pass look across Shrubland at eye level. Check the transition fro
 wet gravel or sediment to vegetated slopes, especially stepped cuts, exposed walls
 and unsupported vegetation. Forest keeps the previous profile.
 
-For the depth pass follow Shrubland from `/tp @s 422 290 -63 0 90` toward
+For the formation pass follow Shrubland from `/tp @s 422 290 -61 0 90` toward
 `/tp @s 400 280 -33 0 90`. Inspect below the waterline for planted deeper
 sections, shallow margins and abrupt cuts. Compare Forest at `/tp @s -87 280 -15 0 90`.
 

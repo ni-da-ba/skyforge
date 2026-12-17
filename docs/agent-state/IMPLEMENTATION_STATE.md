@@ -2,6 +2,8 @@
 
 ## Early water integration — 2026-12-16
 
+Derive rigid cave translation from pre-erosion relief. Validate shells, ownership and vegetation against finished terrain. The first coupled trial failed cave component validation. With the reference surface separated, the original cave digests returned. The new cap moves the stored biome boundary and stream footprint. Keep the previous Forest, lake and cave controls.
+
 Carry density-stage water depth and bed elevation across the provider height halo. In the alpha Basin only, soften mixed wet/dry shoulders before claims, strata and block writes. Limit cuts to five blocks, taper at the footprint edge and retain clearance above the lake and cap floor. Keep physical pool and channel checks downstream. Native wet margins can include lakes and oceans. This trial does not assign river identities.
 
 ## Valley shoulders — 2026-12-15

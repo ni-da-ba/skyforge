@@ -499,7 +499,8 @@ final class MinecraftNativeSurfaceSnapshot {
         generator.fillFromNoise(blender, randomState, structureManager, providerChunk).join();
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.fillFromNoise", stageStart);
         var sample = SkyforgeClusterProviderCaveSurvey.observe(providerChunk, generator);
-        var tile = captureProviderSurfaceHeights(providerChunk);
+        var tile = Boolean.getBoolean(SkyforgeNeoForge1211DevRuntime.ALPHA_CLUSTER_REVIEW_PROPERTY)
+                ? captureProviderSurfaceHeights(providerChunk) : new int[SAMPLE_COUNT];
         stageStart = SkyforgeRuntimePerformanceMetrics.start();
         generator.buildSurface(level, structureManager, randomState, providerChunk);
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.buildSurface", stageStart);
@@ -550,7 +551,7 @@ final class MinecraftNativeSurfaceSnapshot {
                         : "terrain.providerSnapshot.heightTileCacheHits",
                 1);
         int index = (worldX & 15) + CHUNK_WIDTH * (worldZ & 15);
-        hydro[haloIndex] = heights[index + SAMPLE_COUNT];
+        hydro[haloIndex] = heights.length > SAMPLE_COUNT ? heights[index + SAMPLE_COUNT] : Integer.MIN_VALUE;
         return heights[index];
     }
 
@@ -573,7 +574,8 @@ final class MinecraftNativeSurfaceSnapshot {
     }
 
     private static int[] captureProviderSurfaceHeights(ChunkAccess chunk) {
-        int[] heights = new int[SAMPLE_COUNT * 2];
+        boolean includeWater = Boolean.getBoolean(SkyforgeNeoForge1211DevRuntime.ALPHA_CLUSTER_REVIEW_PROPERTY);
+        int[] heights = new int[includeWater ? SAMPLE_COUNT * 2 : SAMPLE_COUNT];
         Arrays.fill(heights, Integer.MIN_VALUE);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int maximumY = chunk.getMinBuildHeight() + chunk.getHeight() - 1;
@@ -586,6 +588,7 @@ final class MinecraftNativeSurfaceSnapshot {
                     if (!state.isAir() && state.getFluidState().isEmpty()) {
                         int index = index(localX, localZ);
                         heights[index] = worldY;
+                        if (!includeWater) break;
                         int depth = 0;
                         while (depth < 255 && worldY + depth < maximumY
                                 && chunk.getBlockState(cursor.set(worldX, worldY + depth + 1, worldZ))

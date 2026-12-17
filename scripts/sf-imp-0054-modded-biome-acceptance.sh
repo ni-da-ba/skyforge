@@ -82,7 +82,8 @@ verify_server_result() {
   grep -Fq 'selectedUpperBiome=biomesoplenty\:rocky_shrubland' "$result"
   if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
     grep -Fxq 'tectonicMorphologyPair=planned-MASSIF/BASIN-varied-elevation' "$result"
-    grep -Fxq 'clusterBiomeDigest=16969913353869300424' "$result"
+    # Earlier shoulder shaping moves the island/sky boundary with the physical cap.
+    grep -Fxq 'clusterBiomeDigest=6452936457690638077' "$result"
     grep -Fxq 'lakeCells=3410' "$result"
     grep -Fxq 'lakeSurface=847' "$result"
     grep -Fxq 'lakeTickFenced=true' "$result"
@@ -199,13 +200,15 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   grep -Eq '^(forest|shrubland)NativeWidening=[1-9][0-9]*$' "$server_result"
   grep -Eq '^shrublandFeederSubmerged=[1-9][0-9]*$' "$server_result"
   grep -Eq '^shrublandFeederPlants=[1-9][0-9]*$' "$server_result"
-  # Preserve the widened Forest control and the Shrubland footprint from #1575.
+  # Preserve Forest and require the reshaped Basin to retain a native corridor.
   grep -Fxq 'forestFeederDigest=11081429330306175209' "$server_result"
-  grep -Fxq 'shrublandFeederColumns=171' "$server_result"
+  grep -Fxq 'shrublandFeederColumns=193' "$server_result"
+  grep -Fxq 'shrublandNativeSpine=53' "$server_result"
+  grep -Fxq 'shrublandRouteLength=54' "$server_result"
   grep -E '^(valley|shrublandValley|forestValley)' "$server_result" | sort
   grep -E '^perf\.cluster\.formationCut\.' "$server_result" | sort
   grep -Eq '^perf\.cluster\.formationCut\.samples=[1-9][0-9]*$' "$server_result"
-  grep -Fxq 'shrublandFeederDigest=2718675648465423789' "$server_result"
+  grep -Fxq 'shrublandFeederDigest=13984687522833895625' "$server_result"
   grep -Fxq 'forestValleyColumns=0' "$server_result"
   grep -Eq '^shrublandValleyColumns=[1-9][0-9]+$' "$server_result"
   for member in forest shrubland; do
