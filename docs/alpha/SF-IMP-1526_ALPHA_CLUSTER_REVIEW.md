@@ -15,11 +15,15 @@ the other island to compare the Forest member.
 
 ## What this review is checking
 
+For the early water pass, inspect the approach to the Shrubland stream from above
+and from the bank. Look for broader hollows, sudden ledges, chunk seams and
+vegetation placement along the shoulders. Forest remains a control.
+
 For the valley pass look across Shrubland at eye level. Check the transition from
 wet gravel or sediment to vegetated slopes, especially stepped cuts, exposed walls
 and unsupported vegetation. Forest keeps the previous profile.
 
-For the depth pass follow Shrubland from `/tp @s 422 290 -63 0 90` toward
+For the formation pass follow Shrubland from `/tp @s 422 290 -61 0 90` toward
 `/tp @s 400 280 -33 0 90`. Inspect below the waterline for planted deeper
 sections, shallow margins and abrupt cuts. Compare Forest at `/tp @s -87 280 -15 0 90`.
 

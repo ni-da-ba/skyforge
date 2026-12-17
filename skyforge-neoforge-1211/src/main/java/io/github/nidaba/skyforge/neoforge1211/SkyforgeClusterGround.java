@@ -18,6 +18,7 @@ final class SkyforgeClusterGround {
     private final int[] nativeTops = new int[256];
     private final net.minecraft.resources.ResourceLocation[] sediments = new net.minecraft.resources.ResourceLocation[256];
     private final int[] tops = new int[256];
+    private final int[] referenceTops;
     private final QuartSupport[] support = new QuartSupport[16];
 
     static final class QuartSupport {
@@ -42,6 +43,13 @@ final class SkyforgeClusterGround {
 
     SkyforgeClusterGround(SkyIslandWorldVolumeId owner, MinecraftChunkMaterialization terrain,
             MinecraftChunkWriteResult result, BitSet written, Optional<MinecraftNativeSurfaceSnapshot> provider) {
+        this(owner, terrain, result, written, provider, null);
+    }
+
+    SkyforgeClusterGround(SkyIslandWorldVolumeId owner, MinecraftChunkMaterialization terrain,
+            MinecraftChunkWriteResult result, BitSet written, Optional<MinecraftNativeSurfaceSnapshot> provider,
+            int[] referenceTops) {
+        this.referenceTops = referenceTops;
         if (terrain.candidateVolumeReferences() != 1 || result.candidateVolumeReferences() != 1) {
             throw new IllegalArgumentException("cluster ground requires a single terrain owner");
         }
@@ -92,6 +100,13 @@ final class SkyforgeClusterGround {
         int column = (p.getX() & 15) + 16 * (p.getZ() & 15);
         if (!owns(owner, p)) throw new IllegalStateException("Unowned valley floor " + p);
         tops[column] = p.getY();
+    }
+
+    // The rigid cave translation uses relief before stream erosion. Ownership
+    // and shell checks must still consult actual written solids and lowered tops.
+    int caveDatum(int column, int actual) {
+        return referenceTops == null || referenceTops[column] == Integer.MIN_VALUE
+                ? actual : referenceTops[column];
     }
 
     boolean owns(SkyIslandWorldVolumeId expected, BlockPos pos) {

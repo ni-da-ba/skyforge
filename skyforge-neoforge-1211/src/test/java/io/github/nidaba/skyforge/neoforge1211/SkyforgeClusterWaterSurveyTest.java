@@ -11,6 +11,21 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterWaterSurveyTest {
     @Test
+    void earlyFormationNeedsBothBanksAndWaterAndPreservesCapRimAndLake() {
+        int[] tile = new int[225];
+        java.util.Arrays.fill(tile, 62 << 8);
+        assertEquals(0, SkyforgeClusterFormation.cut(tile, 112, 15, 280, 230, 1));
+        java.util.Arrays.fill(tile, (60 << 8) | 3);
+        assertEquals(0, SkyforgeClusterFormation.cut(tile, 112, 15, 280, 230, 1));
+        for (int i = 0; i < tile.length; i++) if (i % 15 >= 7) tile[i] = 63 << 8;
+        assertEquals(5, SkyforgeClusterFormation.cut(tile, 112, 15, 280, 230, 1));
+        assertEquals(0, SkyforgeClusterFormation.cut(tile, 112, 15, 280, 230, 0));
+        assertEquals(0, SkyforgeClusterFormation.cut(tile, 112, 15, 264, 230, 1));
+        assertEquals(1, SkyforgeClusterFormation.cut(tile, 112, 15, 280, 274, 1));
+        tile[112] = 74 << 8;
+        assertEquals(0, SkyforgeClusterFormation.cut(tile, 112, 15, 280, 230, 1));
+    }
+    @Test
     void valleyFollowsLocalDatumPreservesNativeCliffsAndFadesOut() {
         for (int y : new int[]{-8, 260, 370}) {
             assertEquals(y + 1, SkyforgeClusterValley.target(y + 4, y, -3, 1));
