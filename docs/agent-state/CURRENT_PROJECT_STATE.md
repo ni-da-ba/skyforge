@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Five-member cluster — 2026-12-16
+
+Owner found the early hydrology pass promising. Preserve the reviewed pair and compare Tableland, Spine and Lobed members under the same terrain and ecology stack. Record dry outcomes and evaluate generalization ahead of further tuning.
+
 ## Early water integration — 2026-12-16
 
 Owner observed promising but subtle #1577 valley shaping. Test provider water during Shrubland cap projection with Forest retained as the reference.

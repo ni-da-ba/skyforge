@@ -156,6 +156,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
 
     static synchronized void resetClusterWorld() {
         protectedTrunks.clear();
+        satellites.clear();
         scannedProofChunks.clear();
         reviewBiomeChunksPending.clear();
         reviewCatchup.clear();
@@ -235,6 +236,10 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
 
             Set<Long> islandChunkKeys = allProofChunkKeys();
+            for (var s : satellites) {
+                s.pending.addAll(s.keys);
+                islandChunkKeys.addAll(s.keys);
+            }
             if (SkyforgeAutomatedAcceptanceHarness.serverMode()) {
                 Set<Long> warmupChunkKeys = new LinkedHashSet<>(islandChunkKeys);
                 addWarmupMargin(warmupChunkKeys, islandChunkKeys, 2);
@@ -244,7 +249,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             level.setDefaultSpawnPos(providerReviewSpawn, 0.0F);
             providerWarmupPrepared = true;
             if (alphaClusterReview() && !REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId())) {
-                reviewCatchup.addAll(islandChunkKeys);
+                reviewCatchup.addAll(allProofChunkKeys());
             } else if (!SkyforgeAutomatedAcceptanceHarness.serverMode()) {
                 reconcileLoadedInteractiveReviewChunks(level, islandChunkKeys, Integer.MAX_VALUE);
             }
@@ -288,6 +293,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         if (level != null) {
             reconcileLoadedInteractiveReviewChunks(level, reviewCatchup, REVIEW_CHUNKS_PER_TICK);
             serviceLoadedReviewBiomeChunks(level, REVIEW_CHUNKS_PER_TICK);
+            serviceSatellites(level);
         }
     }
 
@@ -465,6 +471,110 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         }
     }
 
+    private static final List<Satellite> satellites = new ArrayList<>();
+
+    private static final class Satellite {
+        final SkyIslandWorldVolume volume;
+        final ResourceKey<Biome> biome;
+        final Set<Long> keys = new LinkedHashSet<>();
+        final Set<Long> pending = new LinkedHashSet<>();
+        final String label;
+        SkyforgeClusterWaterSurvey.Search search;
+        boolean resolved;
+
+        Satellite(SkyIslandWorldVolume volume, ResourceKey<Biome> biome) {
+            this.volume = volume;
+            this.biome = biome;
+            this.label = "member" + volume.id().groupOrdinal();
+        }
+
+        boolean waterReady(ServerLevel level) {
+            if (resolved) return true;
+            if (!SkyforgeClusterLake.enabled(level)) return resolved = true;
+            var lake = SkyforgeClusterLake.data(level);
+            if (lake.resolved(label)) return resolved = true;
+            if (search != null && !search.ready()) return false;
+            var descriptor = volume.compiledVolume().descriptor();
+            int cx = (int) Math.floor(descriptor.centerX()) >> 4;
+            int cz = (int) Math.floor(descriptor.centerZ()) >> 4;
+            var audit = new SurfaceBiomeAudit(volume.id(), biome);
+            for (long key : keys) {
+                int x = ChunkPos.getX(key), z = ChunkPos.getZ(key);
+                if (Math.abs(x - cx) > 4 || Math.abs(z - cz) > 4) continue;
+                var chunk = level.getChunkSource().getChunkNow(x, z);
+                if (chunk == null) return false;
+                if (SkyforgeNeoForge1211SurfaceStage.clusterGround(chunk.getPos()).isEmpty()) return resolved = true;
+                audit.collectGround(chunk);
+            }
+            if (search == null) {
+                search = new SkyforgeClusterWaterSurvey.Search(audit.water);
+                return false;
+            }
+            var choice = audit.water.finish(search, audit);
+            search = null;
+            lake.installMember(level, volume, label, choice, audit.water);
+            return resolved = true;
+        }
+    }
+
+    private static boolean serviceSatellites(ServerLevel level) {
+        int budget = REVIEW_CHUNKS_PER_TICK;
+        for (var s : satellites) {
+            if (s.pending.isEmpty() || !s.waterReady(level)) continue;
+            var it = s.pending.iterator();
+            while (it.hasNext()) {
+                var pos = new ChunkPos(it.next());
+                var chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
+                if (chunk == null || !loadedFeatureMargin(level, pos)) continue;
+                if (SkyforgeNeoForge1211SurfaceStage.clusterGround(pos).isPresent()) {
+                    SkyforgeExactVolumeBiomeResolver resolver = (id, x, y, z) -> {
+                        if (!id.equals(s.volume.id())) throw new IllegalArgumentException("Cross-island feature");
+                        return s.biome;
+                    };
+                    var plan = SkyforgeNativeSurfacePopulationPlan.surfaceEcology(s.volume.id(), resolver,
+                            MAXIMUM_ATTACHMENT_DEPTH);
+                    var result = surfaceEcologyCoordinator.populate(level, level.getChunkSource().getGenerator(), plan, pos);
+                    if (result.phases().isEmpty() || !result.phases().get(0).nativeResult().biomeKey().equals(s.biome)) {
+                        throw new IllegalStateException("Missing " + s.label + " ecology at " + pos);
+                    }
+                    persistReviewBiome(level, chunk, s.volume, resolver);
+                }
+                it.remove();
+                if (--budget == 0) return false;
+            }
+        }
+        return satellites.stream().allMatch(s -> s.pending.isEmpty());
+    }
+
+    private static void verifySatellites(ServerLevel level) {
+        for (var s : satellites) {
+            var audit = new SurfaceBiomeAudit(s.volume.id(), s.biome);
+            int logs = 0;
+            long digest = 0xcbf29ce484222325L;
+            for (long key : s.keys.stream().sorted().toList()) {
+                var chunk = Objects.requireNonNull(level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key)));
+                audit.sample(chunk);
+                logs += scanClusterVegetation(chunk).logBlocks();
+                digest = (digest ^ key) * 0x100000001b3L;
+                for (var section : chunk.getSections()) {
+                    for (int cell = 0; cell < 64; cell++) {
+                        var biome = section.getNoiseBiome(cell & 3, cell >> 4, (cell >> 2) & 3);
+                        digest = (digest ^ biome.unwrapKey().orElseThrow().location().toString().hashCode()) * 0x100000001b3L;
+                    }
+                }
+            }
+            SkyforgeAutomatedAcceptanceHarness.record(audit.heights.evidence(s.label));
+            if (!REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId())) {
+                SkyforgeAutomatedAcceptanceHarness.record(audit.water.evidence(s.label));
+            }
+            SkyforgeClusterLake.data(level).verifyMember(level, s.label);
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of(s.label + "Chunks", s.keys.size(),
+                    s.label + "Logs", logs, s.label + "Biome", s.biome.location(),
+                    s.label + "Height", s.volume.compiledVolume().descriptor().suspensionElevation(),
+                    s.label + "Digest", Long.toUnsignedString(digest)));
+        }
+    }
+
     private static void persistReviewBiome(
             ServerLevel level,
             LevelChunk chunk,
@@ -504,6 +614,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             if (alphaClusterReview()) {
                 verifyProtectedTrunks(event.getServer().overworld());
                 SkyforgeClusterLake.data(event.getServer().overworld()).verify(event.getServer().overworld());
+                verifySatellites(event.getServer().overworld());
             }
             completePersistedReopenAcceptance(event.getServer().overworld());
             return;
@@ -530,9 +641,12 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             if (!reviewBiomeChunksPending.isEmpty()) {
                 return;
             }
-            if (presentedReviewBiomeChunks.size() != allProofChunkKeys().size()) {
+            if (!serviceSatellites(event.getServer().overworld())) return;
+            if (presentedReviewBiomeChunks.size() != allProofChunkKeys().size()
+                    + satellites.stream().mapToInt(s -> s.keys.size()).sum()) {
                 throw new IllegalStateException("Incomplete alpha cluster biome presentation");
             }
+            verifySatellites(event.getServer().overworld());
         }
         int exteriorNonAirBlocks = countExteriorWitnessNonAirBlocks(event.getServer().overworld());
         if (exteriorNonAirBlocks != 0) {
@@ -982,7 +1096,10 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     .sorted()
                     .toList();
             List<ProviderBiomePreflightPoint> points = new ArrayList<>();
-            for (SkyIslandWorldVolume volume : volumes) {
+            var members = alphaClusterReview() ? SkyforgeNeoForge1211DevRuntime.catalog().volumes() : volumes;
+            var biomes = List.of(Biomes.PLAINS, Biomes.TAIGA, Biomes.BIRCH_FOREST);
+            for (int i = 2; i < members.size(); i++) satellites.add(new Satellite(members.get(i), biomes.get(i - 2)));
+            for (SkyIslandWorldVolume volume : members) {
                 WorldBounds bounds = volume.bounds();
                 int minimumX = (int) Math.ceil(bounds.minimumX());
                 int maximumX = (int) Math.floor(bounds.maximumX());
@@ -1025,6 +1142,10 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
             int surfaceY = surface.orElseThrow().height();
             long chunkKey = new ChunkPos(point.worldX() >> 4, point.worldZ() >> 4).toLong();
+            if (alphaClusterReview() && point.volume().id().groupOrdinal() >= 2) {
+                satellites.get(point.volume().id().groupOrdinal() - 2).keys.add(chunkKey);
+                continue;
+            }
             if (point.providerIsland()) {
                 providerProofChunkKeys.add(chunkKey);
                 islandBiomeFieldChunkKeys.add(chunkKey);
@@ -1526,7 +1647,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
 
     static SkyIslandWorldCatalog catalog() {
         if (alphaClusterReview()) {
-            return SkyforgeNeoForge1211DevRuntime.catalog();
+            return PairControls.CATALOG;
         }
         if (Boolean.getBoolean(TECTONIC_COMBINED_REVIEW_PROPERTY)) {
             SkyIslandWorldCatalog terrainCatalog = SkyforgeNeoForge1211DevRuntime.catalog();
@@ -1553,6 +1674,12 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
 
     private static boolean alphaClusterReview() {
         return Boolean.getBoolean(ALPHA_CLUSTER_REVIEW_PROPERTY);
+    }
+
+    // Preserve the original paired acceptance and its fixed sampling order.
+    private static final class PairControls {
+        private static final SkyIslandWorldCatalog ALL = SkyforgeNeoForge1211DevRuntime.catalog();
+        static final SkyIslandWorldCatalog CATALOG = new SkyIslandWorldCatalog(ALL.rootSeed(), ALL.volumes().subList(0, 2));
     }
 
     private static SkyforgeNeoForge1211ChunkAdapter adapter() {

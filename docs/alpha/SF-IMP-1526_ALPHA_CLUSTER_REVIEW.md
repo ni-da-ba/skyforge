@@ -11,7 +11,9 @@ From the `skyforge-alpha-cluster` checkout, run:
 Create a **new** world with seed `592850352`, Creative mode and commands enabled. Select
 **Skyforge Development (SF-IMP-0043)** as its world type. The run uses the pinned
 Tectonic and Biomes O' Plenty review stack. Spawn is placed on the Rocky Shrubland member. Fly toward
-the other island to compare the Forest member.
+the west to compare the Forest member. Three more islands lie east along Z=0.
+Visit Tableland at X=784, Spine at X=1176 and Lobed at X=1568. Fly near the
+center of each to load the survey window before judging vegetation and water.
 
 ## What this review is checking
 
@@ -38,7 +40,7 @@ Follow each feeder uphill. Compare wider shallows with narrow drops, look for po
 seagrass underwater, and inspect mixed sediment, coarse dirt and groups of cane,
 and joins at the lake. Look for abrupt cuts, hovering water or vegetation obstructing the brook.
 
-- Two islands are placed side by side by the Skyforge archipelago/group planners and carry stable
+- Five islands are placed side by side by the Skyforge archipelago/group planners and carry stable
   group/member identities.
 - Massif and Basin members have visibly different suspension elevations while retaining clear void
   separation.

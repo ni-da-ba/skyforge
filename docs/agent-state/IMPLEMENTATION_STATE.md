@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Five-member cluster — 2026-12-16
+
+Keep the original two-member controls and extend their planner arc to five. Use per-member elevation limits for early formation on the additional islands. Survey a nine-chunk-wide central window before vegetation and retain at most one closed provider-backed pool per new island. Check stored biome coverage, water and vegetation across reopen. Streams and cave placement remain confined to the original pair. Multi-seed tests cover planning only.
+
 ## Early water integration — 2026-12-16
 
 Derive rigid cave translation from pre-erosion relief. Validate shells, ownership and vegetation against finished terrain. The first coupled trial failed cave component validation. With the reference surface separated, the original cave digests returned. The new cap moves the stored biome boundary and stream footprint. Keep the previous Forest, lake and cave controls.

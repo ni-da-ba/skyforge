@@ -82,6 +82,13 @@ verify_server_result() {
   grep -Fq 'selectedUpperBiome=biomesoplenty\:rocky_shrubland' "$result"
   if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
     grep -Fxq 'tectonicMorphologyPair=planned-MASSIF/BASIN-varied-elevation' "$result"
+    grep -E '^member[234]' "$result" | sort
+    for member in member2 member3 member4; do
+      grep -Eq "^${member}Chunks=[1-9][0-9]*$" "$result"
+      grep -Eq "^${member}SurfaceBiomeMatches=[1-9][0-9]*$" "$result"
+      grep -Fxq "${member}SurfaceBiomeMismatches=0" "$result"
+      grep -Eq "^${member}Water=[0-9]+$" "$result"
+    done
     # Earlier shoulder shaping moves the island/sky boundary with the physical cap.
     grep -Fxq 'clusterBiomeDigest=6452936457690638077' "$result"
     grep -Fxq 'lakeCells=3410' "$result"
@@ -246,6 +253,7 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   grep -Eq '^upperLogChunks=[1-9][0-9]*$' "$reopen_result"
 fi
 stable_fields='^(protectedTrunkCells|lowerIslandVolume|upperIslandVolume|forestSurfaceChunks|providerSurfaceChunks|clusterBiomeDigest|lakeDigest|forestLake[A-Za-z]+|shore[A-Za-z]+|(forest|shrubland)(Feeder|Valley)[A-Za-z]+|cave[A-Za-z]+)='
+stable_fields="$stable_fields|^member[234](Digest|Logs|Biome|Height|Chunks|Water|WaterDigest|Anchor|Bed[A-Za-z]+)="
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)
 grep -Eq '^generationReapplied=false$' "$reopen_result"

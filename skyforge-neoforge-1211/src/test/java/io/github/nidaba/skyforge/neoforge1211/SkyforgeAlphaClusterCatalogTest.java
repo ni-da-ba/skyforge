@@ -10,6 +10,23 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeAlphaClusterCatalogTest {
     @Test
+    void expansionPreservesThePairAndSeparatesAllFiveMembersAcrossSeeds() {
+        for (long seed : new long[]{0x534b59464f524745L, 1, 42, -17}) {
+            var pair = SkyforgeAlphaClusterCatalog.compile(seed);
+            var expanded = SkyforgeAlphaClusterCatalog.expanded(seed);
+            assertEquals(5, expanded.volumeCount());
+            for (int i = 0; i < 5; i++) {
+                var v = expanded.volumes().get(i);
+                assertEquals(i * 392.0, v.compiledVolume().descriptor().centerX(), 1e-9);
+                if (i < 2) {
+                    assertEquals(pair.volumes().get(i).id(), v.id());
+                    assertEquals(pair.volumes().get(i).bounds(), v.bounds());
+                }
+                if (i > 0) assertTrue(expanded.volumes().get(i - 1).bounds().maximumX() < v.bounds().minimumX());
+            }
+        }
+    }
+    @Test
     void compilesARepeatableHierarchicalMassifBasinClusterWithAnAdmittedOriginSpawn() {
         var first = SkyforgeAlphaClusterCatalog.compile(0x534b59464f524745L);
         var repeated = SkyforgeAlphaClusterCatalog.compile(0x534b59464f524745L);
