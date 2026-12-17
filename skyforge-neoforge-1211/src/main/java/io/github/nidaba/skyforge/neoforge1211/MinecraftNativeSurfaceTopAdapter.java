@@ -63,14 +63,14 @@ public final class MinecraftNativeSurfaceTopAdapter {
             MinecraftNativeSurfaceSnapshot snapshot,
             MinecraftChunkMaterialization materialization,
             SkyforgeNeoForge1211ChunkAdapter adapter) {
-        return adaptTerrainProfile(snapshot, materialization, adapter, null);
+        return adaptTerrainProfile(snapshot, materialization, adapter, null, null);
     }
 
     TerrainProfileAdaptation adaptTerrainProfile(
             MinecraftNativeSurfaceSnapshot snapshot,
             MinecraftChunkMaterialization materialization,
             SkyforgeNeoForge1211ChunkAdapter adapter,
-            SkyIslandWorldVolumeId hydrologyOwner) {
+            SkyIslandWorldVolumeId hydrologyOwner, int[] referenceTops) {
         Objects.requireNonNull(snapshot, "snapshot");
         Objects.requireNonNull(materialization, "materialization");
         Objects.requireNonNull(adapter, "adapter");
@@ -172,6 +172,7 @@ public final class MinecraftNativeSurfaceTopAdapter {
                         (long) minimumAllowedY,
                         Math.min((long) maximumAllowedY, desiredY));
                 if (ownerId.equals(hydrologyOwner)) {
+                    referenceTops[surfaceIndex] = targetTopY;
                     int cut = snapshot.formationCut(localX, localZ, targetTopY, minimumAllowedY, providerInfluence);
                     targetTopY -= cut;
                     projectedProviderRelief -= cut;

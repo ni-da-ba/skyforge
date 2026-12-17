@@ -448,7 +448,9 @@ final class SkyforgeClusterCave {
         var retained = new HashSet<>(parts.best);
         retained.addAll(parts.passage);
         if (parts.count > 2 || parts.overlap == 0 || route.span() < 4 || !retained.equals(baseline)) {
-            throw new IllegalStateException("Invalid Basin components=" + parts.count + ", route=" + route);
+            throw new IllegalStateException("Invalid Basin components=" + parts.count + ", route=" + route
+                    + ", overlap=" + parts.overlap + ", retained=" + retained.size() + "/" + baseline.size()
+                    + ", shift=" + providerShift);
         }
         long digest = 0xcbf29ce484222325L;
         long control = digest;

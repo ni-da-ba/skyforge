@@ -145,7 +145,7 @@ final class SkyforgeClusterProviderCaveSurvey {
                 if (sample.roof[i] == Integer.MIN_VALUE) continue;
                 var top = ground.firstFree(owner, pos.getMinBlockX() + (i & 15), pos.getMinBlockZ() + (i >> 4),
                         level.getMinBuildHeight(), level.getHeight());
-                if (top.isPresent()) delta[count++] = top.getAsInt() - 1 - sample.roof[i];
+                if (top.isPresent()) delta[count++] = ground.caveDatum(i, top.getAsInt() - 1) - sample.roof[i];
             }
         }
         if (count == 0) return null;
