@@ -173,11 +173,13 @@ public final class MinecraftNativeSurfaceTopAdapter {
                         (long) minimumAllowedY,
                         Math.min((long) maximumAllowedY, desiredY));
                 if (hydrologyOwner != null && ownerId.groupOrdinal() > 0) {
+                    double boundary = Double.NaN; // Preserve the reviewed Basin's discrete cut.
                     if (ownerId.groupOrdinal() >= 2) {
                         int legacy = targetTopY;
                         double upper = adapter.upperBoundary(ownerId, worldX, worldZ);
-                        targetTopY = Math.clamp(composedTop(originalTopY, upper,
-                                filteredHeight - providerDatumY, providerInfluence), minimumAllowedY, maximumAllowedY);
+                        boundary = composedBoundary(originalTopY, upper, filteredHeight - providerDatumY, providerInfluence);
+                        targetTopY = Math.clamp((int) Math.ceil(boundary) - 1, minimumAllowedY, maximumAllowedY);
+                        if (Math.ceil(boundary) - 1 != targetTopY) boundary = targetTopY + 0.5;
                         projectedProviderRelief = (long) targetTopY - originalTopY;
                         if (comparison != null) comparison.record(surfaceIndex, originalTopY, legacy, targetTopY);
                     }
@@ -187,7 +189,8 @@ public final class MinecraftNativeSurfaceTopAdapter {
                     int datum = ownerId.equals(hydrologyOwner) ? SkyforgeClusterLake.Y
                             : (int) Math.round(SkyforgeNeoForge1211DevRuntime.catalog().volumes()
                                     .get(ownerId.groupOrdinal()).compiledVolume().descriptor().suspensionElevation());
-                    int cut = snapshot.formationCut(localX, localZ, targetTopY, minimumAllowedY, providerInfluence, datum);
+                    int cut = snapshot.formationCut(localX, localZ, targetTopY, minimumAllowedY, providerInfluence,
+                            datum, boundary);
                     targetTopY -= cut;
                     if (comparison != null) comparison.formed[surfaceIndex] = targetTopY;
                     projectedProviderRelief -= cut;
@@ -417,11 +420,11 @@ public final class MinecraftNativeSurfaceTopAdapter {
 
     // A solid sample must be strictly below the upper boundary. Keep its fractional
     // phase until after projection, without raising a density-limited column to the envelope.
-    static int composedTop(int original, double upper, double relief, double weight) {
+    static double composedBoundary(int original, double upper, double relief, double weight) {
         double limit = PROVIDER_RELIEF_CURVE_REFERENCE_BLOCKS;
         double offset = Math.clamp(relief, -limit, limit) * MAX_PROVIDER_SURFACE_RISE_BLOCKS / limit * weight;
-        if (Math.ceil(upper) - 1 != original) return original + (int) Math.round(offset);
-        return (int) Math.ceil(upper + offset) - 1;
+        if (Math.ceil(upper) - 1 != original) return original + 0.5 + offset;
+        return upper + offset;
     }
 
     static double providerReliefInfluenceAtFootprintEdge(double interiorDistance, int blendRadius) {

@@ -2,6 +2,8 @@
 
 ## Cluster surface scoring — 2026-12-16
 
+The first paired projection comparison on 82,823 columns found 710 legacy four-sided pits, zero after continuous projection and 38 after discrete bank cuts. Carry the fraction through erosion too and use the same weighted bed neighborhood for shoulder relief with a local cliff veto. Require final pits, grooves and peaks each below half their legacy pre-cut count per new member for this fixed specimen. This is a regression guard for scoring, not a universal natural-terrain criterion.
+
 In expanded cluster review only, combine the fractional upper boundary and filtered provider relief before discretization for members 2–4. Keep density-limited tops, footprint, vertical clamps and subsequent water cuts authoritative. Fresh acceptance compares authored, legacy projection, composed projection and formed heights across chunk boundaries. Pits have four higher cardinal neighbors, grooves have an opposing higher pair and peaks have an opposing lower pair. These counts include natural extrema. Reopen checks stored results independently.
 
 ## Five-member cluster — 2026-12-16

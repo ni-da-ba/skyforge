@@ -245,9 +245,9 @@ final class MinecraftNativeSurfaceSnapshot {
         return result;
     }
 
-    int formationCut(int x, int z, int top, int minimum, double influence, int datum) {
+    int formationCut(int x, int z, int top, int minimum, double influence, int datum, double boundary) {
         return formationHalo == null ? 0 : SkyforgeClusterFormation.cut(formationHalo,
-                profileHeightIndex(x, z), PROFILE_FILTER_WIDTH, top, minimum, influence, datum);
+                profileHeightIndex(x, z), PROFILE_FILTER_WIDTH, top, minimum, influence, datum, boundary);
     }
 
     /** Samples the complete filter window through one world-coordinate terrain source. */
