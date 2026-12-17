@@ -2,6 +2,8 @@
 
 ## Cluster-wide surface rollout — 2026-12-16
 
+Fresh server c6375837c retained the full passage, pool, shore and spring. The cave mouth moved to (343, 263, -5). Forest lake area grew from 320 to 372, with a 102-column feeder and 32 valley columns. Pin both feeder footprints exactly and retain the shared 96-column minimum. Basin area is 849 with a 187-column feeder.
+
 Select the tick probe from the connected lake instead of assuming a shoreline coordinate stays wet. Preserve the pre-rollout uncut height reference for rigid cave translation only. The smoothed and eroded terrain still controls actual shell, ownership and water checks.
 
 Apply the accepted continuous projection to every alpha member. Keep Forest free of early bank cuts. Treat grass as a cap and substitute dirt for buried grass in projected profiles and side skins. Check adjacent grass on both boots. The Basin remains anchored at Y 260 with a connected surface, continuous water columns, bounded depth and volume. Exact specimen counts belong in acceptance.

@@ -63,7 +63,7 @@ The fixed seed matters. Existing saves are not upgraded for this experiment.
 
 On the provider passage branch, the connection is selected from surface relief and
 the translated provider floor. The native under-lake pocket stays sealed. Wait for Basin vegetation, then use
-`/tp @s 343.5 262 -5.5 -90 10` to face east at the opening. The old hand-authored
+`/tp @s 343.5 263 -4.5 -90 10` to face east at the opening. The old hand-authored
 entrance in existing control saves remains at (344,264,-5). Enable night vision with
 `/effect give @s minecraft:night_vision 600 0 true`. Walk and jump down to (369,233,-24),
 then follow the provider passage toward the former low endpoint (392,228,-15).

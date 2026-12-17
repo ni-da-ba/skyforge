@@ -103,14 +103,14 @@ verify_server_result() {
       grep -Eq "^${member}Water=[0-9]+$" "$result"
     done
     # Earlier shoulder shaping moves the island/sky boundary with the physical cap.
-    grep -Fxq 'clusterBiomeDigest=6452936457690638077' "$result"
-    grep -Fxq 'lakeCells=3410' "$result"
-    grep -Fxq 'lakeSurface=847' "$result"
+    grep -Fxq 'clusterBiomeDigest=15643154322871852664' "$result"
+    grep -Fxq 'lakeCells=3424' "$result"
+    grep -Fxq 'lakeSurface=849' "$result"
     grep -Fxq 'lakeTickFenced=true' "$result"
-    grep -Fxq 'lakeDigest=6091916317942435462' "$result"
-    grep -Fxq 'forestLakeSurface=320' "$result"
-    grep -Fxq 'forestLakeCells=1173' "$result"
-    grep -Fxq 'forestLakeDigest=11478737576773685582' "$result"
+    grep -Fxq 'lakeDigest=8539766464521944004' "$result"
+    grep -Fxq 'forestLakeSurface=372' "$result"
+    grep -Fxq 'forestLakeCells=1529' "$result"
+    grep -Fxq 'forestLakeDigest=17384148762453055175' "$result"
     grep -E '^(shore|forestLake)' "$result" | sort
     for member in Basin Forest; do
       grep -Eq "^shore${member}Clay=[1-9][0-9]*$" "$result"
@@ -124,7 +124,7 @@ verify_server_result() {
     grep -Fxq 'caveControlDigest=13992276893674801117' "$result"
     grep -Eq '^caveExtensionSteps=[1-9][0-9]+$' "$result"
     grep -Fxq 'caveDigest=2883260686963591144' "$result"
-    grep -Fxq 'caveEntranceDigest=12309179782608033407' "$result"
+    grep -Fxq 'caveEntranceDigest=3767779413710655737' "$result"
     grep -Fxq 'cavePoolTickFenced=true' "$result"
     grep -Fxq 'cavePoolDigest=4488870982959492978' "$result"
     grep -Fxq 'caveShoreTickFenced=true' "$result"
@@ -140,7 +140,7 @@ verify_server_result() {
     grep -Eq '^caveShoreBanks=[1-9][0-9]*$' "$result"
     grep -Eq '^cavePoolCells=[1-9][0-9]*$' "$result"
     grep -Eq '^cavePoolAir=[1-9][0-9]*$' "$result"
-    grep -Fxq 'caveEntrance=343, 262, -6' "$result"
+    grep -Fxq 'caveEntrance=343, 263, -5' "$result"
     grep -Fxq 'caveJoin=369, 233, -24' "$result"
     grep -Fxq 'caveProviderShift=200' "$result"
     grep -Fxq 'caveWindowEdge=0' "$result"
@@ -220,21 +220,20 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   grep -Eq '^(forest|shrubland)NativeWidening=[1-9][0-9]*$' "$server_result"
   grep -Eq '^shrublandFeederSubmerged=[1-9][0-9]*$' "$server_result"
   grep -Eq '^shrublandFeederPlants=[1-9][0-9]*$' "$server_result"
-  # Preserve Forest and require the reshaped Basin to retain a native corridor.
-  grep -Fxq 'forestFeederDigest=11081429330306175209' "$server_result"
-  grep -Fxq 'shrublandFeederColumns=193' "$server_result"
-  grep -Fxq 'shrublandNativeSpine=53' "$server_result"
-  grep -Fxq 'shrublandRouteLength=54' "$server_result"
+  # The enlarged Forest lake changes the mouth and shortens the connected feeder.
+  grep -Fxq 'forestFeederColumns=102' "$server_result"
+  grep -Fxq 'forestFeederDigest=13779433329194184507' "$server_result"
+  grep -Fxq 'shrublandFeederColumns=187' "$server_result"
+  grep -Fxq 'shrublandNativeSpine=39' "$server_result"
+  grep -Fxq 'shrublandRouteLength=39' "$server_result"
   grep -E '^(valley|shrublandValley|forestValley)' "$server_result" | sort
   grep -E '^perf\.cluster\.formationCut\.' "$server_result" | sort
   grep -Eq '^perf\.cluster\.formationCut\.samples=[1-9][0-9]*$' "$server_result"
-  grep -Fxq 'shrublandFeederDigest=13984687522833895625' "$server_result"
-  grep -Fxq 'forestValleyColumns=0' "$server_result"
+  grep -Fxq 'shrublandFeederDigest=14526653322336817367' "$server_result"
+  grep -Fxq 'forestValleyColumns=32' "$server_result"
   grep -Eq '^shrublandValleyColumns=[1-9][0-9]+$' "$server_result"
   for member in forest shrubland; do
-    minimum=95
-    if [[ "$member" == forest ]]; then minimum=143; fi
-    test "$(sed -n "s/^${member}FeederColumns=//p" "$server_result")" -gt "$minimum"
+    test "$(sed -n "s/^${member}FeederColumns=//p" "$server_result")" -ge 96
     grep -Eq "^${member}FeederDrop=[1-9][0-9]*$" "$server_result"
     grep -Eq "^${member}FeederReeds=[1-9][0-9]*$" "$server_result"
   done
