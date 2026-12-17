@@ -2,6 +2,8 @@
 
 ## Cluster-wide surface rollout — 2026-12-16
 
+Select the tick probe from the connected lake instead of assuming a shoreline coordinate stays wet. Preserve the pre-rollout uncut height reference for rigid cave translation only. The smoothed and eroded terrain still controls actual shell, ownership and water checks.
+
 Apply the accepted continuous projection to every alpha member. Keep Forest free of early bank cuts. Treat grass as a cap and substitute dirt for buried grass in projected profiles and side skins. Check adjacent grass on both boots. The Basin remains anchored at Y 260 with a connected surface, continuous water columns, bounded depth and volume. Exact specimen counts belong in acceptance.
 
 ## Cluster surface scoring — 2026-12-16

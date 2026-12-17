@@ -180,7 +180,9 @@ public final class MinecraftNativeSurfaceTopAdapter {
                     if (Math.ceil(boundary) - 1 != targetTopY) boundary = targetTopY + 0.5;
                     projectedProviderRelief = (long) targetTopY - originalTopY;
                     if (comparison != null) comparison.record(surfaceIndex, originalTopY, legacy, targetTopY);
-                    referenceTops[surfaceIndex] = targetTopY;
+                    // Keep the rigid provider cave translation independent of surface
+                    // quantization. Only the cave survey reads this reference grid.
+                    referenceTops[surfaceIndex] = legacy;
                     // Only the reference Basin has a fixed lake/cave contract.
                     // Other islands use their own suspension plane as a cut limit.
                     int datum = ownerId.equals(hydrologyOwner) ? SkyforgeClusterLake.Y
