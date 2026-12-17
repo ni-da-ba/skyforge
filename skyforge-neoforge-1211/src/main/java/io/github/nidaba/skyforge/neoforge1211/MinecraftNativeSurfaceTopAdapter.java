@@ -171,9 +171,14 @@ public final class MinecraftNativeSurfaceTopAdapter {
                 int targetTopY = (int) Math.max(
                         (long) minimumAllowedY,
                         Math.min((long) maximumAllowedY, desiredY));
-                if (ownerId.equals(hydrologyOwner)) {
+                if (hydrologyOwner != null && ownerId.groupOrdinal() > 0) {
                     referenceTops[surfaceIndex] = targetTopY;
-                    int cut = snapshot.formationCut(localX, localZ, targetTopY, minimumAllowedY, providerInfluence);
+                    // Only the reference Basin has a fixed lake/cave contract.
+                    // Other islands use their own suspension plane as a cut limit.
+                    int datum = ownerId.equals(hydrologyOwner) ? SkyforgeClusterLake.Y
+                            : (int) Math.round(SkyforgeNeoForge1211DevRuntime.catalog().volumes()
+                                    .get(ownerId.groupOrdinal()).compiledVolume().descriptor().suspensionElevation());
+                    int cut = snapshot.formationCut(localX, localZ, targetTopY, minimumAllowedY, providerInfluence, datum);
                     targetTopY -= cut;
                     projectedProviderRelief -= cut;
                     if (cut > 0) SkyforgeRuntimePerformanceMetrics.recordSample("cluster.formationCut", cut);

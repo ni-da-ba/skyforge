@@ -25,6 +25,14 @@ final class SkyforgeAlphaClusterCatalog {
     private SkyforgeAlphaClusterCatalog() {}
 
     static SkyIslandWorldCatalog compile(long worldSeed) {
+        return compile(worldSeed, false);
+    }
+
+    static SkyIslandWorldCatalog expanded(long worldSeed) {
+        return compile(worldSeed, true);
+    }
+
+    private static SkyIslandWorldCatalog compile(long worldSeed, boolean expanded) {
         SkyIslandVolumeDescriptor member = new SkyIslandVolumeDescriptor(
                 SkyIslandVolumeDescriptor.SCHEMA_VERSION_1,
                 worldSeed,
@@ -65,13 +73,22 @@ final class SkyforgeAlphaClusterCatalog {
                                 SkyIslandMorphologyProviders.builtInId(MorphologyFamily.BASIN))),
                 new SkyIslandGroupLayout.Cluster(392.0, 0.0, 0.0, 0.0),
                 MEMBER_RADIUS);
+        var groups = new java.util.ArrayList<>(List.of(massif, basin));
+        if (expanded) {
+            for (var family : List.of(MorphologyFamily.TABLELAND, MorphologyFamily.SPINE, MorphologyFamily.LOBED)) {
+                groups.add(new SkyIslandGroupTemplate("sf-imp-1526-" + family.name().toLowerCase(java.util.Locale.ROOT),
+                        SkyIslandGroupRole.SATELLITE, member, MEMBER_RADIUS, MEMBER_GAP, 0.0,
+                        List.of(ProviderMorphologySpec.full(SkyIslandMorphologyProviders.builtInId(family))),
+                        new SkyIslandGroupLayout.Cluster(392.0, 0.0, 0.0, 0.0), MEMBER_RADIUS));
+            }
+        }
         var request = new SkyIslandArchipelagoRequest(
                 worldSeed,
-                196.0,
+                (groups.size() - 1) * 196.0,
                 0.0,
                 224.0,
                 MEMBER_GAP,
-                List.of(massif, basin),
+                groups,
                 new SkyIslandArchipelagoLayout.Arc(0.0, 392.0, 0.0, 0.0, 0.0, 0.0, 52.0));
         var plan = new SkyIslandArchipelagoPlanner().plan(request);
         return new SkyIslandWorldCatalogCompiler().compile(

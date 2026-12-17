@@ -58,8 +58,8 @@ final class SkyforgeNeoForge1211DevRuntime {
         if (alphaClusterReview) {
             LOGGER.log(
                     System.Logger.Level.INFO,
-                    "Skyforge SF-IMP-1526 two-island alpha cluster binding enabled. The catalog is planned "
-                            + "from the cluster hierarchy with Massif and Basin members at varied "
+                    "Skyforge SF-IMP-1526 five-island alpha cluster binding enabled. The catalog is planned "
+                            + "from the cluster hierarchy with five morphologies at varied "
                             + "suspension elevations; inspect around x=0, z=0.");
         } else if (structureSpecimen) {
             LOGGER.log(
@@ -97,7 +97,7 @@ final class SkyforgeNeoForge1211DevRuntime {
     // These two development fixtures have fixed inputs. Keep the lazy holders separate so
     // selecting one never compiles the other or caches a catalog for a live world seed.
     private static final class AlphaSpecimen {
-        static final SkyIslandWorldCatalog CATALOG = SkyforgeAlphaClusterCatalog.compile(ROOT_SEED);
+        static final SkyIslandWorldCatalog CATALOG = SkyforgeAlphaClusterCatalog.expanded(ROOT_SEED);
     }
 
     private static final class PairedSpecimen {

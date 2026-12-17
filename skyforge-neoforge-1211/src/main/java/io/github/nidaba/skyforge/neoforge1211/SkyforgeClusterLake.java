@@ -23,6 +23,79 @@ final class SkyforgeClusterLake extends SavedData {
             new Factory<>(SkyforgeClusterLake::new, SkyforgeClusterLake::load);
     private Set<Long> cells = Set.of();
     private Set<Long> forest = Set.of();
+    private final Map<String, Set<Long>> members = new java.util.HashMap<>();
+    private final Set<Long> memberWater = new HashSet<>();
+
+    boolean resolved(String label) { return members.containsKey(label); }
+
+    void installMember(ServerLevel level, io.github.nidaba.skyforge.world.SkyIslandWorldVolume volume,
+            String label, SkyforgeClusterWaterSurvey.Choice choice, SkyforgeClusterWaterSurvey survey) {
+        if (resolved(label) || !enabled(level)) return;
+        var mask = new HashSet<Long>();
+        if (choice != null) {
+            for (var column : choice.columns()) {
+                for (int y = column.floor() + 1; y <= choice.y(); y++) {
+                    var p = new BlockPos(column.x(), y, column.z());
+                    if (!volume.bounds().contains(p.getX(), y, p.getZ()) || contains(p)
+                            || !level.isEmptyBlock(p) || SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
+                                    volume.id(), p.getX(), y, p.getZ()).orElse(true)) {
+                        members.put(label, Set.of());
+                        setDirty();
+                        return;
+                    }
+                    mask.add(p.asLong());
+                }
+            }
+        }
+        int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+        memberWater.addAll(mask);
+        try {
+            for (long key : mask) {
+                if (!level.setBlock(BlockPos.of(key), Blocks.WATER.defaultBlockState(), flags)) {
+                    throw new IllegalStateException("Failed " + label + " lake");
+                }
+            }
+            if (!mask.isEmpty()) SkyforgeClusterLakeBed.finish(level, mask, choice.y(), survey, label);
+            members.put(label, Set.copyOf(mask));
+            setDirty();
+        } catch (RuntimeException failure) {
+            memberWater.removeAll(mask);
+            for (long key : mask) {
+                var p = BlockPos.of(key);
+                if (level.getBlockState(p).is(Blocks.WATER)) level.setBlock(p, Blocks.AIR.defaultBlockState(), flags);
+            }
+            throw failure;
+        }
+    }
+
+    void verifyMember(ServerLevel level, String label) {
+        var mask = java.util.Objects.requireNonNull(members.get(label), label);
+        long digest = 0xcbf29ce484222325L;
+        BlockPos anchor = null;
+        for (long key : mask.stream().mapToLong(Long::longValue).sorted().toArray()) {
+            var p = BlockPos.of(key);
+            if (!level.getFluidState(p).isSource() || !level.getFluidState(p).is(Fluids.WATER)) {
+                throw new IllegalStateException("Lost " + label + " water at " + p);
+            }
+            for (var d : Direction.values()) {
+                var q = p.relative(d);
+                if (mask.contains(q.asLong())) continue;
+                var state = level.getBlockState(q);
+                if (!state.getFluidState().isEmpty() || (d != Direction.UP && !state.isCollisionShapeFullBlock(level, q))) {
+                    throw new IllegalStateException("Open " + label + " at " + q);
+                }
+            }
+            if (anchor == null || p.getY() > anchor.getY()) anchor = p;
+            digest = (digest ^ key) * 0x100000001b3L;
+        }
+        if (anchor != null) {
+            verifyPoolTick(level, anchor);
+            SkyforgeClusterLakeBed.verify(level, mask, anchor.getY(), label + "Bed");
+        }
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "Water", mask.size(),
+                label + "Anchor", anchor == null ? "dry" : anchor.toShortString(),
+                label + "WaterDigest", Long.toUnsignedString(digest)));
+    }
     private final SkyforgeClusterStream west = new SkyforgeClusterStream();
     private final SkyforgeClusterStream east = new SkyforgeClusterStream();
     // Transient search results only. Never retain live chunks between ticks.
@@ -95,7 +168,8 @@ final class SkyforgeClusterLake extends SavedData {
     }
 
     boolean contains(BlockPos pos) {
-        return cells.contains(pos.asLong()) || forest.contains(pos.asLong()) || west.has(pos) || east.has(pos);
+        return cells.contains(pos.asLong()) || forest.contains(pos.asLong()) || west.has(pos) || east.has(pos)
+                || memberWater.contains(pos.asLong());
     }
 
     boolean forestResolved() {
@@ -122,6 +196,20 @@ final class SkyforgeClusterLake extends SavedData {
             }
         }
         lake.forest = Set.copyOf(forest);
+        for (var volume : SkyforgeNeoForge1211DevRuntime.catalog().volumes()) {
+            if (volume.id().groupOrdinal() < 2) continue;
+            String label = "member" + volume.id().groupOrdinal();
+            if (!tag.contains(label)) continue;
+            var mask = new HashSet<Long>();
+            for (long key : tag.getLongArray(label)) {
+                var p = BlockPos.of(key);
+                if (!volume.bounds().contains(p.getX(), p.getY(), p.getZ()) || !mask.add(key) || mask.size() > 4096) {
+                    throw new IllegalStateException("Invalid saved " + label + " lake");
+                }
+            }
+            lake.members.put(label, Set.copyOf(mask));
+            lake.memberWater.addAll(mask);
+        }
         lake.west.load(tag.getLongArray("westStream"), true, lake.forestY);
         lake.east.load(tag.getLongArray("eastStream"), false, Y);
         lake.east.loadValley(tag.getLongArray("eastValley"));
@@ -140,6 +228,7 @@ final class SkyforgeClusterLake extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putLongArray("cells", cells.stream().mapToLong(Long::longValue).sorted().toArray());
+        members.forEach((label, mask) -> tag.putLongArray(label, mask.stream().mapToLong(Long::longValue).sorted().toArray()));
         tag.putLongArray("westStream", west.save());
         tag.putLongArray("eastStream", east.save());
         tag.putLongArray("eastValley", east.valleyKeys());

@@ -1,13 +1,17 @@
 package io.github.nidaba.skyforge.neoforge1211;
 
-/** Shrubland trial. Resolve the wet/dry transition before the surface strata
+/** Resolve the wet/dry transition before the surface strata
  * and ownership claims are materialized. Never create water or extend the island. */
 final class SkyforgeClusterFormation {
     private static final int RADIUS = 7;
 
     // The low byte is contiguous water depth, the signed upper bits are bed Y.
     static int cut(int[] tile, int center, int stride, int top, int minimum, double influence) {
-        int abovePool = top - SkyforgeClusterLake.Y;
+        return cut(tile, center, stride, top, minimum, influence, SkyforgeClusterLake.Y);
+    }
+
+    static int cut(int[] tile, int center, int stride, int top, int minimum, double influence, int datum) {
+        int abovePool = top - datum;
         int budget = Math.min(top - minimum - 5, abovePool - 4);
         if (budget <= 0 || influence <= 0 || tile[center] == Integer.MIN_VALUE) return 0;
         int wet = 0, dry = 0;
