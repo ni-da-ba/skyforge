@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Spine river — 2026-12-18
+
+The owner found the short cascade too primitive to assess river quality. Test the full inland approach, stepped channel, changing width, bank shaping and sediment together. Keep the exterior dry.
+
 ## Spine cascade — 2026-12-18
 
 The last rim column lacks the five-block floor required for a channel. Test a contained inland cascade and plunge pool on a short stretch of the original provider bed. Exterior discharge remains deferred.

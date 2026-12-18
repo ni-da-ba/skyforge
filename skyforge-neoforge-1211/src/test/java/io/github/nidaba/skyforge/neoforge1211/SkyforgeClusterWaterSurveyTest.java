@@ -10,6 +10,28 @@ import net.minecraft.world.level.block.Blocks;
 import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterWaterSurveyTest {
+    @Test
+    void spineRequiresIntactGroundAndBuildsAConnectedApproachOnAGradedBed() {
+        var survey = new SkyforgeClusterWaterSurvey();
+        for (int x = 1150; x <= 1170; x++) {
+            for (int z = -12; z <= 65; z++) {
+                survey.add(x, z, 188 + Math.floorDiv(57 - z, 4), 3, null, 60);
+            }
+        }
+        var terrain = new SkyforgeClusterWaterSurvey.Terrain() {
+            boolean intact = true;
+            public boolean barrier(int x, int y, int z) { return intact && y <= survey.top(x, z); }
+            public boolean empty(int x, int y, int z) { return y > survey.top(x, z); }
+        };
+        var river = new SkyforgeSpineRiver(survey, terrain);
+        assertTrue(river.plan());
+        assertTrue(river.length() >= 50);
+        assertTrue(river.area() >= 16);
+        assertTrue(river.poolCells().size() > river.area());
+        terrain.intact = false;
+        assertFalse(new SkyforgeSpineRiver(survey, terrain).plan());
+    }
+
     @org.junit.jupiter.api.Test
     void savedFeederUsesMemberAdmissionAndLocalWaterLevel() {
         var stream = new SkyforgeClusterStream();

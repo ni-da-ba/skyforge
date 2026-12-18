@@ -107,14 +107,13 @@ verify_server_result() {
       grep -Eq "^${member}Water=[0-9]+$" "$result"
       grep -Eq "^${member}StreamCells=[0-9]+$" "$result"
     done
-    # Fixed seed exercises a closed lake, a dry member and a connected feeder.
+    # Compare the closed lake, inland river and natural pool feeder.
     grep -Fxq 'member2Water=185' "$result"
     grep -Fxq 'member2StreamCells=0' "$result"
-    grep -Fxq 'member3Water=0' "$result"
-    grep -Fxq 'member3StreamCells=0' "$result"
-    grep -E '^spineCascade' "$result" | sort
-    grep -Fxq 'spineCascadeTickFenced=true' "$result"
-    grep -Eq '^spineCascadeCells=[1-9][0-9]+$' "$result"
+    grep -Eq '^member3Water=[1-9][0-9]+$' "$result"
+    test "$(sed -n 's/^member3FeederColumns=//p' "$result")" -ge 100
+    test "$(sed -n 's/^member3FeederDrop=//p' "$result")" -ge 12
+    grep -Eq '^member3FeederSubmerged=[1-9][0-9]*$' "$result"
     grep -Fxq 'member4FeederDigest=10511393530119464636' "$result"
     grep -Fxq 'member4FeederDrop=9' "$result"
     grep -Eq '^member4FeederPlants=[1-9][0-9]*$' "$result"
@@ -122,6 +121,7 @@ verify_server_result() {
       # Spine must improve on the uncut projection, not merely on the older
       # shoreline cut. Compare the same complete neighborhoods as #1583.
       grep -Fxq 'member3HydroWetLow=2712' "$result"
+      test "$(sed -n 's/^member3RouteLength=//p' "$result")" -ge 50
       grep -Fxq 'member3DrainBeds=4555' "$result"
       grep -Eq '^member3DrainSupportedSteps=[0-9]+$' "$result"
       grep -Fxq 'member3DrainAfter=4533' "$result"

@@ -23,8 +23,9 @@ For the additional feeder, fly to Lobed with `/tp @s 1611 245 16 0 80` and let t
 Follow the stream from (1611, 207, 16) to (1628, 198, 19). Check whether its bends,
 short drops and broad pools fit the surrounding slopes. Inspect the banks for spills,
 buried trees and suspended plants. Tableland has a closed pool without a feeder near
-(843, 217, -46). Spine has a separate inland cascade trial near X 1160, Z 56.
-Look for a short channel dropping into a contained pool before the thin rim.
+(843, 217, -46). On Spine follow the provider-guided river to the receiving pool
+near X 1160, Z 56. Judge the whole descent, including how bends, shelves,
+bank vegetation and cascades fit the slopes.
 
 For the early water pass, inspect the approach to the Shrubland stream from above
 and from the bank. Look for broader hollows, sudden ledges, chunk seams and
