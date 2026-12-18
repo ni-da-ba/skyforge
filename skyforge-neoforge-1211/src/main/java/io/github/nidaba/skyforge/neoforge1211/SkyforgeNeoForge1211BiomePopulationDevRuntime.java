@@ -1020,6 +1020,12 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             var overlap = new SkyforgeWaterOverlap();
             groundByChunk.forEach((key, ground) -> overlap.sample(surveyed.get(key), ground.comparison));
             SkyforgeAutomatedAcceptanceHarness.record(overlap.report(label + "Hydro"));
+            if (owner.groupIdentifier().equals("sf-imp-1526-spine")) {
+                var drainage = new SkyforgeSpineDrainage();
+                groundByChunk.forEach((key, ground) ->
+                        drainage.sample(surveyed.get(key).getPos(), ground.comparison, this));
+                SkyforgeAutomatedAcceptanceHarness.record(drainage.report());
+            }
         }
 
         void record(String island) {

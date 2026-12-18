@@ -179,7 +179,10 @@ public final class MinecraftNativeSurfaceTopAdapter {
                     targetTopY = Math.clamp((int) Math.ceil(boundary) - 1, minimumAllowedY, maximumAllowedY);
                     if (Math.ceil(boundary) - 1 != targetTopY) boundary = targetTopY + 0.5;
                     projectedProviderRelief = (long) targetTopY - originalTopY;
-                    if (comparison != null) comparison.record(surfaceIndex, originalTopY, legacy, targetTopY);
+                    if (comparison != null) {
+                        comparison.record(surfaceIndex, originalTopY, legacy, targetTopY);
+                        comparison.rimContact[surfaceIndex] = edgeDistance == 1.0;
+                    }
                     // Keep the rigid provider cave translation independent of surface
                     // quantization. Only the cave survey reads this reference grid.
                     referenceTops[surfaceIndex] = legacy;

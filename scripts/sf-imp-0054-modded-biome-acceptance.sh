@@ -119,6 +119,8 @@ verify_server_result() {
       # Spine must improve on the uncut projection, not merely on the older
       # shoreline cut. Compare the same complete neighborhoods as #1583.
       grep -Fxq 'member3HydroWetLow=2712' "$result"
+      grep -Fxq 'member3DrainBeds=4555' "$result"
+      grep -Eq '^member3DrainSupportedSteps=[0-9]+$' "$result"
       grep -Fxq 'member3HydroWetKept=1543' "$result"
       grep -Fxq 'member1HydroWetKeptAfterCut=3226' "$result"
       grep -Fxq 'member3FormedPits=0' "$result"

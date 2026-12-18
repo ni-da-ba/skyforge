@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Spine drainage continuity — 2026-12-18
+
+Owner saw no obvious problems with Spine. #1584 retained 1,783 wet lows but found no closed pool. Measure downhill access to actual island edges before choosing any outlet treatment.
+
 ## Spine drainage relief — 2026-12-17
 
 Provider-water attribution in #1583 found 8,939 of 9,101 exposed dirt columns originally submerged. Test connected bed shaping on Spine alone against the uncut projection and earlier bank cuts. Keep the established Basin as control. No change to water admission or soil.

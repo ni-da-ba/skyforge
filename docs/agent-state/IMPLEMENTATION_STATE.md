@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Spine drainage continuity — 2026-12-18
+
+Owner observed no obvious defects on #1584. Measure cardinal wet-bed connectivity to exact footprint edges on the fresh server. Compare nonascending paths with drops up to two blocks before and after shaping. Check the formed path again with six owned solid samples per column. Report the longest shortest descent to a rim contact. This does not establish lateral bank clearance or safe discharge into the void.
+
 ## Spine drainage relief — 2026-12-17
 
 Previous cuts retained 1,219 of 2,712 provider wet lows on Spine versus 1,543 before cutting. Weight cardinal wet bed pairs within a one-block water level difference using the existing 15×15 halo. Preserve the five-block cut limit, shell, datum, rim fade and single voxelization. Compare complete rings, scoring, steep wet edges and the independent flood survey. Local adjacency does not establish an outlet or full watershed.
