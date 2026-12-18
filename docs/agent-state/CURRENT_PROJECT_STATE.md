@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Spine cascade — 2026-12-18
+
+The last rim column lacks the five-block floor required for a channel. Test a contained inland cascade and plunge pool on a short stretch of the original provider bed. Exterior discharge remains deferred.
+
 ## Spine drainage continuity — 2026-12-18
 
 Owner saw no obvious problems with Spine. #1584 retained 1,783 wet lows but found no closed pool. Measure downhill access to actual island edges before choosing any outlet treatment.

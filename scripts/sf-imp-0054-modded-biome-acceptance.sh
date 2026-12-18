@@ -112,6 +112,9 @@ verify_server_result() {
     grep -Fxq 'member2StreamCells=0' "$result"
     grep -Fxq 'member3Water=0' "$result"
     grep -Fxq 'member3StreamCells=0' "$result"
+    grep -E '^spineCascade' "$result" | sort
+    grep -Fxq 'spineCascadeTickFenced=true' "$result"
+    grep -Eq '^spineCascadeCells=[1-9][0-9]+$' "$result"
     grep -Fxq 'member4FeederDigest=10511393530119464636' "$result"
     grep -Fxq 'member4FeederDrop=9' "$result"
     grep -Eq '^member4FeederPlants=[1-9][0-9]*$' "$result"
@@ -295,6 +298,7 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
 fi
 stable_fields='^(protectedTrunkCells|lowerIslandVolume|upperIslandVolume|forestSurfaceChunks|providerSurfaceChunks|clusterBiomeDigest|lakeDigest|forestLake[A-Za-z]+|shore[A-Za-z]+|(forest|shrubland)(Feeder|Valley)[A-Za-z]+|cave[A-Za-z]+)='
 stable_fields="$stable_fields|^member[234](Digest|Logs|Biome|Height|Chunks|Water|WaterDigest|Anchor|Bed[A-Za-z]+|StreamCells|Feeder[A-Za-z]+|Valley[A-Za-z]+)="
+stable_fields="$stable_fields|^spineCascade[A-Za-z]+="
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)
 grep -Eq '^generationReapplied=false$' "$reopen_result"
