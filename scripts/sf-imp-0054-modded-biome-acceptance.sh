@@ -86,6 +86,10 @@ verify_server_result() {
     for member in member0 member1 member2 member3 member4; do
       if [[ "$result" == "$server_result" ]]; then
         grep -Eq "^${member}ComposedSamples=[1-9][0-9]*$" "$result"
+        grep -Eq "^${member}HydroSamples=[1-9][0-9]*$" "$result"
+        samples=$(sed -n "s/^${member}HydroSamples=//p" "$result")
+        surveyed=$(sed -n "s/^${member}ComposedSamples=//p" "$result")
+        (( samples >= surveyed )) || return 1
         # Fixed five-member seed. Compare identical complete neighborhoods including chunk edges.
         for metric in Pits Grooves Peaks; do
           old=$(sed -n "s/^${member}Legacy${metric}=//p" "$result")
