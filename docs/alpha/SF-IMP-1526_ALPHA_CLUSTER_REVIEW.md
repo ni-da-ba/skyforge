@@ -26,6 +26,9 @@ buried trees and suspended plants. Tableland has a closed pool without a feeder 
 (843, 217, -46). On Spine follow the provider-guided river to the receiving pool
 near X 1160, Z 56. Judge the whole descent, including how bends, shelves,
 bank vegetation and cascades fit the slopes.
+On the new Spine specimen use `/tp @s 1175 275 22 0 90`. Check whether the connected provider bed
+reads as one river from above and in the shallows. Look for terraces, cut-off shelves,
+abrupt depth changes and exposed side walls. The receiving pool is still a Skyforge control.
 
 For the early water pass, inspect the approach to the Shrubland stream from above
 and from the bank. Look for broader hollows, sudden ledges, chunk seams and

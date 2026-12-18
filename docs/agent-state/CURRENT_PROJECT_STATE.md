@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Provider river profile — 2026-12-18
+
+The owner requested direct use of provider river generation. On Spine, transfer the active generator's connected wet bed, depth and supported sediment. Evaluate fidelity and containment before extending to other islands. The outlet and pool remain authored.
+
 ## Spine river — 2026-12-18
 
 The owner found the short cascade too primitive to assess river quality. Test the full inland approach, stepped channel, changing width, bank shaping and sediment together. Keep the exterior dry.

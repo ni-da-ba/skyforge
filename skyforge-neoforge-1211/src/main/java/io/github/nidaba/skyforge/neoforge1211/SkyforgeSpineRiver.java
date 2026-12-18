@@ -33,6 +33,11 @@ final class SkyforgeSpineRiver {
 
     private int top(Site p) { return survey.top(p.x, p.z); }
     private int depth(Site p) { return survey.depth(p.x, p.z); }
+    private boolean sameSheet(Site p, Site q) {
+        int a = survey.nativeTop(p.x, p.z), b = survey.nativeTop(q.x, q.z);
+        return a != Integer.MIN_VALUE && b != Integer.MIN_VALUE && depth(p) > 0 && depth(q) > 0
+                && a + depth(p) == b + depth(q);
+    }
     private int grade(Site p) {
         int y = top(p);
         for (var d : Direction.Plane.HORIZONTAL) y = Math.min(y, top(p.step(d)));
@@ -97,7 +102,7 @@ final class SkyforgeSpineRiver {
                 var q = p.step(d);
                 if (q.z > mouth.z || q.z < -20 || Math.abs(q.x - mouth.x) > 45) continue;
                 int h = grade(q);
-                if (h < y || h > y + 2 || top(q) - y > 4) continue;
+                if (h < y || h > y + 2 || top(q) - y > 4 || !sameSheet(p, q)) continue;
                 int cost = v.cost + 10 - Math.min(6, depth(q)) + 2 * (top(q) - h);
                 if (cost >= costs.getOrDefault(q, Integer.MAX_VALUE) || !supported(q, y)) continue;
                 costs.put(q, cost);
@@ -111,44 +116,57 @@ final class SkyforgeSpineRiver {
             heights.put(p, grade(p));
             bottoms.put(p, p.equals(mouth) ? datum : grade(downstream.get(p)));
         }
-        // Grow contiguous shelves. Broad, deep provider beds widen slow reaches.
+        // Project the connected provider water sheet onto each safe reach.
+        // Expand all reaches together so the upstream end cannot claim a whole flat.
+        var front = new ArrayDeque<Site>();
         for (var p : route) {
+            if (bottoms.get(p).equals(heights.get(p))) front.add(p);
+        }
+        while (!front.isEmpty()) {
+            var p = front.remove();
             int y = heights.get(p);
-            if (bottoms.get(p) != y) continue;
-            double radius = 1.35 + 0.27 * Math.min(6, depth(p)) + 0.52 * SkyforgeClusterLakeBed.patch(p.at(y));
-            for (int distance = 1; distance <= 4; distance++) {
-                for (int dx = -distance; dx <= distance; dx++) {
-                    for (int dz = -distance; dz <= distance; dz++) {
-                        if (Math.abs(dx) + Math.abs(dz) != distance || Math.hypot(dx, dz) > radius) continue;
-                        var q = new Site(p.x + dx, p.z + dz);
-                        if (q.z > mouth.z || heights.containsKey(q) || grade(q) < y || top(q) > y + 2) continue;
-                        boolean attached = false, conflict = false;
-                        for (var d : Direction.Plane.HORIZONTAL) {
-                            var n = q.step(d);
-                            if (!heights.containsKey(n)) continue;
-                            if (heights.get(n) == y) attached = true;
-                            else if (Math.abs(heights.get(n) - y) > 1 || pool.contains(n)) conflict = true;
-                        }
-                        if (!attached || conflict || !supported(q, y)) continue;
-                        heights.put(q, y);
-                        bottoms.put(q, y);
+            for (var d : Direction.Plane.HORIZONTAL) {
+                var q = p.step(d);
+                if (q.z > mouth.z || q.z < -64 || Math.abs((q.x >> 4) - (1176 >> 4)) > 4
+                        || heights.containsKey(q) || !sameSheet(p, q)
+                        || grade(q) < y || top(q) > y + 2 || !supported(q, y)) continue;
+                boolean conflict = false;
+                for (var side : Direction.Plane.HORIZONTAL) {
+                    var n = q.step(side);
+                    if (pool.contains(n) || (heights.containsKey(n) && Math.abs(heights.get(n) - y) > 1)) {
+                        conflict = true;
+                        break;
                     }
                 }
+                if (conflict) continue;
+                heights.put(q, y);
+                bottoms.put(q, y);
+                front.add(q);
             }
         }
+        // Preserve actual bed depth wherever shell and outlet permit. Keep the
+        // falling columns intact so every shelf drains back through a source.
+        int cells = 0;
         for (var p : heights.keySet()) {
+            if (pool.contains(p)) continue;
             int y = heights.get(p);
-            if (pool.contains(p) || bottoms.get(p) != y) continue;
-            int neighbors = 0;
-            for (var d : Direction.Plane.HORIZONTAL) if (heights.getOrDefault(p.step(d), 0) == y) neighbors++;
-            int extra = SkyforgeClusterStream.extraDepth(depth(p), neighbors, y - datum);
-            if (extra > 0 && supported(p, y - extra)) bottoms.put(p, y - extra);
+            if (bottoms.get(p) == y) {
+                int low = Math.max(datum, Math.max(top(p) - 7, y + 1 - depth(p)));
+                while (low < y && !supported(p, low)) low++;
+                bottoms.put(p, low);
+            }
+            cells += y - bottoms.get(p) + 1;
+            if (cells > SkyforgeClusterStream.SPINE_LIMIT) return false;
         }
         return true;
     }
 
     int length() { return route.size(); }
     int area() { return pool.size(); }
+    int channelDepth(int x, int z) {
+        var p = new Site(x, z);
+        return heights.containsKey(p) && !pool.contains(p) ? heights.get(p) - bottoms.get(p) + 1 : 0;
+    }
 
     Set<Long> poolCells() {
         var cells = new HashSet<Long>();
@@ -169,10 +187,6 @@ final class SkyforgeSpineRiver {
             var floor = p.at(low - 1);
             floors.put(floor, SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(floor)).orElseThrow());
             var sediment = SkyforgeClusterLakeBed.sediment(survey.sediment(p.x, p.z), Blocks.CLAY, true);
-            double patch = SkyforgeClusterLakeBed.patch(floor);
-            if (falling || patch < -1.15) sediment = Blocks.STONE;
-            else if (patch > 1.0) sediment = Blocks.GRAVEL;
-            else if (patch < -0.45) sediment = Blocks.CLAY;
             edits.put(floor, sediment.defaultBlockState());
             for (int h = low; h <= top(p); h++) {
                 var q = p.at(h);
@@ -211,7 +225,7 @@ final class SkyforgeSpineRiver {
         }
         var keys = channel.stream()
                 .mapToLong(BlockPos::asLong).toArray();
-        stream.load(keys, datum, p -> true);
+        stream.loadSpine(keys, datum, p -> true);
         stream.loadValley(banks.keySet().stream().mapToLong(BlockPos::asLong).toArray());
         var old = new LinkedHashMap<BlockPos, BlockState>();
         int reeds = 0;
@@ -234,6 +248,10 @@ final class SkyforgeSpineRiver {
         floors.forEach((p, ground) -> ground.lowerBank(p));
         banks.forEach((p, ground) -> ground.lowerBank(p));
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("member3RouteLength", length(),
+                "member3NativeColumns", heights.keySet().stream().filter(p -> !pool.contains(p)
+                        && depth(p) > 0).count(),
+                "member3ExactDepth", heights.keySet().stream().filter(p -> !pool.contains(p)
+                        && channelDepth(p.x, p.z) == depth(p)).count(),
                 "member3NativeSpine", route.stream().filter(p -> depth(p) > 0).count(),
                 "member3PoolArea", area(), "member3Falls", falls.size(), "member3BankReeds", reeds,
                 "member3Head", route.getFirst().at(heights.get(route.getFirst())).toShortString(),

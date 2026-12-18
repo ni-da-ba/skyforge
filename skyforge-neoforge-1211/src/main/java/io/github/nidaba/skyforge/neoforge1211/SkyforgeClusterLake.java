@@ -291,9 +291,12 @@ final class SkyforgeClusterLake extends SavedData {
                 int cz = (int) Math.floor(descriptor.centerZ()) >> 4;
                 int y = mask.stream().mapToInt(key -> BlockPos.of(key).getY()).max().orElseThrow();
                 var stream = new SkyforgeClusterStream();
-                stream.load(tag.getLongArray(label + "Stream"), y, p ->
+                java.util.function.Predicate<BlockPos> admitted = p ->
                         Math.abs((p.getX() >> 4) - cx) <= 4 && Math.abs((p.getZ() >> 4) - cz) <= 4
-                                && !lake.contains(p));
+                                && !lake.contains(p);
+                var keys = tag.getLongArray(label + "Stream");
+                if (label.equals("member3")) stream.loadSpine(keys, y, admitted);
+                else stream.load(keys, y, admitted);
                 stream.loadValley(tag.getLongArray(label + "Valley"));
                 lake.feeders.put(label, stream);
             }

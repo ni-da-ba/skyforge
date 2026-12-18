@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Provider river profile — 2026-12-18
+
+Reuse the detached noise fill and surface rules. Require matching native water elevations across the Spine route and flood laterally from level reaches within owned grade and support limits. Keep falls and the terminal basin under local control. Spine alone admits up to 8192 stream cells to avoid truncating a provider sheet. Compare native coverage, exact depth and persisted feeder evidence. No general river classification, new fluid simulation or arbitrary seed support.
+
 ## Spine river — 2026-12-18
 
 Use a bounded mouth search upstream of the previous rim contact. Prefer wet ground and small cuts during reverse cost search. Form connected shelves and a receiving basin subject to owned support. Reuse feeder persistence, fluid fencing, valley shaping and native aquatic features. Old single-cascade saves retain their stored geometry. The earlier drainage metric now observes modified ground during support checks.
