@@ -289,7 +289,11 @@ final class SkyforgeClusterStream {
                 if (pool.contains(q.asLong())) {
                     mouth = p;
                     if (reached.add(p)) queue.add(p);
-                } else if (!has(q) && !has(q.below()) && !has(q.below(2)) && !solid(level, q)) {
+                } else if (!has(q) && !has(q.below()) && !has(q.below(2))
+                        && !pool.contains(q.below().asLong()) && !pool.contains(q.below(2).asLong())
+                        && !(fluid.getType() == net.minecraft.world.level.material.Fluids.FLOWING_WATER
+                                && pool.contains(q.below(3).asLong()))
+                        && !solid(level, q)) {
                     throw new IllegalStateException("Unsealed stream bank at " + q);
                 }
                 if (level.getBlockState(q.above()).is(Blocks.SUGAR_CANE)) reeds.add(q.above());

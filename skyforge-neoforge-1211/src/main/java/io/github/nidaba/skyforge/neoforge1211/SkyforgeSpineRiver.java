@@ -195,6 +195,9 @@ final class SkyforgeSpineRiver {
             for (var d : Direction.Plane.HORIZONTAL) {
                 var q = p.relative(d);
                 if (mask.contains(q) || mask.contains(q.below()) || mask.contains(q.below(2))) continue;
+                // The last fall opens directly above its three-block-lower landing.
+                if (falls.contains(p) && pool.contains(new Site(q.getX(), q.getZ()))
+                        && mask.contains(q.below(3))) continue;
                 if (!terrain.barrier(q.getX(), q.getY(), q.getZ())
                         || (edits.containsKey(q) && edits.get(q).isAir()))
                     throw new IllegalStateException("Open Spine bank at " + q);
