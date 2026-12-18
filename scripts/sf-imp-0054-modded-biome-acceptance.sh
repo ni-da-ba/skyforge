@@ -103,6 +103,18 @@ verify_server_result() {
       grep -Eq "^${member}Water=[0-9]+$" "$result"
       grep -Eq "^${member}StreamCells=[0-9]+$" "$result"
     done
+    # Fixed seed exercises a closed lake, a dry member and a connected feeder.
+    grep -Fxq 'member2Water=185' "$result"
+    grep -Fxq 'member2StreamCells=0' "$result"
+    grep -Fxq 'member3Water=0' "$result"
+    grep -Fxq 'member3StreamCells=0' "$result"
+    grep -Fxq 'member4FeederDigest=10511393530119464636' "$result"
+    grep -Fxq 'member4FeederDrop=9' "$result"
+    grep -Eq '^member4FeederPlants=[1-9][0-9]*$' "$result"
+    if [[ "$result" == "$server_result" ]]; then
+      grep -Fxq 'member4RouteLength=118' "$result"
+      grep -Fxq 'member4NativeSpine=48' "$result"
+    fi
     # Earlier shoulder shaping moves the island/sky boundary with the physical cap.
     grep -Fxq 'clusterBiomeDigest=15643154322871852664' "$result"
     grep -Fxq 'lakeCells=3424' "$result"
