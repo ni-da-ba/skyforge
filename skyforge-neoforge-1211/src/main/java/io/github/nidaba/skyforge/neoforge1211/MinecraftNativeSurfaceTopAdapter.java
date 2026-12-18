@@ -189,7 +189,7 @@ public final class MinecraftNativeSurfaceTopAdapter {
                             : (int) Math.round(SkyforgeNeoForge1211DevRuntime.catalog().volumes()
                                     .get(ownerId.groupOrdinal()).compiledVolume().descriptor().suspensionElevation());
                     int cut = ownerId.groupOrdinal() == 0 ? 0 : snapshot.formationCut(localX, localZ, targetTopY, minimumAllowedY, providerInfluence,
-                            datum, boundary);
+                            datum, boundary, ownerId.groupIdentifier().equals("sf-imp-1526-spine"));
                     targetTopY -= cut;
                     if (comparison != null) comparison.formed[surfaceIndex] = targetTopY;
                     projectedProviderRelief -= cut;

@@ -116,6 +116,13 @@ verify_server_result() {
     grep -Fxq 'member4FeederDrop=9' "$result"
     grep -Eq '^member4FeederPlants=[1-9][0-9]*$' "$result"
     if [[ "$result" == "$server_result" ]]; then
+      # Spine must improve on the uncut projection, not merely on the older
+      # shoreline cut. Compare the same complete neighborhoods as #1583.
+      grep -Fxq 'member3HydroWetLow=2712' "$result"
+      grep -Fxq 'member3HydroWetKept=1543' "$result"
+      grep -Fxq 'member1HydroWetKeptAfterCut=3226' "$result"
+      grep -Fxq 'member3FormedPits=0' "$result"
+      test "$(sed -n 's/^member3HydroWetKeptAfterCut=//p' "$result")" -gt 1543
       grep -Fxq 'member4RouteLength=118' "$result"
       grep -Fxq 'member4NativeSpine=48' "$result"
     fi

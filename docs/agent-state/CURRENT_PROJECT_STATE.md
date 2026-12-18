@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Spine drainage relief — 2026-12-17
+
+Provider-water attribution in #1583 found 8,939 of 9,101 exposed dirt columns originally submerged. Test connected bed shaping on Spine alone against the uncut projection and earlier bank cuts. Keep the established Basin as control. No change to water admission or soil.
+
 ## Cluster feeder coverage — 2026-12-17
 
 The continuous surface rollout passed five-member generation and reopen in #1581. Extend terrain-selected feeder routing to the additional members with admitted pools. Preserve dry outcomes. Check connection, containment and persistence before visual review.
