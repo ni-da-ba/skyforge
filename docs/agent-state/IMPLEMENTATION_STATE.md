@@ -1,5 +1,11 @@
 # Skyforge Implementation lane state
 
+## Cluster feeder coverage — 2026-12-17
+
+Server generation and reopen at 06efa4476 preserved the 118-step Lobed route with 48 provider-wet steps, 480 water cells and nine blocks of descent. Tableland has 185 lake cells without a stream and Spine is dry. The Lobed route is below the majority-wet threshold for valley shaping. Visual fit remains open.
+
+Use the satellite's existing ground survey and accepted pool before decoration. Route and verify streams by member identity, including fluid ownership, valley floors and reload within the surveyed window. Keep the original pair's cave and water regression checks. This remains a fixed archipelago specimen. Multi-seed runtime, structure siting and province distribution are separate work.
+
 ## Cluster-wide surface rollout — 2026-12-16
 
 Fresh server c6375837c retained the full passage, pool, shore and spring. The cave mouth moved to (343, 263, -5). Forest lake area grew from 320 to 372, with a 102-column feeder and 32 valley columns. Pin both feeder footprints exactly and retain the shared 96-column minimum. Basin area is 849 with a 187-column feeder.

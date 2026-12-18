@@ -19,6 +19,12 @@ center of each to load the survey window before judging vegetation and water.
 
 ## What this review is checking
 
+For the additional feeder, fly to Lobed with `/tp @s 1611 245 16 0 80` and let the area load.
+Follow the stream from (1611, 207, 16) to (1628, 198, 19). Check whether its bends,
+short drops and broad pools fit the surrounding slopes. Inspect the banks for spills,
+buried trees and suspended plants. Tableland has a closed pool without a feeder near
+(843, 217, -46). Spine stays dry on this seed.
+
 For the early water pass, inspect the approach to the Shrubland stream from above
 and from the bank. Look for broader hollows, sudden ledges, chunk seams and
 vegetation placement along the shoulders. Forest remains a control.

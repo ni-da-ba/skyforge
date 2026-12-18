@@ -101,7 +101,20 @@ verify_server_result() {
       grep -Eq "^${member}SurfaceBiomeMatches=[1-9][0-9]*$" "$result"
       grep -Fxq "${member}SurfaceBiomeMismatches=0" "$result"
       grep -Eq "^${member}Water=[0-9]+$" "$result"
+      grep -Eq "^${member}StreamCells=[0-9]+$" "$result"
     done
+    # Fixed seed exercises a closed lake, a dry member and a connected feeder.
+    grep -Fxq 'member2Water=185' "$result"
+    grep -Fxq 'member2StreamCells=0' "$result"
+    grep -Fxq 'member3Water=0' "$result"
+    grep -Fxq 'member3StreamCells=0' "$result"
+    grep -Fxq 'member4FeederDigest=10511393530119464636' "$result"
+    grep -Fxq 'member4FeederDrop=9' "$result"
+    grep -Eq '^member4FeederPlants=[1-9][0-9]*$' "$result"
+    if [[ "$result" == "$server_result" ]]; then
+      grep -Fxq 'member4RouteLength=118' "$result"
+      grep -Fxq 'member4NativeSpine=48' "$result"
+    fi
     # Earlier shoulder shaping moves the island/sky boundary with the physical cap.
     grep -Fxq 'clusterBiomeDigest=15643154322871852664' "$result"
     grep -Fxq 'lakeCells=3424' "$result"
@@ -265,7 +278,7 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   grep -Eq '^upperLogChunks=[1-9][0-9]*$' "$reopen_result"
 fi
 stable_fields='^(protectedTrunkCells|lowerIslandVolume|upperIslandVolume|forestSurfaceChunks|providerSurfaceChunks|clusterBiomeDigest|lakeDigest|forestLake[A-Za-z]+|shore[A-Za-z]+|(forest|shrubland)(Feeder|Valley)[A-Za-z]+|cave[A-Za-z]+)='
-stable_fields="$stable_fields|^member[234](Digest|Logs|Biome|Height|Chunks|Water|WaterDigest|Anchor|Bed[A-Za-z]+)="
+stable_fields="$stable_fields|^member[234](Digest|Logs|Biome|Height|Chunks|Water|WaterDigest|Anchor|Bed[A-Za-z]+|StreamCells|Feeder[A-Za-z]+|Valley[A-Za-z]+)="
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)
 grep -Eq '^generationReapplied=false$' "$reopen_result"

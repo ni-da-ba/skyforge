@@ -25,11 +25,13 @@ final class SkyforgeClusterLake extends SavedData {
     private Set<Long> forest = Set.of();
     private final Map<String, Set<Long>> members = new java.util.HashMap<>();
     private final Set<Long> memberWater = new HashSet<>();
+    private final Map<String, SkyforgeClusterStream> feeders = new java.util.HashMap<>();
 
     boolean resolved(String label) { return members.containsKey(label); }
 
     void installMember(ServerLevel level, io.github.nidaba.skyforge.world.SkyIslandWorldVolume volume,
-            String label, SkyforgeClusterWaterSurvey.Choice choice, SkyforgeClusterWaterSurvey survey) {
+            String label, SkyforgeClusterWaterSurvey.Choice choice, SkyforgeClusterWaterSurvey survey,
+            SkyforgeClusterWaterSurvey.Terrain terrain) {
         if (resolved(label) || !enabled(level)) return;
         var mask = new HashSet<Long>();
         if (choice != null) {
@@ -66,9 +68,16 @@ final class SkyforgeClusterLake extends SavedData {
             }
             throw failure;
         }
+        if (mask.isEmpty()) return;
+        // Resolve against the same owner-scoped ground as the lake, before decoration.
+        var stream = new SkyforgeClusterStream();
+        feeders.put(label, stream);
+        stream.place(level, survey.channel(choice, terrain), choice.y(), terrain, this, survey, label);
+        setDirty();
     }
 
     void verifyMember(ServerLevel level, String label) {
+        var stream = feeders.get(label);
         var mask = java.util.Objects.requireNonNull(members.get(label), label);
         long digest = 0xcbf29ce484222325L;
         BlockPos anchor = null;
@@ -79,7 +88,7 @@ final class SkyforgeClusterLake extends SavedData {
             }
             for (var d : Direction.values()) {
                 var q = p.relative(d);
-                if (mask.contains(q.asLong())) continue;
+                if (mask.contains(q.asLong()) || (stream != null && stream.has(q))) continue;
                 var state = level.getBlockState(q);
                 if (!state.getFluidState().isEmpty() || (d != Direction.UP && !state.isCollisionShapeFullBlock(level, q))) {
                     throw new IllegalStateException("Open " + label + " at " + q);
@@ -90,9 +99,11 @@ final class SkyforgeClusterLake extends SavedData {
         }
         if (anchor != null) {
             verifyPoolTick(level, anchor);
+            if (stream != null && stream.size() > 0) stream.verify(level, this, mask, anchor.getY(), label);
             SkyforgeClusterLakeBed.verify(level, mask, anchor.getY(), label + "Bed");
         }
-        SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "Water", mask.size(),
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "StreamCells", stream == null ? 0 : stream.size(),
+                label + "Water", mask.size(),
                 label + "Anchor", anchor == null ? "dry" : anchor.toShortString(),
                 label + "WaterDigest", Long.toUnsignedString(digest)));
     }
@@ -111,7 +122,8 @@ final class SkyforgeClusterLake extends SavedData {
             SkyforgeClusterWaterSurvey survey, SkyforgeClusterWaterSurvey.Terrain terrain) {
         var stream = western ? west : east;
         SkyforgeRuntimePerformanceMetrics.measure("cluster.stream", () -> {
-            stream.place(level, survey.channel(choice, terrain), choice.y(), terrain, this, survey);
+            stream.place(level, survey.channel(choice, terrain), choice.y(), terrain, this, survey,
+                    western ? "forest" : "shrubland");
             return stream.size();
         });
         setDirty();
@@ -169,7 +181,12 @@ final class SkyforgeClusterLake extends SavedData {
 
     boolean contains(BlockPos pos) {
         return cells.contains(pos.asLong()) || forest.contains(pos.asLong()) || west.has(pos) || east.has(pos)
-                || memberWater.contains(pos.asLong());
+                || memberWater.contains(pos.asLong()) || memberStream(pos);
+    }
+
+    private boolean memberStream(BlockPos pos) {
+        for (var stream : feeders.values()) if (stream.has(pos)) return true;
+        return false;
     }
 
     boolean forestResolved() {
@@ -241,6 +258,18 @@ final class SkyforgeClusterLake extends SavedData {
             }
             lake.members.put(label, Set.copyOf(mask));
             lake.memberWater.addAll(mask);
+            if (tag.contains(label + "Stream")) {
+                var descriptor = volume.compiledVolume().descriptor();
+                int cx = (int) Math.floor(descriptor.centerX()) >> 4;
+                int cz = (int) Math.floor(descriptor.centerZ()) >> 4;
+                int y = mask.stream().mapToInt(key -> BlockPos.of(key).getY()).max().orElseThrow();
+                var stream = new SkyforgeClusterStream();
+                stream.load(tag.getLongArray(label + "Stream"), y, p ->
+                        Math.abs((p.getX() >> 4) - cx) <= 4 && Math.abs((p.getZ() >> 4) - cz) <= 4
+                                && !lake.contains(p));
+                stream.loadValley(tag.getLongArray(label + "Valley"));
+                lake.feeders.put(label, stream);
+            }
         }
         lake.west.load(tag.getLongArray("westStream"), true, lake.forestY);
         lake.east.load(tag.getLongArray("eastStream"), false, Y);
@@ -262,6 +291,10 @@ final class SkyforgeClusterLake extends SavedData {
         tag.putLongArray("cells", cells.stream().mapToLong(Long::longValue).sorted().toArray());
         members.forEach((label, mask) -> tag.putLongArray(label, mask.stream().mapToLong(Long::longValue).sorted().toArray()));
         tag.putLongArray("westStream", west.save());
+        feeders.forEach((label, stream) -> {
+            tag.putLongArray(label + "Stream", stream.save());
+            tag.putLongArray(label + "Valley", stream.valleyKeys());
+        });
         tag.putLongArray("eastStream", east.save());
         tag.putLongArray("eastValley", east.valleyKeys());
         tag.putLongArray("westValley", west.valleyKeys());
