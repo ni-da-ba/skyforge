@@ -10,6 +10,7 @@ final class SkyforgeSurfaceComparison {
     private final int[] legacy = new int[256];
     private final int[] composed = new int[256];
     final int[] formed = new int[256];
+    final boolean[] rimContact = new boolean[256];
     private final boolean[] present = new boolean[256];
     final SkyforgeWaterOverlap.Source[] sources = new SkyforgeWaterOverlap.Source[256];
 
