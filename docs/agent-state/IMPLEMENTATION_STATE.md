@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Spine drainage relief — 2026-12-17
+
+Previous cuts retained 1,219 of 2,712 provider wet lows on Spine versus 1,543 before cutting. Weight cardinal wet bed pairs within a one-block water level difference using the existing 15×15 halo. Preserve the five-block cut limit, shell, datum, rim fade and single voxelization. Compare complete rings, scoring, steep wet edges and the independent flood survey. Local adjacency does not establish an outlet or full watershed.
+
 ## Provider hydrology attribution — 2026-12-17
 
 Fresh server only. Match detached pre-surface water depth, bed biome tags, provider material, projected cap and final motion-blocking surface without leaves. Count four-connected plain dirt patches (large at 64 columns) and compare source and island lows at least one block below eight neighbors at offsets of eight blocks. Exclude incomplete rings from relief comparisons. River and ocean tags describe the source biome at bed height, not flow. This diagnostic does not change terrain.

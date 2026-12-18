@@ -5,6 +5,38 @@ package io.github.nidaba.skyforge.neoforge1211;
 final class SkyforgeClusterFormation {
     private static final int RADIUS = 7;
 
+    // Only adjoining submerged beds sharing a water level (within one step)
+    // contribute. Integrate bonds over the same world-space halo on either side
+    // of a chunk boundary. An isolated puddle or diagonal speck has no weight.
+    static int corridorCut(int[] tile, int center, int stride, int top, int minimum,
+            double influence, int datum, double boundary) {
+        int budget = Math.min(top - minimum - 5, top - datum - 4);
+        if (budget <= 0 || influence <= 0) return 0;
+        int support = 0;
+        for (int z = -RADIUS; z <= RADIUS; z++) {
+            for (int x = -RADIUS; x <= RADIUS; x++) {
+                int i = center + x + z * stride;
+                int bed = tile[i];
+                if (bed == Integer.MIN_VALUE) return 0;
+                if ((bed & 255) == 0) continue;
+                int wx = 8 - Math.abs(x), wz = 8 - Math.abs(z);
+                if (x < RADIUS) support += Math.min(wx, 8 - Math.abs(x + 1)) * wz * bond(bed, tile[i + 1]);
+                if (z < RADIUS) support += wx * Math.min(wz, 8 - Math.abs(z + 1)) * bond(bed, tile[i + stride]);
+            }
+        }
+        // Axis weights sum to 64 for columns and 56 for intervening edges.
+        double fraction = support / (2.0 * 56 * 64 * 6);
+        double clearance = Math.clamp((boundary - datum - 4) / 10, 0, 1);
+        double erosion = 5 * fraction * influence * clearance;
+        return Math.clamp(top - ((int) Math.ceil(boundary - erosion) - 1), 0, budget);
+    }
+
+    private static int bond(int a, int b) {
+        int depth = Math.min(a & 255, b & 255);
+        if (depth == 0 || Math.abs((a >> 8) + (a & 255) - (b >> 8) - (b & 255)) > 1) return 0;
+        return 2 + Math.min(4, depth);
+    }
+
     // The low byte is contiguous water depth, the signed upper bits are bed Y.
     static int cut(int[] tile, int center, int stride, int top, int minimum, double influence) {
         return cut(tile, center, stride, top, minimum, influence, SkyforgeClusterLake.Y, Double.NaN);

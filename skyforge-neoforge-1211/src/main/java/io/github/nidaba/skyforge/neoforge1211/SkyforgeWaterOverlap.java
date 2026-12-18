@@ -53,6 +53,20 @@ final class SkyforgeWaterOverlap {
             boolean wet = s.depth > 0;
             String group = wet ? "Wet" : "Dry";
             count(counts, group);
+            if (s.formedY < s.composedY) count(counts, group + "Cut");
+            if (wet) {
+                // Count each undirected bed edge once. A gentle step alone
+                // does not establish a complete downhill route to a safe outlet.
+                for (int axis = 0; axis < 2; axis++) {
+                    var other = cells.get(p.offset(axis, 1 - axis));
+                    if (other == null || other.source.depth == 0) continue;
+                    var t = other.source;
+                    if (Math.abs(s.nativeY + s.depth - t.nativeY - t.depth) > 1) continue;
+                    count(counts, "WetEdges");
+                    if (Math.abs(s.composedY - t.composedY) > 2) count(counts, "SteepBefore");
+                    if (Math.abs(s.formedY - t.formedY) > 2) count(counts, "SteepAfter");
+                }
+            }
             if (cell.water) count(counts, group + "Water");
             if (wet != (s.postDepth > 0)) count(counts, "WetChanged");
             if (s.projectedDirt) count(counts, group + "ProjectedDirt");

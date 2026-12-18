@@ -258,7 +258,10 @@ final class MinecraftNativeSurfaceSnapshot {
         return result;
     }
 
-    int formationCut(int x, int z, int top, int minimum, double influence, int datum, double boundary) {
+    int formationCut(int x, int z, int top, int minimum, double influence, int datum, double boundary,
+            boolean corridor) {
+        if (formationHalo != null && corridor) return SkyforgeClusterFormation.corridorCut(formationHalo,
+                profileHeightIndex(x, z), PROFILE_FILTER_WIDTH, top, minimum, influence, datum, boundary);
         return formationHalo == null ? 0 : SkyforgeClusterFormation.cut(formationHalo,
                 profileHeightIndex(x, z), PROFILE_FILTER_WIDTH, top, minimum, influence, datum, boundary);
     }
