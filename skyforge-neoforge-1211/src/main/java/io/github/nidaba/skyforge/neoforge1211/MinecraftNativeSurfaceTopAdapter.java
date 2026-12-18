@@ -191,11 +191,23 @@ public final class MinecraftNativeSurfaceTopAdapter {
                     int datum = ownerId.equals(hydrologyOwner) ? SkyforgeClusterLake.Y
                             : (int) Math.round(SkyforgeNeoForge1211DevRuntime.catalog().volumes()
                                     .get(ownerId.groupOrdinal()).compiledVolume().descriptor().suspensionElevation());
-                    int cut = ownerId.groupOrdinal() == 0 ? 0 : snapshot.formationCut(localX, localZ, targetTopY, minimumAllowedY, providerInfluence,
-                            datum, boundary, ownerId.groupIdentifier().equals("sf-imp-1526-spine"));
-                    targetTopY -= cut;
+                    int cut = 0;
+                    if (ownerId.groupIdentifier().equals("sf-imp-1526-spine")) {
+                        int water = SkyforgeClusterLandscape.waterY(datum);
+                        int translated = nativeSurface.orElseThrow().worldY() + water - (snapshot.seaLevel() - 1);
+                        if (comparison != null) {
+                            comparison.interior[surfaceIndex] = edgeDistance >= SkyforgeClusterLandscape.INTERIOR;
+                            comparison.translated[surfaceIndex] = translated;
+                        }
+                        targetTopY = SkyforgeClusterLandscape.surface(originalTopY, translated, water,
+                                edgeDistance, minimumAllowedY, maximumAllowedY);
+                    } else if (ownerId.groupOrdinal() != 0) {
+                        cut = snapshot.formationCut(localX, localZ, targetTopY, minimumAllowedY, providerInfluence,
+                                datum, boundary, false);
+                        targetTopY -= cut;
+                    }
                     if (comparison != null) comparison.formed[surfaceIndex] = targetTopY;
-                    projectedProviderRelief -= cut;
+                    projectedProviderRelief = (long) targetTopY - originalTopY;
                     if (cut > 0) SkyforgeRuntimePerformanceMetrics.recordSample("cluster.formationCut", cut);
                 }
                 diagnosticFilteredProviderY[surfaceIndex] = filteredProviderY;
@@ -206,7 +218,10 @@ public final class MinecraftNativeSurfaceTopAdapter {
                 diagnosticAuthoredMaterials[surfaceIndex] = authoredCapSurfaceMaterial;
                 ResourceLocation nativeBlockKey = nativeSurface.orElseThrow().blockKey();
                 ResourceLocation providerSurfaceMaterial;
-                if (dominantProviderSurfaceMaterial != null
+                if (hydrologyOwner != null && ownerId.groupIdentifier().equals("sf-imp-1526-spine")
+                        && stableTerrainProfileMaterial(nativeBlockKey)) {
+                    providerSurfaceMaterial = nativeBlockKey;
+                } else if (dominantProviderSurfaceMaterial != null
                         && ((SkyforgeMinecraftBlockPalette.STONE.equals(nativeBlockKey)
                                         && !SkyforgeMinecraftBlockPalette.STONE.equals(dominantProviderSurfaceMaterial))
                                 || !stableTerrainProfileMaterial(nativeBlockKey))) {

@@ -55,6 +55,11 @@ final class SkyforgeClusterLakeBed {
     }
 
     static void finish(ServerLevel level, Set<Long> water, int y, SkyforgeClusterWaterSurvey survey, String prefix) {
+        finish(level, water, y, survey, prefix, false);
+    }
+
+    static void finish(ServerLevel level, Set<Long> water, int y, SkyforgeClusterWaterSurvey survey, String prefix,
+            boolean landscape) {
         var original = new HashMap<BlockPos, BlockState>();
         int[] samples = {0, 0};
         try {
@@ -64,7 +69,7 @@ final class SkyforgeClusterLakeBed {
                 if (floor) {
                     var key = survey.sediment(p.getX(), p.getZ());
                     if (key != null) samples[0]++;
-                    if (patch(p) > -0.35) {
+                    if (landscape || patch(p) > -0.35) {
                         var nativeBed = sediment(key, target,
                                 level.getBlockState(p.below()).isCollisionShapeFullBlock(level, p.below()));
                         if (target != nativeBed) samples[1]++;

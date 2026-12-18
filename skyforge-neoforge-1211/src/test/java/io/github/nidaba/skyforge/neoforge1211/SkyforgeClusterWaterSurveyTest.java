@@ -11,6 +11,33 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterWaterSurveyTest {
     @Test
+    void transferKeepsBedAndBanksTogetherAndClosesBeforeTheRim() {
+        for (int h = 179; h < 237; h++) {
+            assertEquals(h, SkyforgeClusterLandscape.surface(213, h, 192, 28, 130, 270));
+        }
+        assertEquals(193, SkyforgeClusterLandscape.surface(180, 182, 192, 11, 130, 270));
+        assertEquals(180, SkyforgeClusterLandscape.surface(180, 182, 192, 1, 130, 270));
+    }
+
+    @Test
+    void landscapeRejectsDryIntrusionsUnsurveyedEdgesAndMissingSupport() {
+        for (int fault = 0; fault <= 3; fault++) {
+            var survey = new SkyforgeClusterWaterSurvey();
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
+                if (fault == 1 && x == 2 && z == 0) continue;
+                boolean bank = Math.abs(x) == 2 || Math.abs(z) == 2;
+                survey.add(x, z, bank ? 193 : 189, bank || (fault == 2 && x == 0) ? 0 : 3, null);
+            }
+            boolean intact = fault != 3;
+            var terrain = new SkyforgeClusterWaterSurvey.Terrain() {
+                public boolean barrier(int x, int y, int z) { return intact && y <= survey.top(x, z); }
+                public boolean empty(int x, int y, int z) { return y > survey.top(x, z); }
+            };
+            assertEquals(fault == 0 ? 9 : 0, survey.landscape(192, terrain).columns().size());
+        }
+    }
+
+    @Test
     void nativeSheetTracksBedStepsAndStopsAtDryOrDisconnectedWater() {
         var survey = new SkyforgeClusterWaterSurvey();
         for (int x = 1150; x <= 1170; x++) {

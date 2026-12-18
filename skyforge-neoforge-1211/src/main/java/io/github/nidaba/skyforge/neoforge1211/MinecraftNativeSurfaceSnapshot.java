@@ -75,6 +75,9 @@ final class MinecraftNativeSurfaceSnapshot {
     // Density-stage water and bed samples, before surface rules. Both the
     // detached height-only path and the full provider path use the same scan.
     private int[] formationTile;
+    private int seaLevel;
+
+    int seaLevel() { return seaLevel; }
     private int[] formationHalo;
     // Server diagnostics only. Use the source chunk before island biome replacement.
     private byte[] waterBiomes;
@@ -254,6 +257,7 @@ final class MinecraftNativeSurfaceSnapshot {
                 providerReliefDatums, waterDepths);
         result.caveSample = caveSample;
         result.formationHalo = hydro;
+        result.seaLevel = generator.getSeaLevel();
         result.waterBiomes = waterBiomes;
         return result;
     }

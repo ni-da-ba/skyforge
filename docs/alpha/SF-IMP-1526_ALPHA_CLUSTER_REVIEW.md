@@ -23,12 +23,10 @@ For the additional feeder, fly to Lobed with `/tp @s 1611 245 16 0 80` and let t
 Follow the stream from (1611, 207, 16) to (1628, 198, 19). Check whether its bends,
 short drops and broad pools fit the surrounding slopes. Inspect the banks for spills,
 buried trees and suspended plants. Tableland has a closed pool without a feeder near
-(843, 217, -46). On Spine follow the provider-guided river to the receiving pool
-near X 1160, Z 56. Judge the whole descent, including how bends, shelves,
-bank vegetation and cascades fit the slopes.
-On the new Spine specimen use `/tp @s 1175 275 22 0 90`. Check whether the connected provider bed
-reads as one river from above and in the shallows. Look for terraces, cut-off shelves,
-abrupt depth changes and exposed side walls. The receiving pool is still a Skyforge control.
+(843, 217, -46). On Spine use `/tp @s 1176 280 0 0 90`. The water surface is level at
+Y192. Compare the interior banks and riverbed with the old stepped descent on #1588.
+Check the ends separately for conspicuous closure against the island rim. There is no
+constructed feeder, cascade or receiving pool. The detached provider is the machine reference.
 
 For the early water pass, inspect the approach to the Shrubland stream from above
 and from the bank. Look for broader hollows, sudden ledges, chunk seams and

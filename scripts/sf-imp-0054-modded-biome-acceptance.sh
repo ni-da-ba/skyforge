@@ -111,28 +111,22 @@ verify_server_result() {
     grep -Fxq 'member2Water=185' "$result"
     grep -Fxq 'member2StreamCells=0' "$result"
     grep -Eq '^member3Water=[1-9][0-9]+$' "$result"
-    test "$(sed -n 's/^member3FeederColumns=//p' "$result")" -ge 100
-    test "$(sed -n 's/^member3FeederDrop=//p' "$result")" -ge 12
-    grep -Eq '^member3FeederSubmerged=[1-9][0-9]*$' "$result"
+    grep -Fxq 'member3StreamCells=0' "$result"
     grep -Fxq 'member4FeederDigest=10511393530119464636' "$result"
     grep -Fxq 'member4FeederDrop=9' "$result"
     grep -Eq '^member4FeederPlants=[1-9][0-9]*$' "$result"
     if [[ "$result" == "$server_result" ]]; then
-      # Spine must improve on the uncut projection, not merely on the older
-      # shoreline cut. Compare the same complete neighborhoods as #1583.
+      # Compare against all native interior samples, including missing wet columns.
       grep -Fxq 'member3HydroWetLow=2712' "$result"
-      test "$(sed -n 's/^member3RouteLength=//p' "$result")" -ge 50
-      grep -Fxq "member3NativeColumns=$(sed -n 's/^member3FeederColumns=//p' "$result")" "$result"
-      test "$(sed -n 's/^member3ExactDepth=//p' "$result")" -ge 100
+      core=$(sed -n 's/^member3Core=//p' "$result")
+      exact=$(sed -n 's/^member3ExactSurface=//p' "$result")
+      wet=$(sed -n 's/^member3CoreWet=//p' "$result")
+      full=$(sed -n 's/^member3FullDepth=//p' "$result")
+      (( core >= 3000 && exact * 100 >= 95 * core && wet >= 500 && full * 100 >= 95 * wet )) || return 1
+      test "$(sed -n 's/^member3RiverTagged=//p' "$result")" -ge 500
       grep -Fxq 'member3DrainBeds=4555' "$result"
-      grep -Eq '^member3DrainSupportedSteps=[0-9]+$' "$result"
-      grep -Fxq 'member3DrainAfter=4533' "$result"
-      grep -Fxq 'member3DrainSupported=0' "$result"
-      grep -Eq '^member3DrainLipFour=[0-9]+$' "$result"
       grep -Fxq 'member3HydroWetKept=1543' "$result"
       grep -Fxq 'member1HydroWetKeptAfterCut=3226' "$result"
-      grep -Fxq 'member3FormedPits=0' "$result"
-      test "$(sed -n 's/^member3HydroWetKeptAfterCut=//p' "$result")" -gt 1543
       grep -Fxq 'member4RouteLength=118' "$result"
       grep -Fxq 'member4NativeSpine=48' "$result"
     fi
