@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Native landscape transfer — 2026-12-18
+
+The owner rejected the reconstructed Spine river as artificial. Evaluate the same source landscape with a single vertical translation of land and water, closed inside the existing island. Check topography and depth fidelity independently of visual acceptance.
+
 ## Provider river profile — 2026-12-18
 
 The owner requested direct use of provider river generation. On Spine, transfer the active generator's connected wet bed, depth and supported sediment. Evaluate fidelity and containment before extending to other islands. The outlet and pool remain authored.

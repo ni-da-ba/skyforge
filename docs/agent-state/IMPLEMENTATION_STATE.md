@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Native landscape transfer — 2026-12-18
+
+Spine only. Translate post-surface heights relative to generator sea level minus one. Keep the interior at full scale from 28 blocks inward, retain the authored rim and taper the submerged bed into dry ground. Fill the largest sealed provider component with no feeder. Require owned walls, empty space and a supported floor. Compare all core heights and wet depths against the detached provider after population. Retain earlier saves and independent island controls. This experiment transfers topography only, with existing cluster biome and decoration policy. No outlet, provider cave transfer, or new seed search.
+
 ## Provider river profile — 2026-12-18
 
 Reuse the detached noise fill and surface rules. Require matching native water elevations across the Spine route and flood laterally from level reaches within owned grade and support limits. Keep falls and the terminal basin under local control. Spine alone admits up to 8192 stream cells to avoid truncating a provider sheet. Compare native coverage, exact depth and persisted feeder evidence. No general river classification, new fluid simulation or arbitrary seed support.

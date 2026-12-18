@@ -1,0 +1,61 @@
+package io.github.nidaba.skyforge.neoforge1211;
+
+import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.chunk.LevelChunk;
+
+/** A single translated surface on the development Spine. No route or downhill grade. */
+final class SkyforgeClusterLandscape {
+    static final int LIMIT = 65536;
+    static final int INTERIOR = 28;
+
+    private int core, exact, wet, fullDepth, river, columns;
+
+    void sample(LevelChunk chunk, SkyforgeSurfaceComparison tile) {
+        for (int i = 0; i < 256; i++) {
+            var s = tile.sources[i];
+            if (s == null) continue;
+            var floor = new BlockPos(chunk.getPos().getMinBlockX() + (i & 15), s.formedY(),
+                    chunk.getPos().getMinBlockZ() + (i >> 4));
+            int depth = 0;
+            while (floor.getY() + depth + 1 < chunk.getMaxBuildHeight()
+                    && chunk.getFluidState(floor.above(depth + 1)).is(FluidTags.WATER)) depth++;
+            if (depth > 0) {
+                columns++;
+                if (s.biome() == 1) river++;
+            }
+            if (!tile.interior[i]) continue;
+            core++;
+            boolean matches = floor.getY() == tile.translated[i]
+                    && chunk.getBlockState(floor).isCollisionShapeFullBlock(chunk, floor);
+            if (matches) exact++;
+            if (s.postDepth() > 0) {
+                wet++;
+                if (matches && depth == s.postDepth()) fullDepth++;
+            }
+        }
+    }
+
+    Map<String, Integer> evidence() {
+        return Map.of("member3Core", core, "member3ExactSurface", exact, "member3CoreWet", wet,
+                "member3FullDepth", fullDepth, "member3RiverTagged", river, "member3SheetColumns", columns);
+    }
+
+    // Top occupied water block. Reserve twelve blocks above the suspension plane for the bed.
+    static int waterY(int suspension) { return suspension + 12; }
+
+    static int surface(int cap, int translated, int water, double edge, int minimum, int maximum) {
+        // Taper the native bed up to dry land before blending back to the authored rim.
+        // A dry collar isolates the interior flood from all exterior low ground.
+        double inner = MinecraftNativeSurfaceTopAdapter.providerReliefInfluenceAtFootprintEdge(
+                Math.max(0, edge - 12), INTERIOR - 12);
+        double outer = MinecraftNativeSurfaceTopAdapter.providerReliefInfluenceAtFootprintEdge(
+                Math.max(0, edge - 1), 9);
+        double shoulder = Math.max(water + 1, translated);
+        double land = shoulder + inner * (translated - shoulder);
+        int target = (int) Math.round(cap + outer * (land - cap));
+        int lower = Math.min(maximum, minimum + (int) Math.round(5 * outer));
+        return Math.clamp(target, lower, maximum);
+    }
+}

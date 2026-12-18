@@ -498,13 +498,20 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             int cx = (int) Math.floor(descriptor.centerX()) >> 4;
             int cz = (int) Math.floor(descriptor.centerZ()) >> 4;
             var audit = new SurfaceBiomeAudit(volume.id(), biome);
+            boolean transfer = volume.id().groupIdentifier().equals("sf-imp-1526-spine");
             for (long key : keys) {
                 int x = ChunkPos.getX(key), z = ChunkPos.getZ(key);
-                if (Math.abs(x - cx) > 4 || Math.abs(z - cz) > 4) continue;
+                if (!transfer && (Math.abs(x - cx) > 4 || Math.abs(z - cz) > 4)) continue;
                 var chunk = level.getChunkSource().getChunkNow(x, z);
                 if (chunk == null) return false;
                 if (SkyforgeNeoForge1211SurfaceStage.clusterGround(chunk.getPos()).isEmpty()) return resolved = true;
                 audit.collectGround(chunk);
+            }
+            if (transfer) {
+                int y = SkyforgeClusterLandscape.waterY((int) Math.round(descriptor.suspensionElevation()));
+                var choice = audit.water.landscape(y, audit);
+                lake.installMember(level, volume, label, choice, audit.water, audit);
+                return resolved = true;
             }
             if (search == null) {
                 search = new SkyforgeClusterWaterSurvey.Search(audit.water);
@@ -1021,6 +1028,9 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             groundByChunk.forEach((key, ground) -> overlap.sample(surveyed.get(key), ground.comparison));
             SkyforgeAutomatedAcceptanceHarness.record(overlap.report(label + "Hydro"));
             if (owner.groupIdentifier().equals("sf-imp-1526-spine")) {
+                var fidelity = new SkyforgeClusterLandscape();
+                groundByChunk.forEach((key, ground) -> fidelity.sample(surveyed.get(key), ground.comparison));
+                SkyforgeAutomatedAcceptanceHarness.record(fidelity.evidence());
                 var drainage = new SkyforgeSpineDrainage();
                 groundByChunk.forEach((key, ground) ->
                         drainage.sample(surveyed.get(key).getPos(), ground.comparison, this));

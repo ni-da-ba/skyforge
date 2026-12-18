@@ -39,26 +39,7 @@ final class SkyforgeClusterLake extends SavedData {
             String label, SkyforgeClusterWaterSurvey.Choice choice, SkyforgeClusterWaterSurvey survey,
             SkyforgeClusterWaterSurvey.Terrain terrain) {
         if (resolved(label) || !enabled(level)) return;
-        if (choice == null && volume.id().groupIdentifier().equals("sf-imp-1526-spine")) {
-            var river = new SkyforgeSpineRiver(survey, terrain);
-            if (river.plan()) {
-                var pool = river.poolCells();
-                var stream = new SkyforgeClusterStream();
-                members.put(label, pool);
-                memberWater.addAll(pool);
-                feeders.put(label, stream);
-                try {
-                    river.install(level, stream);
-                    setDirty();
-                    return;
-                } catch (RuntimeException failure) {
-                    members.remove(label);
-                    memberWater.removeAll(pool);
-                    feeders.remove(label);
-                    throw failure;
-                }
-            }
-        }
+        boolean landscape = volume.id().groupIdentifier().equals("sf-imp-1526-spine");
         var mask = new HashSet<Long>();
         if (choice != null) {
             for (var column : choice.columns()) {
@@ -83,7 +64,7 @@ final class SkyforgeClusterLake extends SavedData {
                     throw new IllegalStateException("Failed " + label + " lake");
                 }
             }
-            if (!mask.isEmpty()) SkyforgeClusterLakeBed.finish(level, mask, choice.y(), survey, label);
+            if (!mask.isEmpty()) SkyforgeClusterLakeBed.finish(level, mask, choice.y(), survey, label, landscape);
             members.put(label, Set.copyOf(mask));
             setDirty();
         } catch (RuntimeException failure) {
@@ -94,7 +75,7 @@ final class SkyforgeClusterLake extends SavedData {
             }
             throw failure;
         }
-        if (mask.isEmpty()) return;
+        if (mask.isEmpty() || landscape) return;
         // Resolve against the same owner-scoped ground as the lake, before decoration.
         var stream = new SkyforgeClusterStream();
         feeders.put(label, stream);
@@ -279,7 +260,8 @@ final class SkyforgeClusterLake extends SavedData {
             var mask = new HashSet<Long>();
             for (long key : tag.getLongArray(label)) {
                 var p = BlockPos.of(key);
-                if (!volume.bounds().contains(p.getX(), p.getY(), p.getZ()) || !mask.add(key) || mask.size() > 4096) {
+                int limit = label.equals("member3") ? SkyforgeClusterLandscape.LIMIT : 4096;
+                if (!volume.bounds().contains(p.getX(), p.getY(), p.getZ()) || !mask.add(key) || mask.size() > limit) {
                     throw new IllegalStateException("Invalid saved " + label + " lake");
                 }
             }

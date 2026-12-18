@@ -113,6 +113,38 @@ final class SkyforgeClusterWaterSurvey {
 
     record Choice(int y, List<Fill> columns) {}
 
+    // Select the largest intact provider component, not a path through it. Reject
+    // open boundaries and any flood that would submerge originally dry ground.
+    Choice landscape(int y, Terrain terrain) {
+        var seen = new HashSet<Point>();
+        var selected = List.<Fill>of();
+        for (var start : beds.keySet().stream().sorted(Comparator.comparingInt(Point::x)
+                .thenComparingInt(Point::z)).toList()) {
+            if (beds.get(start).top >= y || !seen.add(start)) continue;
+            var queue = new ArrayDeque<Point>();
+            var points = new ArrayList<Point>();
+            queue.add(start);
+            boolean valid = true;
+            while (!queue.isEmpty()) {
+                var p = queue.remove();
+                points.add(p);
+                var bed = beds.get(p);
+                if (bed.depth < y - bed.top) valid = false;
+                for (int d = 0; d < 4; d++) {
+                    var q = p.neighbor(d);
+                    var other = beds.get(q);
+                    if (other == null) valid = false;
+                    else if (other.top < y && seen.add(q)) queue.add(q);
+                }
+            }
+            if (!valid || points.size() <= selected.size()) continue;
+            var pool = inspect(terrain, points, y, points.size());
+            if (pool == null || pool.occupied != 0 || pool.volume > SkyforgeClusterLandscape.LIMIT) continue;
+            selected = points.stream().map(p -> new Fill(p.x, p.z, beds.get(p).top)).toList();
+        }
+        return new Choice(y, selected);
+    }
+
     boolean stillValid(Choice choice, Terrain terrain) {
         var start = choice.columns.getFirst();
         return connectedFill(start.x, choice.y, start.z, terrain).equals(choice.columns);
