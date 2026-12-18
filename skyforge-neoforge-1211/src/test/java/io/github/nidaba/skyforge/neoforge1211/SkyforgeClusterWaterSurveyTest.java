@@ -10,6 +10,21 @@ import net.minecraft.world.level.block.Blocks;
 import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterWaterSurveyTest {
+    @org.junit.jupiter.api.Test
+    void savedFeederUsesMemberAdmissionAndLocalWaterLevel() {
+        var stream = new SkyforgeClusterStream();
+        var p = new net.minecraft.core.BlockPos(844, 219, -43);
+        long[] cells = {p.asLong()};
+        stream.load(cells, 217, p::equals);
+        assertEquals(true, stream.has(p));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> stream.load(cells, 217, q -> false));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> stream.load(cells, 220, p::equals));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> stream.load(new long[]{p.asLong(), p.asLong()}, 217, p::equals));
+    }
+
     @Test
     void earlyFormationNeedsBothBanksAndWaterAndPreservesCapRimAndLake() {
         int[] tile = new int[225];

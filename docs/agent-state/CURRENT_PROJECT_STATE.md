@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Cluster feeder coverage — 2026-12-17
+
+The continuous surface rollout passed five-member generation and reopen in #1581. Extend terrain-selected feeder routing to the additional members with admitted pools. Preserve dry outcomes. Check connection, containment and persistence before visual review.
+
 ## Cluster-wide surface rollout — 2026-12-16
 
 Owner accepted continuous composition on the three additional islands in #1580. Apply it to the whole alpha cluster and correct buried grass. Verify the coupled lake, cave, stream and persisted ecology before expanding the review.

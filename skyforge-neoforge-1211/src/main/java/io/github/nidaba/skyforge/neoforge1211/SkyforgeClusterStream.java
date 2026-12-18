@@ -40,13 +40,18 @@ final class SkyforgeClusterStream {
     long[] save() { return water.stream().mapToLong(BlockPos::asLong).sorted().toArray(); }
 
     void load(long[] keys, boolean west, int y) {
+        load(keys, y, p -> {
+            int x = p.getX() >> 4, z = p.getZ() >> 4;
+            return west ? SkyforgeClusterLake.inForestWindow(x, z)
+                    : x >= 23 && x <= 28 && z >= -4 && z <= 2;
+        });
+    }
+
+    void load(long[] keys, int y, java.util.function.Predicate<BlockPos> admitted) {
         var mask = new HashSet<BlockPos>();
         for (long key : keys) {
             var p = BlockPos.of(key);
-            int x = p.getX() >> 4, z = p.getZ() >> 4;
-            boolean inside = west ? SkyforgeClusterLake.inForestWindow(x, z)
-                    : x >= 23 && x <= 28 && z >= -4 && z <= 2;
-            if (!inside || p.getY() < y || p.getY() > y + 128 || !mask.add(p) || mask.size() > 1024) {
+            if (!admitted.test(p) || p.getY() < y || p.getY() > y + 128 || !mask.add(p) || mask.size() > 1024) {
                 throw new IllegalArgumentException("Invalid saved feeder at " + p);
             }
         }
@@ -55,7 +60,7 @@ final class SkyforgeClusterStream {
 
     void place(ServerLevel level, List<SkyforgeClusterWaterSurvey.Reach> route, int y,
             SkyforgeClusterWaterSurvey.Terrain terrain, SkyforgeClusterLake lake,
-            SkyforgeClusterWaterSurvey survey) {
+            SkyforgeClusterWaterSurvey survey, String member) {
         if (route.isEmpty() || route.size() > 256 || route.getFirst().surface() > y + 128) return;
         var mask = new HashSet<BlockPos>();
         var edits = new LinkedHashMap<BlockPos, BlockState>();
@@ -109,7 +114,6 @@ final class SkyforgeClusterStream {
           edge = expanded;
         }
         var pools = deepen(mask, edits, survey, terrain, lake, y);
-        String member = route.getFirst().x() < 0 ? "forest" : "shrubland";
         long nativeSpine = route.stream().filter(r -> survey.depth(r.x(), r.z()) > 0).count();
         SkyforgeAutomatedAcceptanceHarness.record(Map.of(member + "NativeWidening", nativeExtras,
                 member + "NativeSpine", nativeSpine,

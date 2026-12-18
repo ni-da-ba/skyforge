@@ -512,7 +512,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
             var choice = audit.water.finish(search, audit);
             search = null;
-            lake.installMember(level, volume, label, choice, audit.water);
+            lake.installMember(level, volume, label, choice, audit.water, audit);
             return resolved = true;
         }
     }
