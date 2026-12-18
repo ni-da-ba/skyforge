@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Spine cascade — 2026-12-18
+
+Bounded development specimen for seed 592850352 only. Select a local provider-wet approach upstream of the #1585 rim witness. Require an owned five-block floor, bank containment and open headroom before cutting. Record the fixed geometry by lip coordinate and check source, falling water and pool ticks on fresh and reopen. No retrofits or exterior water.
+
 ## Spine drainage continuity — 2026-12-18
 
 At dd35b869c, 4,533 of 4,555 wet columns could reach a rim by grade, but none of 72 contacts passed full floor support. Measure one, two and four terminal thin columns separately. No interior gaps permitted and no discharge authorized.

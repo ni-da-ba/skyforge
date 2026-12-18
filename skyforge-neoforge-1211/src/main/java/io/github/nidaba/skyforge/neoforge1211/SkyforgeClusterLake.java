@@ -25,6 +25,12 @@ final class SkyforgeClusterLake extends SavedData {
     private Set<Long> forest = Set.of();
     private final Map<String, Set<Long>> members = new java.util.HashMap<>();
     private final Set<Long> memberWater = new HashSet<>();
+    private SkyforgeSpineCascade cascade;
+
+    private void registerCascade(SkyforgeSpineCascade value) {
+        cascade = value;
+        value.water().keySet().forEach(p -> memberWater.add(p.asLong()));
+    }
     private final Map<String, SkyforgeClusterStream> feeders = new java.util.HashMap<>();
 
     boolean resolved(String label) { return members.containsKey(label); }
@@ -33,6 +39,19 @@ final class SkyforgeClusterLake extends SavedData {
             String label, SkyforgeClusterWaterSurvey.Choice choice, SkyforgeClusterWaterSurvey survey,
             SkyforgeClusterWaterSurvey.Terrain terrain) {
         if (resolved(label) || !enabled(level)) return;
+        if (choice == null && volume.id().groupIdentifier().equals("sf-imp-1526-spine")) {
+            var candidate = SkyforgeSpineCascade.choose(survey, terrain);
+            if (candidate != null) {
+                registerCascade(candidate);
+                try {
+                    candidate.install(level, survey, terrain);
+                } catch (RuntimeException failure) {
+                    candidate.water().keySet().forEach(p -> memberWater.remove(p.asLong()));
+                    cascade = null;
+                    throw failure;
+                }
+            }
+        }
         var mask = new HashSet<Long>();
         if (choice != null) {
             for (var column : choice.columns()) {
@@ -77,6 +96,7 @@ final class SkyforgeClusterLake extends SavedData {
     }
 
     void verifyMember(ServerLevel level, String label) {
+        if (label.equals("member3") && cascade != null) cascade.verify(level, this);
         var stream = feeders.get(label);
         var mask = java.util.Objects.requireNonNull(members.get(label), label);
         long digest = 0xcbf29ce484222325L;
@@ -271,6 +291,11 @@ final class SkyforgeClusterLake extends SavedData {
                 lake.feeders.put(label, stream);
             }
         }
+        if (tag.contains("spineCascadeLip")) {
+            if (!Set.of().equals(lake.members.get("member3")) || lake.feeders.containsKey("member3"))
+                throw new IllegalStateException("Conflicting Spine water");
+            lake.registerCascade(new SkyforgeSpineCascade(BlockPos.of(tag.getLong("spineCascadeLip"))));
+        }
         lake.west.load(tag.getLongArray("westStream"), true, lake.forestY);
         lake.east.load(tag.getLongArray("eastStream"), false, Y);
         lake.east.loadValley(tag.getLongArray("eastValley"));
@@ -289,6 +314,7 @@ final class SkyforgeClusterLake extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putLongArray("cells", cells.stream().mapToLong(Long::longValue).sorted().toArray());
+        if (cascade != null) tag.putLong("spineCascadeLip", cascade.lip().asLong());
         members.forEach((label, mask) -> tag.putLongArray(label, mask.stream().mapToLong(Long::longValue).sorted().toArray()));
         tag.putLongArray("westStream", west.save());
         feeders.forEach((label, stream) -> {
