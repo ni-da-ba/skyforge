@@ -537,8 +537,11 @@ final class MinecraftNativeSurfaceSnapshot {
                     captured.waterBiomes[i] = -1;
                     continue;
                 }
-                var biome = providerChunk.getNoiseBiome((chunkPos.getMinBlockX() + (i & 15)) >> 2,
-                        (tile[i] + 1) >> 2, (chunkPos.getMinBlockZ() + (i >> 4)) >> 2);
+                // Detached protochunks have populated sections after createBiomes().join()
+                // but do not advance through the live chunk status pipeline.
+                int y = Math.min(tile[i] + 1, providerChunk.getMaxBuildHeight() - 1);
+                var biome = providerChunk.getSection(providerChunk.getSectionIndex(y))
+                        .getNoiseBiome((i & 15) >> 2, (y & 15) >> 2, i >> 6);
                 if (biome.is(net.minecraft.tags.BiomeTags.IS_RIVER)) captured.waterBiomes[i] = 1;
                 else if (biome.is(net.minecraft.tags.BiomeTags.IS_OCEAN)) captured.waterBiomes[i] = 2;
             }
