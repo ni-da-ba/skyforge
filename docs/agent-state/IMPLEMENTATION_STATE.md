@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Spine river — 2026-12-18
+
+Use a bounded mouth search upstream of the previous rim contact. Prefer wet ground and small cuts during reverse cost search. Form connected shelves and a receiving basin subject to owned support. Reuse feeder persistence, fluid fencing, valley shaping and native aquatic features. Old single-cascade saves retain their stored geometry. The earlier drainage metric now observes modified ground during support checks.
+
 ## Spine cascade — 2026-12-18
 
 Bounded development specimen for seed 592850352 only. Select a local provider-wet approach upstream of the #1585 rim witness. Require an owned five-block floor, bank containment and open headroom before cutting. Record the fixed geometry by lip coordinate and check source, falling water and pool ticks on fresh and reopen. No retrofits or exterior water.

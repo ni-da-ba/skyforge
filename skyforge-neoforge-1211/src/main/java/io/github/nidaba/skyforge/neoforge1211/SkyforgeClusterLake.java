@@ -40,14 +40,21 @@ final class SkyforgeClusterLake extends SavedData {
             SkyforgeClusterWaterSurvey.Terrain terrain) {
         if (resolved(label) || !enabled(level)) return;
         if (choice == null && volume.id().groupIdentifier().equals("sf-imp-1526-spine")) {
-            var candidate = SkyforgeSpineCascade.choose(survey, terrain);
-            if (candidate != null) {
-                registerCascade(candidate);
+            var river = new SkyforgeSpineRiver(survey, terrain);
+            if (river.plan()) {
+                var pool = river.poolCells();
+                var stream = new SkyforgeClusterStream();
+                members.put(label, pool);
+                memberWater.addAll(pool);
+                feeders.put(label, stream);
                 try {
-                    candidate.install(level, survey, terrain);
+                    river.install(level, stream);
+                    setDirty();
+                    return;
                 } catch (RuntimeException failure) {
-                    candidate.water().keySet().forEach(p -> memberWater.remove(p.asLong()));
-                    cascade = null;
+                    members.remove(label);
+                    memberWater.removeAll(pool);
+                    feeders.remove(label);
                     throw failure;
                 }
             }
