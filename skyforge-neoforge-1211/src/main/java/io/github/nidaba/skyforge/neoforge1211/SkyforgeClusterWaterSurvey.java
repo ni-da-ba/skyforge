@@ -116,8 +116,13 @@ final class SkyforgeClusterWaterSurvey {
     // Select the largest intact provider component, not a path through it. Reject
     // open boundaries and any flood that would submerge originally dry ground.
     Choice landscape(int y, Terrain terrain) {
+        return landscape(y, terrain, false);
+    }
+
+    Choice landscape(int y, Terrain terrain, boolean allComponents) {
         var seen = new HashSet<Point>();
-        var selected = List.<Fill>of();
+        var selected = new ArrayList<Fill>();
+        int cells = 0;
         for (var start : beds.keySet().stream().sorted(Comparator.comparingInt(Point::x)
                 .thenComparingInt(Point::z)).toList()) {
             if (beds.get(start).top >= y || !seen.add(start)) continue;
@@ -137,12 +142,19 @@ final class SkyforgeClusterWaterSurvey {
                     else if (other.top < y && seen.add(q)) queue.add(q);
                 }
             }
-            if (!valid || points.size() <= selected.size()) continue;
+            if (!valid || (!allComponents && points.size() <= selected.size())) continue;
             var pool = inspect(terrain, points, y, points.size());
             if (pool == null || pool.occupied != 0 || pool.volume > SkyforgeClusterLandscape.LIMIT) continue;
-            selected = points.stream().map(p -> new Fill(p.x, p.z, beds.get(p).top)).toList();
+            if (!allComponents) {
+                selected.clear();
+                cells = 0;
+            }
+            if (cells + pool.volume > SkyforgeClusterLandscape.LIMIT)
+                throw new IllegalStateException("Native water exceeds member mask budget");
+            cells += pool.volume;
+            for (var p : points) selected.add(new Fill(p.x, p.z, beds.get(p).top));
         }
-        return new Choice(y, selected);
+        return new Choice(y, List.copyOf(selected));
     }
 
     boolean stillValid(Choice choice, Terrain terrain) {

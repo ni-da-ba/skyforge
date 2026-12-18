@@ -5,12 +5,19 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.chunk.LevelChunk;
 
-/** A single translated surface on the development Spine. No route or downhill grade. */
+/** One vertical translation per development island, including the water sheet. */
 final class SkyforgeClusterLandscape {
+    static boolean expanded() { return Boolean.getBoolean("skyforge.dev.fiveLandscapes"); }
+
+    static boolean transfers(io.github.nidaba.skyforge.world.SkyIslandWorldVolumeId owner) {
+        return expanded() || owner.groupIdentifier().equals("sf-imp-1526-spine");
+    }
+
     static final int LIMIT = 65536;
     static final int INTERIOR = 28;
 
     private int core, exact, wet, fullDepth, river, columns;
+    private int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
 
     void sample(LevelChunk chunk, SkyforgeSurfaceComparison tile) {
         for (int i = 0; i < 256; i++) {
@@ -27,6 +34,8 @@ final class SkyforgeClusterLandscape {
             }
             if (!tile.interior[i]) continue;
             core++;
+            low = Math.min(low, s.formedY());
+            high = Math.max(high, s.formedY());
             boolean matches = floor.getY() == tile.translated[i]
                     && chunk.getBlockState(floor).isCollisionShapeFullBlock(chunk, floor);
             if (matches) exact++;
@@ -37,9 +46,10 @@ final class SkyforgeClusterLandscape {
         }
     }
 
-    Map<String, Integer> evidence() {
-        return Map.of("member3Core", core, "member3ExactSurface", exact, "member3CoreWet", wet,
-                "member3FullDepth", fullDepth, "member3RiverTagged", river, "member3SheetColumns", columns);
+    Map<String, Integer> evidence(String label) {
+        return Map.of(label + "Core", core, label + "ExactSurface", exact, label + "CoreWet", wet,
+                label + "FullDepth", fullDepth, label + "RiverTagged", river, label + "SheetColumns", columns,
+                label + "CoreLow", low, label + "CoreHigh", high);
     }
 
     // Top occupied water block. Reserve twelve blocks above the suspension plane for the bed.

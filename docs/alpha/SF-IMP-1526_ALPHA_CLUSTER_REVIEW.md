@@ -1,5 +1,13 @@
 # SF-IMP-1526 Alpha Cluster Review
 
+## Five native landscapes
+
+Use `-PsfFiveLandscapes=true` with the launch task below for a separate game directory.
+Create a fresh world with the same seed and preset. Visit X 0, 392, 784, 1176 and 1568
+at Z 0 for Forest Massif, Shrubland Basin, Plains Tableland, Taiga Spine and Birch Lobed.
+Compare the apparent landforms, vegetation and water, then check the joins to the island rims.
+The original fixed cave and feeder checks below apply only without this flag.
+
 Use a fresh world. All five islands use continuous projection. Inspect Forest and Basin at X 0 and 392 near Z 0 for repeated scoring and exposed vertical stacks of grass. Check stream banks, lake containment and the cave entrance after the surface change.
 
 ## Launch

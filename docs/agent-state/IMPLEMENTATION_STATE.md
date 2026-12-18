@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Five native landscapes — 2026-12-18
+
+The opt-in sfFiveLandscapes fixture transfers all five local provider surfaces, using each suspension elevation plus twelve for water. Spine keeps its approved component. Other members retain all closed supported components. Compare actual depth and core elevation with each detached source, and check the Spine water digest on both boots. Keep the fixed Basin cave, streams and their acceptance gates in the original cluster. No automatic cave relocation or new terrain selection in this comparison.
+
 ## Native landscape transfer — 2026-12-18
 
 Spine only. Translate post-surface heights relative to generator sea level minus one. Keep the interior at full scale from 28 blocks inward, retain the authored rim and taper the submerged bed into dry ground. Fill the largest sealed provider component with no feeder. Require owned walls, empty space and a supported floor. Compare all core heights and wet depths against the detached provider after population. Retain earlier saves and independent island controls. This experiment transfers topography only, with existing cluster biome and decoration policy. No outlet, provider cave transfer, or new seed search.
