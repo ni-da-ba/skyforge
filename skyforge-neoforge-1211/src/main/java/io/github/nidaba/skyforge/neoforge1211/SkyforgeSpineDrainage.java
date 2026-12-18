@@ -42,6 +42,9 @@ final class SkyforgeSpineDrainage {
         trace(result, "Before", true, true, false);
         trace(result, "After", false, true, false);
         trace(result, "Supported", false, true, true);
+        traceFromRim(result, "LipOne", false, true, true, 1);
+        traceFromRim(result, "LipTwo", false, true, true, 2);
+        traceFromRim(result, "LipFour", false, true, true, 4);
         return result;
     }
 
@@ -50,21 +53,30 @@ final class SkyforgeSpineDrainage {
     // Reverse breadth-first search from all true rim contacts. One visit per
     // column handles flat runs without cycles. Sorted seeds settle equal paths.
     private void trace(Map<String, Integer> result, String name, boolean before, boolean grade, boolean shell) {
+        traceFromRim(result, name, before, grade, shell, 0);
+    }
+
+    // Permit a contiguous unsupported suffix only. Once the reverse search
+    // reaches solid ground it cannot cross another gap on the way upstream.
+    private void traceFromRim(Map<String, Integer> result, String name, boolean before, boolean grade,
+            boolean shell, int lip) {
         var queue = new ArrayDeque<Point>();
         var paths = new HashMap<Point, Path>();
-        beds.keySet().stream().filter(p -> beds.get(p).rim && (!shell || beds.get(p).supported))
+        beds.keySet().stream().filter(p -> beds.get(p).rim && (!shell || lip > 0 || beds.get(p).supported))
                 .sorted(java.util.Comparator.comparingInt(Point::x).thenComparingInt(Point::z))
                 .forEach(p -> {
                     queue.add(p);
                     paths.put(p, new Path(p, 0));
                 });
-        int longest = 0, descending = 0;
+        int longest = 0, descending = 0, eligible = 0;
+        var parent = new HashMap<Point, Point>();
         Point source = null;
         while (!queue.isEmpty()) {
             var p = queue.remove();
             var bed = beds.get(p);
             var path = paths.get(p);
-            if (height(bed, before) > height(beds.get(path.outlet), before)) {
+            if (!shell || bed.supported) eligible++;
+            if ((!shell || bed.supported) && height(bed, before) > height(beds.get(path.outlet), before)) {
                 descending++;
                 if (path.steps > longest) {
                     longest = path.steps;
@@ -74,16 +86,18 @@ final class SkyforgeSpineDrainage {
             for (var q : java.util.List.of(new Point(p.x - 1, p.z), new Point(p.x + 1, p.z),
                     new Point(p.x, p.z - 1), new Point(p.x, p.z + 1))) {
                 var next = beds.get(q);
-                if (next == null || paths.containsKey(q) || (shell && !next.supported)
+                if (next == null || paths.containsKey(q)
+                        || (shell && !next.supported && (bed.supported || path.steps + 1 >= lip))
                         || Math.abs(next.level - bed.level) > 1) continue;
                 int drop = height(next, before) - height(bed, before);
                 if (grade && (drop < 0 || drop > 2)) continue;
                 paths.put(q, new Path(path.outlet, path.steps + 1));
+                parent.put(q, p);
                 queue.add(q);
             }
         }
         String key = "member3Drain" + name;
-        result.put(key, paths.size());
+        result.put(key, eligible);
         if (!grade) return;
         result.put(key + "Descending", descending);
         result.put(key + "Steps", longest);
@@ -94,6 +108,15 @@ final class SkyforgeSpineDrainage {
             result.put(key + "OutletX", end.x);
             result.put(key + "OutletZ", end.z);
             result.put(key + "Drop", height(beds.get(source), before) - height(beds.get(end), before));
+            if (lip > 0) {
+                Point last = source;
+                while (parent.containsKey(last) && beds.get(parent.get(last)).supported) last = parent.get(last);
+                result.put(key + "LipLength", paths.get(last).steps);
+                result.put(key + "LastX", last.x);
+                result.put(key + "LastY", beds.get(last).after);
+                result.put(key + "LastZ", last.z);
+                result.put(key + "OutletY", beds.get(end).after);
+            }
         }
     }
 }

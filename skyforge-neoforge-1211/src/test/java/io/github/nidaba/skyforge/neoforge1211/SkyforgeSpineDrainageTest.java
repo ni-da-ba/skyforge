@@ -29,6 +29,20 @@ final class SkyforgeSpineDrainageTest {
     }
 
     @Test
+    void lipMayEndAChannelButCannotBridgeAnInteriorHole() {
+        var survey = new SkyforgeSpineDrainage();
+        for (int i = 0; i < 7; i++) {
+            survey.add(new SkyforgeSpineDrainage.Point(i, 0),
+                    new SkyforgeSpineDrainage.Bed(63, i, i, i == 0, i >= 2 && i != 4));
+        }
+        var result = survey.report();
+        assertEquals(0, result.get("member3DrainLipOne"));
+        assertEquals(2, result.get("member3DrainLipTwo"));
+        assertEquals(2, result.get("member3DrainLipFour"));
+        assertEquals(2, result.get("member3DrainLipTwoLipLength"));
+    }
+
+    @Test
     void surveyBoundaryIsNotAnOutlet() {
         var survey = new SkyforgeSpineDrainage();
         survey.add(new SkyforgeSpineDrainage.Point(15, 15),

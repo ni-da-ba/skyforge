@@ -2,6 +2,8 @@
 
 ## Spine drainage continuity — 2026-12-18
 
+At dd35b869c, 4,533 of 4,555 wet columns could reach a rim by grade, but none of 72 contacts passed full floor support. Measure one, two and four terminal thin columns separately. No interior gaps permitted and no discharge authorized.
+
 Owner observed no obvious defects on #1584. Measure cardinal wet-bed connectivity to exact footprint edges on the fresh server. Compare nonascending paths with drops up to two blocks before and after shaping. Check the formed path again with six owned solid samples per column. Report the longest shortest descent to a rim contact. This does not establish lateral bank clearance or safe discharge into the void.
 
 ## Spine drainage relief — 2026-12-17
