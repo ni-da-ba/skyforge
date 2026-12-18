@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** One surveyed Spine corridor. Only the search window is fixture-specific. */
 final class SkyforgeSpineRiver {
+    private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     record Site(int x, int z) {
         Site step(Direction d) { return new Site(x + d.getStepX(), z + d.getStepZ()); }
         BlockPos at(int y) { return new BlockPos(x, y, z); }
@@ -240,7 +241,7 @@ final class SkyforgeSpineRiver {
         var original = level.getBlockState(p);
         if (original.equals(state)) return;
         old.putIfAbsent(p, original);
-        if (!level.setBlock(p, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE))
+        if (!level.setBlock(p, state, FLAGS))
             throw new IllegalStateException("Spine river write failed at " + p);
     }
 }
