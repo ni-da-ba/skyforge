@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** A contained surface brook with authored falling steps under the cluster fluid fence. */
 final class SkyforgeClusterStream {
+    static final int SPINE_LIMIT = 8192;
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     private Set<BlockPos> water = Set.of();
     private Set<BlockPos> valley = Set.of();
@@ -48,10 +49,18 @@ final class SkyforgeClusterStream {
     }
 
     void load(long[] keys, int y, java.util.function.Predicate<BlockPos> admitted) {
+        load(keys, y, admitted, 1024);
+    }
+
+    void loadSpine(long[] keys, int y, java.util.function.Predicate<BlockPos> admitted) {
+        load(keys, y, admitted, SPINE_LIMIT);
+    }
+
+    private void load(long[] keys, int y, java.util.function.Predicate<BlockPos> admitted, int limit) {
         var mask = new HashSet<BlockPos>();
         for (long key : keys) {
             var p = BlockPos.of(key);
-            if (!admitted.test(p) || p.getY() < y || p.getY() > y + 128 || !mask.add(p) || mask.size() > 1024) {
+            if (!admitted.test(p) || p.getY() < y || p.getY() > y + 128 || !mask.add(p) || mask.size() > limit) {
                 throw new IllegalArgumentException("Invalid saved feeder at " + p);
             }
         }

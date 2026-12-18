@@ -11,6 +11,28 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterWaterSurveyTest {
     @Test
+    void nativeSheetTracksBedStepsAndStopsAtDryOrDisconnectedWater() {
+        var survey = new SkyforgeClusterWaterSurvey();
+        for (int x = 1150; x <= 1170; x++) {
+            for (int z = -12; z <= 65; z++) {
+                int depth = x == 1154 ? 0 : x == 1155 ? 2 : 4;
+                survey.add(x, z, 188 + Math.floorDiv(57 - z, 4), depth, null,
+                        (x >= 1165 ? 65 : 63) - depth);
+            }
+        }
+        var river = new SkyforgeSpineRiver(survey, new SkyforgeClusterWaterSurvey.Terrain() {
+            public boolean barrier(int x, int y, int z) { return y <= survey.top(x, z); }
+            public boolean empty(int x, int y, int z) { return y > survey.top(x, z); }
+        });
+        assertTrue(river.plan());
+        assertEquals(0, river.channelDepth(1153, 20));
+        assertEquals(0, river.channelDepth(1154, 20));
+        assertEquals(2, river.channelDepth(1155, 20));
+        assertEquals(4, river.channelDepth(1164, 20));
+        assertEquals(0, river.channelDepth(1165, 20));
+    }
+
+    @Test
     void spineRequiresIntactGroundAndBuildsAConnectedApproachOnAGradedBed() {
         var survey = new SkyforgeClusterWaterSurvey();
         for (int x = 1150; x <= 1170; x++) {

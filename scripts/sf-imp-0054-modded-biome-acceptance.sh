@@ -122,6 +122,8 @@ verify_server_result() {
       # shoreline cut. Compare the same complete neighborhoods as #1583.
       grep -Fxq 'member3HydroWetLow=2712' "$result"
       test "$(sed -n 's/^member3RouteLength=//p' "$result")" -ge 50
+      grep -Fxq "member3NativeColumns=$(sed -n 's/^member3FeederColumns=//p' "$result")" "$result"
+      test "$(sed -n 's/^member3ExactDepth=//p' "$result")" -ge 100
       grep -Fxq 'member3DrainBeds=4555' "$result"
       grep -Eq '^member3DrainSupportedSteps=[0-9]+$' "$result"
       grep -Fxq 'member3DrainAfter=4533' "$result"
