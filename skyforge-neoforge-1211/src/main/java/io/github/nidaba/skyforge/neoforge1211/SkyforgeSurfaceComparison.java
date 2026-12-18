@@ -11,6 +11,14 @@ final class SkyforgeSurfaceComparison {
     private final int[] composed = new int[256];
     final int[] formed = new int[256];
     private final boolean[] present = new boolean[256];
+    final SkyforgeWaterOverlap.Source[] sources = new SkyforgeWaterOverlap.Source[256];
+
+    void trace(int i, MinecraftNativeSurfaceSnapshot snapshot, boolean rim, boolean projectedDirt) {
+        var nativeTop = snapshot.surface(i & 15, i >> 4).orElseThrow();
+        sources[i] = new SkyforgeWaterOverlap.Source(snapshot.originalDepth(i), snapshot.waterBiome(i),
+                snapshot.waterDepth(i & 15, i >> 4), nativeTop.worldY(), composed[i], formed[i],
+                SkyforgeMinecraftBlockPalette.DIRT.equals(nativeTop.blockKey()), rim, projectedDirt);
+    }
 
     void record(int i, int original, int oldTop, int newTop) {
         authored[i] = original;

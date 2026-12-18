@@ -76,6 +76,18 @@ final class MinecraftNativeSurfaceSnapshot {
     // detached height-only path and the full provider path use the same scan.
     private int[] formationTile;
     private int[] formationHalo;
+    // Server diagnostics only. Use the source chunk before island biome replacement.
+    private byte[] waterBiomes;
+
+    byte waterBiome(int i) {
+        return waterBiomes == null ? -1 : waterBiomes[i];
+    }
+
+    int originalDepth(int i) {
+        if (formationHalo == null) return -1;
+        int packed = formationHalo[profileHeightIndex(i & 15, i >> 4)];
+        return packed == Integer.MIN_VALUE ? -1 : packed & 255;
+    }
 
     private MinecraftNativeSurfaceSnapshot(
             ChunkPos chunkPos,
@@ -242,6 +254,7 @@ final class MinecraftNativeSurfaceSnapshot {
                 providerReliefDatums, waterDepths);
         result.caveSample = caveSample;
         result.formationHalo = hydro;
+        result.waterBiomes = waterBiomes;
         return result;
     }
 
@@ -517,6 +530,22 @@ final class MinecraftNativeSurfaceSnapshot {
                 providerChunk,
                 providerTerrainDatumY(generator, level, randomState));
         captured.caveSample = sample;
+        if (tile.length > SAMPLE_COUNT && SkyforgeAutomatedAcceptanceHarness.serverMode()) {
+            captured.waterBiomes = new byte[SAMPLE_COUNT];
+            for (int i = 0; i < SAMPLE_COUNT; i++) {
+                if (tile[i] == Integer.MIN_VALUE) {
+                    captured.waterBiomes[i] = -1;
+                    continue;
+                }
+                // Detached protochunks have populated sections after createBiomes().join()
+                // but do not advance through the live chunk status pipeline.
+                int y = Math.min(tile[i] + 1, providerChunk.getMaxBuildHeight() - 1);
+                var biome = providerChunk.getSection(providerChunk.getSectionIndex(y))
+                        .getNoiseBiome((i & 15) >> 2, (y & 15) >> 2, i >> 6);
+                if (biome.is(net.minecraft.tags.BiomeTags.IS_RIVER)) captured.waterBiomes[i] = 1;
+                else if (biome.is(net.minecraft.tags.BiomeTags.IS_OCEAN)) captured.waterBiomes[i] = 2;
+            }
+        }
         // Preserve the existing post-surface profile for relief smoothing.
         System.arraycopy(captured.worldYs, 0, tile, 0, SAMPLE_COUNT);
         captured.formationTile = tile;

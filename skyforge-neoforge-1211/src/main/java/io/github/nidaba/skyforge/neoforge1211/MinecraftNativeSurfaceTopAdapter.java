@@ -395,6 +395,9 @@ public final class MinecraftNativeSurfaceTopAdapter {
                 int localY = targetTopY - materialization.minimumY();
                 diagnosticRealizedMaterials[surfaceIndex] =
                         blockKeys[linearIndex(localX, localY, localZ)];
+                if (comparison != null) comparison.trace(surfaceIndex, snapshot,
+                        projectedSurfaceLayerCounts[surfaceIndex] == 0,
+                        SkyforgeMinecraftBlockPalette.DIRT.equals(diagnosticRealizedMaterials[surfaceIndex]));
             }
         }
         SkyforgeTectonicTerrainAcceptance.recordSurfaceCompositionEvidence(

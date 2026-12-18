@@ -567,6 +567,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             if (!REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId())) {
                 SkyforgeAutomatedAcceptanceHarness.record(audit.water.evidence(s.label));
                 SkyforgeAutomatedAcceptanceHarness.record(SkyforgeSurfaceComparison.evidence(s.label, audit.groundByChunk));
+                audit.recordOverlap(s.label);
             }
             SkyforgeClusterLake.data(level).verifyMember(level, s.label);
             SkyforgeAutomatedAcceptanceHarness.record(Map.of(s.label + "Chunks", s.keys.size(),
@@ -1015,10 +1016,17 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     && chunk.getBlockState(new BlockPos(x, y, z)).isAir();
         }
 
+        void recordOverlap(String label) {
+            var overlap = new SkyforgeWaterOverlap();
+            groundByChunk.forEach((key, ground) -> overlap.sample(surveyed.get(key), ground.comparison));
+            SkyforgeAutomatedAcceptanceHarness.record(overlap.report(label + "Hydro"));
+        }
+
         void record(String island) {
             SkyforgeAutomatedAcceptanceHarness.record(heights.evidence(island));
             if (!REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId())) {
                 SkyforgeAutomatedAcceptanceHarness.record(SkyforgeSurfaceComparison.evidence("member" + owner.groupOrdinal(), groundByChunk));
+                recordOverlap("member" + owner.groupOrdinal());
                 SkyforgeAutomatedAcceptanceHarness.record(SkyforgeRuntimePerformanceMetrics.measure(
                         "cluster.waterSurvey", () -> water.evidence(island, this)));
                 SkyforgeAutomatedAcceptanceHarness.record(Map.of(

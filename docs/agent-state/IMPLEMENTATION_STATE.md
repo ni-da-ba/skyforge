@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Provider hydrology attribution — 2026-12-17
+
+Fresh server only. Match detached pre-surface water depth, bed biome tags, provider material, projected cap and final motion-blocking surface without leaves. Count four-connected plain dirt patches (large at 64 columns) and compare source and island lows at least one block below eight neighbors at offsets of eight blocks. Exclude incomplete rings from relief comparisons. River and ocean tags describe the source biome at bed height, not flow. This diagnostic does not change terrain.
+
 ## Cluster feeder coverage — 2026-12-17
 
 Server generation and reopen at 06efa4476 preserved the 118-step Lobed route with 48 provider-wet steps, 480 water cells and nine blocks of descent. Tableland has 185 lake cells without a stream and Spine is dry. The Lobed route is below the majority-wet threshold for valley shaping. Visual fit remains open.
