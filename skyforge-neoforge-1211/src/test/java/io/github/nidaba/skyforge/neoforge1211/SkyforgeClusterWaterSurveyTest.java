@@ -11,6 +11,30 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterWaterSurveyTest {
     @Test
+    void translatedShoreCannotDemandMoreThanTheNativeDepth() {
+        assertEquals(192, SkyforgeClusterLandscape.retainShore(190, 192, 0, 300));
+        assertEquals(190, SkyforgeClusterLandscape.retainShore(184, 192, 2, 300));
+        assertEquals(193, SkyforgeClusterLandscape.retainShore(193, 192, 2, 300));
+    }
+
+    @Test
+    void transferKeepsDisconnectedNativePoolsWithoutFloodingDryDivider() {
+        var survey = new SkyforgeClusterWaterSurvey();
+        for (int x = -3; x <= 3; x++) for (int z = -2; z <= 2; z++) {
+            boolean wet = Math.abs(x) == 1 && Math.abs(z) < 2;
+            survey.add(x, z, wet ? 189 : 193, wet ? 3 : 0, null);
+        }
+        var terrain = new SkyforgeClusterWaterSurvey.Terrain() {
+            public boolean barrier(int x, int y, int z) { return y <= survey.top(x, z); }
+            public boolean empty(int x, int y, int z) { return y > survey.top(x, z); }
+        };
+        assertEquals(3, survey.landscape(192, terrain).columns().size());
+        var result = survey.landscape(192, terrain, true);
+        assertEquals(6, result.columns().size());
+        assertTrue(result.columns().stream().allMatch(c -> Math.abs(c.x()) == 1));
+    }
+
+    @Test
     void transferKeepsBedAndBanksTogetherAndClosesBeforeTheRim() {
         for (int h = 179; h < 237; h++) {
             assertEquals(h, SkyforgeClusterLandscape.surface(213, h, 192, 28, 130, 270));

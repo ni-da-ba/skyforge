@@ -188,11 +188,11 @@ public final class MinecraftNativeSurfaceTopAdapter {
                     referenceTops[surfaceIndex] = legacy;
                     // Only the reference Basin has a fixed lake/cave contract.
                     // Other islands use their own suspension plane as a cut limit.
-                    int datum = ownerId.equals(hydrologyOwner) ? SkyforgeClusterLake.Y
+                    int datum = ownerId.equals(hydrologyOwner) && !SkyforgeClusterLandscape.expanded() ? SkyforgeClusterLake.Y
                             : (int) Math.round(SkyforgeNeoForge1211DevRuntime.catalog().volumes()
                                     .get(ownerId.groupOrdinal()).compiledVolume().descriptor().suspensionElevation());
                     int cut = 0;
-                    if (ownerId.groupIdentifier().equals("sf-imp-1526-spine")) {
+                    if (SkyforgeClusterLandscape.transfers(ownerId)) {
                         int water = SkyforgeClusterLandscape.waterY(datum);
                         int translated = nativeSurface.orElseThrow().worldY() + water - (snapshot.seaLevel() - 1);
                         if (comparison != null) {
@@ -201,6 +201,10 @@ public final class MinecraftNativeSurfaceTopAdapter {
                         }
                         targetTopY = SkyforgeClusterLandscape.surface(originalTopY, translated, water,
                                 edgeDistance, minimumAllowedY, maximumAllowedY);
+                        if (SkyforgeClusterLandscape.expanded() && edgeDistance >= 10) {
+                            targetTopY = SkyforgeClusterLandscape.retainShore(targetTopY, water,
+                                    snapshot.waterDepth(localX, localZ), maximumAllowedY);
+                        }
                     } else if (ownerId.groupOrdinal() != 0) {
                         cut = snapshot.formationCut(localX, localZ, targetTopY, minimumAllowedY, providerInfluence,
                                 datum, boundary, false);
@@ -218,7 +222,7 @@ public final class MinecraftNativeSurfaceTopAdapter {
                 diagnosticAuthoredMaterials[surfaceIndex] = authoredCapSurfaceMaterial;
                 ResourceLocation nativeBlockKey = nativeSurface.orElseThrow().blockKey();
                 ResourceLocation providerSurfaceMaterial;
-                if (hydrologyOwner != null && ownerId.groupIdentifier().equals("sf-imp-1526-spine")
+                if (hydrologyOwner != null && SkyforgeClusterLandscape.transfers(ownerId)
                         && stableTerrainProfileMaterial(nativeBlockKey)) {
                     providerSurfaceMaterial = nativeBlockKey;
                 } else if (dominantProviderSurfaceMaterial != null

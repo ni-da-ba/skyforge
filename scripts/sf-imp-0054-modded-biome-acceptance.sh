@@ -9,9 +9,11 @@ reopen_summary="$acceptance_dir/reopen-summary.properties"
 server_task_log="sf-imp-0054-modded-biome-server-task.log"
 reopen_task_log="sf-imp-0054-modded-biome-reopen-task.log"
 server_pid=""
+export ORG_GRADLE_PROJECT_sfFiveLandscapes=false
 case "${SF_BIOME_FIXTURE:-paired}" in
   paired) export ORG_GRADLE_PROJECT_sfAlphaCluster=false ;;
   cluster) export ORG_GRADLE_PROJECT_sfAlphaCluster=true ;;
+  landscapes) export ORG_GRADLE_PROJECT_sfAlphaCluster=true ORG_GRADLE_PROJECT_sfFiveLandscapes=true ;;
   *) echo "Unknown biome fixture" >&2; exit 2 ;;
 esac
 
@@ -80,7 +82,29 @@ verify_server_result() {
   grep -Eq '^lithostitchedLoaded=true$' "$result"
   grep -Fq 'tectonicConfigVerified=true' "$result"
   grep -Fq 'selectedUpperBiome=biomesoplenty\:rocky_shrubland' "$result"
-  if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
+  if [[ "$ORG_GRADLE_PROJECT_sfFiveLandscapes" == true ]]; then
+    grep -Fxq 'tectonicMorphologyPair=planned-MASSIF/BASIN-varied-elevation' "$result"
+    grep -Eq '^protectedTrunkCells=[1-9][0-9]*$' "$result"
+    for member in member0 member1 member2 member3 member4; do
+      grep -Fxq "${member}StreamCells=0" "$result"
+      grep -Eq "^${member}Water=[0-9]+$" "$result"
+      grep -Eq "^${member}WaterDigest=[0-9]+$" "$result"
+      if [[ "$result" == "$server_result" ]]; then
+        core=$(sed -n "s/^${member}Core=//p" "$result")
+        exact=$(sed -n "s/^${member}ExactSurface=//p" "$result")
+        wet=$(sed -n "s/^${member}CoreWet=//p" "$result")
+        full=$(sed -n "s/^${member}FullDepth=//p" "$result")
+        [[ "$wet" =~ ^[0-9]+$ && "$full" =~ ^[0-9]+$ ]] || return 1
+        (( core >= 3000 && exact * 100 >= 95 * core && full * 100 >= 95 * wet )) || return 1
+      fi
+    done
+    for island in forest shrubland member2 member3 member4; do
+      grep -Eq "^${island}SurfaceBiomeMatches=[1-9][0-9]*$" "$result"
+      grep -Fxq "${island}SurfaceBiomeMismatches=0" "$result"
+    done
+    grep -Fxq 'member3Water=20676' "$result"
+    grep -Fxq 'member3WaterDigest=13481717866144155216' "$result"
+  elif [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
     grep -Fxq 'tectonicMorphologyPair=planned-MASSIF/BASIN-varied-elevation' "$result"
     grep -E '^(member[0-4]|clusterBiomeDigest|lake|forestLake|cave|forestFeeder|shrubland)' "$result" | sort
     for member in member0 member1 member2 member3 member4; do
@@ -232,7 +256,7 @@ launch_server ":skyforge-neoforge-1211:runModdedBiomePopulationServer" "$server_
 cat "$server_result"
 verify_server_result "$server_result"
 verify_full_surface_coverage "$server_result"
-if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
+if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true && "$ORG_GRADLE_PROJECT_sfFiveLandscapes" != true ]]; then
   grep -q '^providerCaveMassif=' "$server_result"
   grep -q '^providerCaveBasin=' "$server_result"
   grep -Eq '^perf\.cluster\.vegetationGroundQueries\.samples=[1-9][0-9]*$' "$server_result"
@@ -293,7 +317,7 @@ if [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
   grep -Eq '^upperLogChunks=[1-9][0-9]*$' "$reopen_result"
 fi
 stable_fields='^(protectedTrunkCells|lowerIslandVolume|upperIslandVolume|forestSurfaceChunks|providerSurfaceChunks|clusterBiomeDigest|lakeDigest|forestLake[A-Za-z]+|shore[A-Za-z]+|(forest|shrubland)(Feeder|Valley)[A-Za-z]+|cave[A-Za-z]+)='
-stable_fields="$stable_fields|^member[234](Digest|Logs|Biome|Height|Chunks|Water|WaterDigest|Anchor|Bed[A-Za-z]+|StreamCells|Feeder[A-Za-z]+|Valley[A-Za-z]+)="
+stable_fields="$stable_fields|^member[0-4](Digest|Logs|Biome|Height|Chunks|Water|WaterDigest|Anchor|Bed[A-Za-z]+|StreamCells|Feeder[A-Za-z]+|Valley[A-Za-z]+)="
 stable_fields="$stable_fields|^spineCascade[A-Za-z]+="
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)

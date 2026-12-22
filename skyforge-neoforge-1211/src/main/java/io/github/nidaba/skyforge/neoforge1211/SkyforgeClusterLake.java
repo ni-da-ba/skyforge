@@ -39,7 +39,7 @@ final class SkyforgeClusterLake extends SavedData {
             String label, SkyforgeClusterWaterSurvey.Choice choice, SkyforgeClusterWaterSurvey survey,
             SkyforgeClusterWaterSurvey.Terrain terrain) {
         if (resolved(label) || !enabled(level)) return;
-        boolean landscape = volume.id().groupIdentifier().equals("sf-imp-1526-spine");
+        boolean landscape = SkyforgeClusterLandscape.transfers(volume.id());
         var mask = new HashSet<Long>();
         if (choice != null) {
             for (var column : choice.columns()) {
@@ -254,13 +254,13 @@ final class SkyforgeClusterLake extends SavedData {
         }
         lake.forest = Set.copyOf(forest);
         for (var volume : SkyforgeNeoForge1211DevRuntime.catalog().volumes()) {
-            if (volume.id().groupOrdinal() < 2) continue;
+            if (volume.id().groupOrdinal() < 2 && !SkyforgeClusterLandscape.expanded()) continue;
             String label = "member" + volume.id().groupOrdinal();
             if (!tag.contains(label)) continue;
             var mask = new HashSet<Long>();
             for (long key : tag.getLongArray(label)) {
                 var p = BlockPos.of(key);
-                int limit = label.equals("member3") ? SkyforgeClusterLandscape.LIMIT : 4096;
+                int limit = SkyforgeClusterLandscape.transfers(volume.id()) ? SkyforgeClusterLandscape.LIMIT : 4096;
                 if (!volume.bounds().contains(p.getX(), p.getY(), p.getZ()) || !mask.add(key) || mask.size() > limit) {
                     throw new IllegalStateException("Invalid saved " + label + " lake");
                 }
@@ -407,6 +407,11 @@ final class SkyforgeClusterLake extends SavedData {
     }
 
     void verify(ServerLevel level) {
+        if (SkyforgeClusterLandscape.expanded()) {
+            verifyMember(level, "member0");
+            verifyMember(level, "member1");
+            return;
+        }
         verifyForest(level);
         if (!placed()) throw new IllegalStateException("Missing Basin lake");
         west.verify(level, this, forest, forestY, "forest");

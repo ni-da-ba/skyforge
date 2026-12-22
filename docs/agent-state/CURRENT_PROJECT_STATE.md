@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Five native landscapes — 2026-12-18
+
+The owner accepted the Spine river visually. Compare the same transfer across the other four members in a separate development world. Keep the original cluster for lake and cave regression coverage. Landscape selection and matching surface character to morphology remain open.
+
 ## Native landscape transfer — 2026-12-18
 
 The owner rejected the reconstructed Spine river as artificial. Evaluate the same source landscape with a single vertical translation of land and water, closed inside the existing island. Check topography and depth fidelity independently of visual acceptance.

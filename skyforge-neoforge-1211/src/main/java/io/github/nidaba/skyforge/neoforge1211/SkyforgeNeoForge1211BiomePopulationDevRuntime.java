@@ -298,8 +298,11 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     }
 
     private static void reconcileLoadedInteractiveReviewChunks(ServerLevel level, Set<Long> pending, int budget) {
-        boolean waitForBasin = SkyforgeClusterLake.enabled(level) && !prepareBasin(level);
-        boolean waitForForest = SkyforgeClusterLake.enabled(level) && !prepareForest(level);
+        boolean expanded = SkyforgeClusterLandscape.expanded();
+        boolean waitForBasin = SkyforgeClusterLake.enabled(level) && !(expanded
+                ? landscapeReady(level, 1, UPPER_BIOME, providerProofChunkKeys) : prepareBasin(level));
+        boolean waitForForest = SkyforgeClusterLake.enabled(level) && !(expanded
+                ? landscapeReady(level, 0, Biomes.FOREST, forestProofChunkKeys) : prepareForest(level));
         ChunkGenerator generator = level.getChunkSource().getGenerator();
         var iterator = pending.iterator();
         while (budget > 0 && iterator.hasNext()) {
@@ -327,6 +330,13 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             iterator.remove();
             budget--;
         }
+    }
+
+    private static boolean landscapeReady(ServerLevel level, int ordinal, ResourceKey<Biome> biome, Set<Long> keys) {
+        if (SkyforgeClusterLake.data(level).resolved("member" + ordinal)) return true;
+        var member = new Satellite(catalog().volumes().get(ordinal), biome);
+        member.keys.addAll(keys);
+        return member.waterReady(level);
     }
 
     private static boolean prepareForest(ServerLevel level) {
@@ -498,7 +508,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             int cx = (int) Math.floor(descriptor.centerX()) >> 4;
             int cz = (int) Math.floor(descriptor.centerZ()) >> 4;
             var audit = new SurfaceBiomeAudit(volume.id(), biome);
-            boolean transfer = volume.id().groupIdentifier().equals("sf-imp-1526-spine");
+            boolean transfer = SkyforgeClusterLandscape.transfers(volume.id());
             for (long key : keys) {
                 int x = ChunkPos.getX(key), z = ChunkPos.getZ(key);
                 if (!transfer && (Math.abs(x - cx) > 4 || Math.abs(z - cz) > 4)) continue;
@@ -509,7 +519,9 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
             if (transfer) {
                 int y = SkyforgeClusterLandscape.waterY((int) Math.round(descriptor.suspensionElevation()));
-                var choice = audit.water.landscape(y, audit);
+                // Preserve the reviewed Spine component as the control.
+                var choice = audit.water.landscape(y, audit, SkyforgeClusterLandscape.expanded()
+                        && !volume.id().groupIdentifier().equals("sf-imp-1526-spine"));
                 lake.installMember(level, volume, label, choice, audit.water, audit);
                 return resolved = true;
             }
@@ -1027,10 +1039,12 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             var overlap = new SkyforgeWaterOverlap();
             groundByChunk.forEach((key, ground) -> overlap.sample(surveyed.get(key), ground.comparison));
             SkyforgeAutomatedAcceptanceHarness.record(overlap.report(label + "Hydro"));
-            if (owner.groupIdentifier().equals("sf-imp-1526-spine")) {
+            if (SkyforgeClusterLandscape.transfers(owner)) {
                 var fidelity = new SkyforgeClusterLandscape();
                 groundByChunk.forEach((key, ground) -> fidelity.sample(surveyed.get(key), ground.comparison));
-                SkyforgeAutomatedAcceptanceHarness.record(fidelity.evidence());
+                SkyforgeAutomatedAcceptanceHarness.record(fidelity.evidence(label));
+            }
+            if (owner.groupIdentifier().equals("sf-imp-1526-spine")) {
                 var drainage = new SkyforgeSpineDrainage();
                 groundByChunk.forEach((key, ground) ->
                         drainage.sample(surveyed.get(key).getPos(), ground.comparison, this));
