@@ -197,18 +197,22 @@ public final class MinecraftNativeSurfaceTopAdapter {
                         int water = SkyforgeClusterLandscape.waterY(datum);
                         int translated = nativeSurface.orElseThrow().worldY() + water - (snapshot.seaLevel() - 1);
                         int profile = translated;
+                        targetTopY = SkyforgeClusterLandscape.surface(originalTopY, translated, water,
+                                edgeDistance, minimumAllowedY, maximumAllowedY);
                         if (SkyforgeClusterLandscape.expanded()) {
                             int budget = SkyforgeClusterLandscape.reliefBudget(ownerId.groupIdentifier(),
                                     descriptor.nominalRadius(), descriptor.undersideDepth());
                             profile = water + SkyforgeClusterLandscape.scaleRelief(translated - water, budget);
+                            // Establish the shoreline before remapping dry elevations.
+                            // The edge blend can put even a tall source column below water.
+                            targetTopY = SkyforgeClusterLandscape.scaleSurface(originalTopY, targetTopY, water,
+                                    edgeDistance, minimumAllowedY, budget);
                         }
                         if (comparison != null) {
                             comparison.interior[surfaceIndex] = edgeDistance >= SkyforgeClusterLandscape.INTERIOR;
                             comparison.translated[surfaceIndex] = translated;
                             comparison.profile[surfaceIndex] = profile;
                         }
-                        targetTopY = SkyforgeClusterLandscape.surface(originalTopY, profile, water,
-                                edgeDistance, minimumAllowedY, maximumAllowedY);
                         if (SkyforgeClusterLandscape.expanded() && edgeDistance >= 10) {
                             targetTopY = SkyforgeClusterLandscape.retainShore(targetTopY, water,
                                     snapshot.waterDepth(localX, localZ), maximumAllowedY);

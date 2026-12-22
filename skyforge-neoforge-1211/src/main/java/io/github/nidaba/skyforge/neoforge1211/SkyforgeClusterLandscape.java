@@ -92,6 +92,15 @@ final class SkyforgeClusterLandscape {
     // Top occupied water block. Reserve twelve blocks above the suspension plane for the bed.
     static int waterY(int suspension) { return suspension + 12; }
 
+    static int scaleSurface(int cap, int top, int water, double edge, int minimum, int budget) {
+        if (top <= water + 8 || edge <= 1) return top;
+        int scaled = water + scaleRelief(top - water, budget);
+        // Never remove the existing shell or cut under the authored rim.
+        int guard = Math.min(top, minimum + 5);
+        if (edge < 10) guard = Math.max(guard, Math.min(cap, top));
+        return Math.max(guard, scaled);
+    }
+
     // A dry depression or a locally lower aquifer cannot take the entire translated
     // water sheet. Preserve the available depth without flooding a dry neighbor.
     static int retainShore(int top, int water, int depth, int maximum) {

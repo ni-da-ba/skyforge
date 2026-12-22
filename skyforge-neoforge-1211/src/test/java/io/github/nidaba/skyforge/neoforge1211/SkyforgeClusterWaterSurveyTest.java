@@ -11,6 +11,18 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterWaterSurveyTest {
     @Test
+    void reliefCannotMoveTheBlendedWaterline() {
+        for (int edge = 1; edge <= 32; edge++) {
+            for (int source = 160; source < 470; source++) {
+                int top = SkyforgeClusterLandscape.surface(174, source, 192, edge, 150, 480);
+                int scaled = SkyforgeClusterLandscape.scaleSurface(174, top, 192, edge, 150, 43);
+                assertEquals(Math.max(0, 192 - top), Math.max(0, 192 - scaled));
+                if (top <= 200 || edge == 1) assertEquals(top, scaled);
+            }
+        }
+    }
+
+    @Test
     void reliefPreservesWaterAndShoreAndMaintainsUplandOrdering() {
         for (int budget : new int[]{26, 36, 43, 58, 61}) {
             for (int h = -64; h <= 8; h++) assertEquals(h, SkyforgeClusterLandscape.scaleRelief(h, budget));
