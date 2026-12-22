@@ -197,16 +197,19 @@ public final class MinecraftNativeSurfaceTopAdapter {
                         int water = SkyforgeClusterLandscape.waterY(datum);
                         int translated = nativeSurface.orElseThrow().worldY() + water - (snapshot.seaLevel() - 1);
                         int profile = translated;
+                        // Keep the mathematical ridge above the write envelope until it has
+                        // been compressed. Pre-clamping would turn high ridges into plateaus.
                         targetTopY = SkyforgeClusterLandscape.surface(originalTopY, translated, water,
-                                edgeDistance, minimumAllowedY, maximumAllowedY);
+                                edgeDistance, minimumAllowedY,
+                                SkyforgeClusterLandscape.expanded() ? Integer.MAX_VALUE : maximumAllowedY);
                         if (SkyforgeClusterLandscape.expanded()) {
                             int budget = SkyforgeClusterLandscape.reliefBudget(ownerId.groupIdentifier(),
                                     descriptor.nominalRadius(), descriptor.undersideDepth());
                             profile = water + SkyforgeClusterLandscape.scaleRelief(translated - water, budget);
                             // Establish the shoreline before remapping dry elevations.
                             // The edge blend can put even a tall source column below water.
-                            targetTopY = SkyforgeClusterLandscape.scaleSurface(originalTopY, targetTopY, water,
-                                    edgeDistance, minimumAllowedY, budget);
+                            targetTopY = Math.min(maximumAllowedY, SkyforgeClusterLandscape.scaleSurface(
+                                    originalTopY, targetTopY, water, edgeDistance, minimumAllowedY, budget));
                         }
                         if (comparison != null) {
                             comparison.interior[surfaceIndex] = edgeDistance >= SkyforgeClusterLandscape.INTERIOR;

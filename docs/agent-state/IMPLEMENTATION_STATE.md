@@ -2,7 +2,7 @@
 
 ## Proportional relief — 2026-12-22
 
-Owner review found the full-scale mountains disproportionate. Keep the five-landscape flag, seed, water and low banks. Apply a smooth upland profile tied to nominal radius, underside depth and review group before rim blending. Restore the standard vertical reservation. Retain raw height evidence separately from profile compliance, compare all five water digests to 2ba555f9c and review upper slope detail, plateauing and silhouette. Landscape selection remains open.
+Owner review found the full-scale mountains disproportionate. Keep the five-landscape flag, seed, water and low banks. Apply a smooth upland profile tied to nominal radius, underside depth and review group after rim blending and before the final height clamp. Restore the standard vertical reservation. Retain raw height evidence separately from profile compliance, compare all five water digests to 2ba555f9c and review upper slope detail, plateauing and silhouette. Landscape selection remains open.
 
 ## Five native landscapes — 2026-12-18
 
