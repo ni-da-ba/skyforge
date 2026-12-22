@@ -2,6 +2,10 @@
 
 ## Five native landscapes
 
+Create a new save for the proportional relief pass. Compare with 2ba555f9c from the side as
+well as overhead. Check mountain height against underside depth, remaining ridge detail,
+the change in slope above banks and the transition to the rim.
+
 Use `-PsfFiveLandscapes=true` with the launch task below for a separate game directory.
 Create a fresh world with the same seed and preset. Visit X 0, 392, 784, 1176 and 1568
 at Z 0 for Forest Massif, Shrubland Basin, Plains Tableland, Taiga Spine and Birch Lobed.

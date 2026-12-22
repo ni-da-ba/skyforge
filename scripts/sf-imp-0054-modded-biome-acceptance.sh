@@ -85,17 +85,25 @@ verify_server_result() {
   if [[ "$ORG_GRADLE_PROJECT_sfFiveLandscapes" == true ]]; then
     grep -Fxq 'tectonicMorphologyPair=planned-MASSIF/BASIN-varied-elevation' "$result"
     grep -Eq '^protectedTrunkCells=[1-9][0-9]*$' "$result"
+    # Same seed and absolute water positions as the unscaled five-island fixture.
+    local digests=(4867342105005685250 12320227621616757982 11830077448399234745 13481717866144155216 1743667838008056444)
+    local water_y=(276 288 222 192 219)
+    local budgets=(61 36 26 58 43)
     for member in member0 member1 member2 member3 member4; do
+      i=${member#member}
       grep -Fxq "${member}StreamCells=0" "$result"
       grep -Eq "^${member}Water=[0-9]+$" "$result"
-      grep -Eq "^${member}WaterDigest=[0-9]+$" "$result"
+      grep -Fxq "${member}WaterDigest=${digests[i]}" "$result"
       if [[ "$result" == "$server_result" ]]; then
         core=$(sed -n "s/^${member}Core=//p" "$result")
-        exact=$(sed -n "s/^${member}ExactSurface=//p" "$result")
+        exact=$(sed -n "s/^${member}ProfileMatches=//p" "$result")
+        peak=$(sed -n "s/^${member}CoreHigh=//p" "$result")
+        (( peak > water_y[i] + 8 && peak <= water_y[i] + budgets[i] )) || return 1
+        grep -Eq "^${member}Scaled=[1-9][0-9]*$" "$result"
         wet=$(sed -n "s/^${member}CoreWet=//p" "$result")
         full=$(sed -n "s/^${member}FullDepth=//p" "$result")
         [[ "$wet" =~ ^[0-9]+$ && "$full" =~ ^[0-9]+$ ]] || return 1
-        (( core >= 3000 && exact * 100 >= 95 * core && full * 100 >= 95 * wet )) || return 1
+        (( core >= 3000 && exact * 100 >= 95 * core && wet > 0 && full == wet )) || return 1
       fi
     done
     for island in forest shrubland member2 member3 member4; do

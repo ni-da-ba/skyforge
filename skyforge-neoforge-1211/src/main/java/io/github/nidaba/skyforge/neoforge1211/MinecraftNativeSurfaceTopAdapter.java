@@ -188,19 +188,34 @@ public final class MinecraftNativeSurfaceTopAdapter {
                     referenceTops[surfaceIndex] = legacy;
                     // Only the reference Basin has a fixed lake/cave contract.
                     // Other islands use their own suspension plane as a cut limit.
+                    var descriptor = SkyforgeNeoForge1211DevRuntime.catalog().volumes()
+                            .get(ownerId.groupOrdinal()).compiledVolume().descriptor();
                     int datum = ownerId.equals(hydrologyOwner) && !SkyforgeClusterLandscape.expanded() ? SkyforgeClusterLake.Y
-                            : (int) Math.round(SkyforgeNeoForge1211DevRuntime.catalog().volumes()
-                                    .get(ownerId.groupOrdinal()).compiledVolume().descriptor().suspensionElevation());
+                            : (int) Math.round(descriptor.suspensionElevation());
                     int cut = 0;
                     if (SkyforgeClusterLandscape.transfers(ownerId)) {
                         int water = SkyforgeClusterLandscape.waterY(datum);
                         int translated = nativeSurface.orElseThrow().worldY() + water - (snapshot.seaLevel() - 1);
+                        int profile = translated;
+                        // Keep the mathematical ridge above the write envelope until it has
+                        // been compressed. Pre-clamping would turn high ridges into plateaus.
+                        targetTopY = SkyforgeClusterLandscape.surface(originalTopY, translated, water,
+                                edgeDistance, minimumAllowedY,
+                                SkyforgeClusterLandscape.expanded() ? Integer.MAX_VALUE : maximumAllowedY);
+                        if (SkyforgeClusterLandscape.expanded()) {
+                            int budget = SkyforgeClusterLandscape.reliefBudget(ownerId.groupIdentifier(),
+                                    descriptor.nominalRadius(), descriptor.undersideDepth());
+                            profile = water + SkyforgeClusterLandscape.scaleRelief(translated - water, budget);
+                            // Establish the shoreline before remapping dry elevations.
+                            // The edge blend can put even a tall source column below water.
+                            targetTopY = Math.min(maximumAllowedY, SkyforgeClusterLandscape.scaleSurface(
+                                    originalTopY, targetTopY, water, edgeDistance, minimumAllowedY, budget));
+                        }
                         if (comparison != null) {
                             comparison.interior[surfaceIndex] = edgeDistance >= SkyforgeClusterLandscape.INTERIOR;
                             comparison.translated[surfaceIndex] = translated;
+                            comparison.profile[surfaceIndex] = profile;
                         }
-                        targetTopY = SkyforgeClusterLandscape.surface(originalTopY, translated, water,
-                                edgeDistance, minimumAllowedY, maximumAllowedY);
                         if (SkyforgeClusterLandscape.expanded() && edgeDistance >= 10) {
                             targetTopY = SkyforgeClusterLandscape.retainShore(targetTopY, water,
                                     snapshot.waterDepth(localX, localZ), maximumAllowedY);

@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+## Proportional relief — 2026-12-22
+
+Owner review found the full-scale mountains disproportionate. Keep the five-landscape flag, seed, water and low banks. Apply a smooth upland profile tied to nominal radius, underside depth and review group after rim blending and before the final height clamp. Restore the standard vertical reservation. Retain raw height evidence separately from profile compliance, compare all five water digests to 2ba555f9c and review upper slope detail, plateauing and silhouette. Landscape selection remains open.
+
 ## Five native landscapes — 2026-12-18
 
 The opt-in sfFiveLandscapes fixture transfers all five local provider surfaces, using each suspension elevation plus twelve for water. Spine keeps its approved component. Other members retain all closed supported components. Compare actual depth and core elevation with each detached source, and check the Spine water digest on both boots. Keep the fixed Basin cave, streams and their acceptance gates in the original cluster. No automatic cave relocation or new terrain selection in this comparison.

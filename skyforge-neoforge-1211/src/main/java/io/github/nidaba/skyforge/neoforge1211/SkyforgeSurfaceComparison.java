@@ -13,6 +13,7 @@ final class SkyforgeSurfaceComparison {
     final boolean[] rimContact = new boolean[256];
     final boolean[] interior = new boolean[256];
     final int[] translated = new int[256];
+    final int[] profile = new int[256];
     private final boolean[] present = new boolean[256];
     final SkyforgeWaterOverlap.Source[] sources = new SkyforgeWaterOverlap.Source[256];
 

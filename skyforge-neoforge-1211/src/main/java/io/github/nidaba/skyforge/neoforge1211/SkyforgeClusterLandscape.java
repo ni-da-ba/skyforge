@@ -16,7 +16,40 @@ final class SkyforgeClusterLandscape {
     static final int LIMIT = 65536;
     static final int INTERIOR = 28;
 
-    private int core, exact, wet, fullDepth, river, columns;
+    // Review profiles for the five authored groups. Scale with the smaller of
+    // the horizontal and vertical budgets so shallow islands cannot grow spires.
+    static int reliefBudget(String group, double radius, double depth) {
+        double fraction = switch (group) {
+            case "sf-imp-1526-massif-anchor" -> 0.85;
+            case "sf-imp-1526-spine" -> 0.80;
+            case "sf-imp-1526-basin-satellite" -> 0.50;
+            case "sf-imp-1526-tableland" -> 0.36;
+            case "sf-imp-1526-lobed" -> 0.60;
+            default -> throw new IllegalArgumentException("Unknown landscape group " + group);
+        };
+        return Math.max(1, (int) Math.round(Math.min(radius * 0.75, depth) * fraction));
+    }
+
+    // Keep beds and low banks unchanged. A rational shoulder joins the identity
+    // at unit slope, then a linear reach preserves detail across high ridges.
+    // The last tenth of the budget is reserved for unusually high source peaks.
+    static int scaleRelief(int rise, int budget) {
+        double bank = Math.min(8, budget / 3.0);
+        if (rise <= bank) return rise;
+        double room = budget - bank;
+        double x = rise - bank;
+        double knee = room * 0.25;
+        double slope = Math.min(1, (0.9 * room - knee) / (256 - bank));
+        double high = slope * x + (1 - slope) * knee * x / (knee + x);
+        double start = 0.9 * room;
+        if (high > start) {
+            double excess = high - start;
+            high = start + excess / (1 + excess / (room - start));
+        }
+        return (int) Math.round(bank + high);
+    }
+
+    private int core, exact, wet, fullDepth, river, columns, scaled, profileMatches;
     private int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
 
     void sample(LevelChunk chunk, SkyforgeSurfaceComparison tile) {
@@ -38,6 +71,9 @@ final class SkyforgeClusterLandscape {
             high = Math.max(high, s.formedY());
             boolean matches = floor.getY() == tile.translated[i]
                     && chunk.getBlockState(floor).isCollisionShapeFullBlock(chunk, floor);
+            if (tile.profile[i] != tile.translated[i]) scaled++;
+            if (floor.getY() == tile.profile[i]
+                    && chunk.getBlockState(floor).isCollisionShapeFullBlock(chunk, floor)) profileMatches++;
             if (matches) exact++;
             if (s.postDepth() > 0) {
                 wet++;
@@ -49,11 +85,21 @@ final class SkyforgeClusterLandscape {
     Map<String, Integer> evidence(String label) {
         return Map.of(label + "Core", core, label + "ExactSurface", exact, label + "CoreWet", wet,
                 label + "FullDepth", fullDepth, label + "RiverTagged", river, label + "SheetColumns", columns,
-                label + "CoreLow", low, label + "CoreHigh", high);
+                label + "CoreLow", low, label + "CoreHigh", high,
+                label + "Scaled", scaled, label + "ProfileMatches", profileMatches);
     }
 
     // Top occupied water block. Reserve twelve blocks above the suspension plane for the bed.
     static int waterY(int suspension) { return suspension + 12; }
+
+    static int scaleSurface(int cap, int top, int water, double edge, int minimum, int budget) {
+        if (top <= water + 8 || edge <= 1) return top;
+        int scaled = water + scaleRelief(top - water, budget);
+        // Never remove the existing shell or cut under the authored rim.
+        int guard = Math.min(top, minimum + 5);
+        if (edge < 10) guard = Math.max(guard, Math.min(cap, top));
+        return Math.max(guard, scaled);
+    }
 
     // A dry depression or a locally lower aquifer cannot take the entire translated
     // water sheet. Preserve the available depth without flooding a dry neighbor.
