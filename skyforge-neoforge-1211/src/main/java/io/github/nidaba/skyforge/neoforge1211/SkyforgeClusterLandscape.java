@@ -55,6 +55,12 @@ final class SkyforgeClusterLandscape {
     // Top occupied water block. Reserve twelve blocks above the suspension plane for the bed.
     static int waterY(int suspension) { return suspension + 12; }
 
+    // A dry depression or a locally lower aquifer cannot take the entire translated
+    // water sheet. Preserve the available depth without flooding a dry neighbor.
+    static int retainShore(int top, int water, int depth, int maximum) {
+        return Math.min(maximum, Math.max(top, water - depth));
+    }
+
     static int surface(int cap, int translated, int water, double edge, int minimum, int maximum) {
         // Taper the native bed up to dry land before blending back to the authored rim.
         // A dry collar isolates the interior flood from all exterior low ground.

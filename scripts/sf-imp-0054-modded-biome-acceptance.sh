@@ -103,7 +103,7 @@ verify_server_result() {
       grep -Fxq "${island}SurfaceBiomeMismatches=0" "$result"
     done
     grep -Fxq 'member3Water=20676' "$result"
-    grep -Fxq 'member3WaterDigest=14523027443549471429' "$result"
+    grep -Fxq 'member3WaterDigest=13481717866144155216' "$result"
   elif [[ "$ORG_GRADLE_PROJECT_sfAlphaCluster" == true ]]; then
     grep -Fxq 'tectonicMorphologyPair=planned-MASSIF/BASIN-varied-elevation' "$result"
     grep -E '^(member[0-4]|clusterBiomeDigest|lake|forestLake|cave|forestFeeder|shrubland)' "$result" | sort

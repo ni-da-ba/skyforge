@@ -11,6 +11,13 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterWaterSurveyTest {
     @Test
+    void translatedShoreCannotDemandMoreThanTheNativeDepth() {
+        assertEquals(192, SkyforgeClusterLandscape.retainShore(190, 192, 0, 300));
+        assertEquals(190, SkyforgeClusterLandscape.retainShore(184, 192, 2, 300));
+        assertEquals(193, SkyforgeClusterLandscape.retainShore(193, 192, 2, 300));
+    }
+
+    @Test
     void transferKeepsDisconnectedNativePoolsWithoutFloodingDryDivider() {
         var survey = new SkyforgeClusterWaterSurvey();
         for (int x = -3; x <= 3; x++) for (int z = -2; z <= 2; z++) {

@@ -201,6 +201,10 @@ public final class MinecraftNativeSurfaceTopAdapter {
                         }
                         targetTopY = SkyforgeClusterLandscape.surface(originalTopY, translated, water,
                                 edgeDistance, minimumAllowedY, maximumAllowedY);
+                        if (SkyforgeClusterLandscape.expanded() && edgeDistance >= 10) {
+                            targetTopY = SkyforgeClusterLandscape.retainShore(targetTopY, water,
+                                    snapshot.waterDepth(localX, localZ), maximumAllowedY);
+                        }
                     } else if (ownerId.groupOrdinal() != 0) {
                         cut = snapshot.formationCut(localX, localZ, targetTopY, minimumAllowedY, providerInfluence,
                                 datum, boundary, false);

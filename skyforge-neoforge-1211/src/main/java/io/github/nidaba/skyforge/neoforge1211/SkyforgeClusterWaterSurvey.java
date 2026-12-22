@@ -142,9 +142,19 @@ final class SkyforgeClusterWaterSurvey {
                     else if (other.top < y && seen.add(q)) queue.add(q);
                 }
             }
-            if (!valid || (!allComponents && points.size() <= selected.size())) continue;
+            if (!valid || (!allComponents && points.size() <= selected.size())) {
+                if (allComponents && points.size() > 100)
+                    System.getLogger(getClass().getName()).log(System.Logger.Level.INFO,
+                            "Rejected open or unsupported native sheet at " + start + " columns=" + points.size());
+                continue;
+            }
             var pool = inspect(terrain, points, y, points.size());
-            if (pool == null || pool.occupied != 0 || pool.volume > SkyforgeClusterLandscape.LIMIT) continue;
+            if (pool == null || pool.occupied != 0 || pool.volume > SkyforgeClusterLandscape.LIMIT) {
+                if (allComponents && points.size() > 100)
+                    System.getLogger(getClass().getName()).log(System.Logger.Level.INFO,
+                            "Rejected native sheet at " + start + " columns=" + points.size() + " pool=" + pool);
+                continue;
+            }
             if (!allComponents) {
                 selected.clear();
                 cells = 0;
