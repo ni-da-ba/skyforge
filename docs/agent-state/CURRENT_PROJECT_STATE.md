@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Proportional relief — 2026-12-22
+
+The owner rejected the mountain proportions of the full-scale five-island transfer. Review scaled uplands with the previous water masks as controls. Relative relief budgets are provisional.
+
 ## Five native landscapes — 2026-12-18
 
 The owner accepted the Spine river visually. Compare the same transfer across the other four members in a separate development world. Keep the original cluster for lake and cave regression coverage. Landscape selection and matching surface character to morphology remain open.

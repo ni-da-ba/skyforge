@@ -94,9 +94,6 @@ final class SkyforgeAlphaClusterCatalog {
         return new SkyIslandWorldCatalogCompiler().compile(
                 plan,
                 SkyIslandMorphologyProviders.builtInRegistry(),
-                // Full-scale mountain relief needs more room than compressed cap offsets.
-                // Keep the existing 64-block provider extension and world ceiling intact.
-                new SkyIslandWorldVerticalReservation(144.0,
-                        expanded && SkyforgeClusterLandscape.expanded() ? 232.0 : 112.0));
+                new SkyIslandWorldVerticalReservation(144.0, 112.0));
     }
 }

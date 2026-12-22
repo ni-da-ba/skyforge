@@ -188,18 +188,26 @@ public final class MinecraftNativeSurfaceTopAdapter {
                     referenceTops[surfaceIndex] = legacy;
                     // Only the reference Basin has a fixed lake/cave contract.
                     // Other islands use their own suspension plane as a cut limit.
+                    var descriptor = SkyforgeNeoForge1211DevRuntime.catalog().volumes()
+                            .get(ownerId.groupOrdinal()).compiledVolume().descriptor();
                     int datum = ownerId.equals(hydrologyOwner) && !SkyforgeClusterLandscape.expanded() ? SkyforgeClusterLake.Y
-                            : (int) Math.round(SkyforgeNeoForge1211DevRuntime.catalog().volumes()
-                                    .get(ownerId.groupOrdinal()).compiledVolume().descriptor().suspensionElevation());
+                            : (int) Math.round(descriptor.suspensionElevation());
                     int cut = 0;
                     if (SkyforgeClusterLandscape.transfers(ownerId)) {
                         int water = SkyforgeClusterLandscape.waterY(datum);
                         int translated = nativeSurface.orElseThrow().worldY() + water - (snapshot.seaLevel() - 1);
+                        int profile = translated;
+                        if (SkyforgeClusterLandscape.expanded()) {
+                            int budget = SkyforgeClusterLandscape.reliefBudget(ownerId.groupIdentifier(),
+                                    descriptor.nominalRadius(), descriptor.undersideDepth());
+                            profile = water + SkyforgeClusterLandscape.scaleRelief(translated - water, budget);
+                        }
                         if (comparison != null) {
                             comparison.interior[surfaceIndex] = edgeDistance >= SkyforgeClusterLandscape.INTERIOR;
                             comparison.translated[surfaceIndex] = translated;
+                            comparison.profile[surfaceIndex] = profile;
                         }
-                        targetTopY = SkyforgeClusterLandscape.surface(originalTopY, translated, water,
+                        targetTopY = SkyforgeClusterLandscape.surface(originalTopY, profile, water,
                                 edgeDistance, minimumAllowedY, maximumAllowedY);
                         if (SkyforgeClusterLandscape.expanded() && edgeDistance >= 10) {
                             targetTopY = SkyforgeClusterLandscape.retainShore(targetTopY, water,

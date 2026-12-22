@@ -11,6 +11,24 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterWaterSurveyTest {
     @Test
+    void reliefPreservesWaterAndShoreAndMaintainsUplandOrdering() {
+        for (int budget : new int[]{26, 36, 43, 58, 61}) {
+            for (int h = -64; h <= 8; h++) assertEquals(h, SkyforgeClusterLandscape.scaleRelief(h, budget));
+            int last = 8;
+            for (int h = 9; h < 640; h++) {
+                int next = SkyforgeClusterLandscape.scaleRelief(h, budget);
+                assertTrue(next >= last && next <= last + 1 && next <= budget);
+                last = next;
+            }
+            assertTrue(SkyforgeClusterLandscape.scaleRelief(240, budget)
+                    > SkyforgeClusterLandscape.scaleRelief(190, budget));
+        }
+        assertEquals(61, SkyforgeClusterLandscape.reliefBudget("sf-imp-1526-massif-anchor", 96, 72));
+        assertEquals(31, SkyforgeClusterLandscape.reliefBudget("sf-imp-1526-massif-anchor", 48, 72));
+        assertEquals(31, SkyforgeClusterLandscape.reliefBudget("sf-imp-1526-massif-anchor", 96, 36));
+    }
+
+    @Test
     void translatedShoreCannotDemandMoreThanTheNativeDepth() {
         assertEquals(192, SkyforgeClusterLandscape.retainShore(190, 192, 0, 300));
         assertEquals(190, SkyforgeClusterLandscape.retainShore(184, 192, 2, 300));
