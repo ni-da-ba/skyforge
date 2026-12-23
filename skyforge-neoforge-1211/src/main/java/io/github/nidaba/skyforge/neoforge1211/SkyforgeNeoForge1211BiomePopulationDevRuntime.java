@@ -681,7 +681,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             var level = event.getServer().overworld();
             verifyProtectedTrunks(level);
             SkyforgeClusterLake.data(level).verify(level);
-            SkyforgeClusterProviderCaveSurvey.cluster(level,
+            if (!SkyforgeClusterSummits.enabled()) SkyforgeClusterProviderCaveSurvey.cluster(level,
                     catalog().volumes().get(0).id(), catalog().volumes().get(1).id());
         }
         recordClusterBiomeDigest(event.getServer().overworld());
@@ -1043,6 +1043,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 var fidelity = new SkyforgeClusterLandscape();
                 groundByChunk.forEach((key, ground) -> fidelity.sample(surveyed.get(key), ground.comparison));
                 SkyforgeAutomatedAcceptanceHarness.record(fidelity.evidence(label));
+                if (SkyforgeClusterSummits.enabled())
+                    SkyforgeAutomatedAcceptanceHarness.record(fidelity.summitEvidence(label, owner.groupOrdinal()));
             }
             if (owner.groupIdentifier().equals("sf-imp-1526-spine")) {
                 var drainage = new SkyforgeSpineDrainage();
@@ -1155,7 +1157,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     .toList();
             List<ProviderBiomePreflightPoint> points = new ArrayList<>();
             var members = alphaClusterReview() ? SkyforgeNeoForge1211DevRuntime.catalog().volumes() : volumes;
-            var biomes = List.of(Biomes.PLAINS, Biomes.TAIGA, Biomes.BIRCH_FOREST);
+            var biomes = SkyforgeClusterSummits.enabled() ? List.of(Biomes.TAIGA, Biomes.TAIGA, Biomes.TAIGA)
+                    : List.of(Biomes.PLAINS, Biomes.TAIGA, Biomes.BIRCH_FOREST);
             for (int i = 2; i < members.size(); i++) satellites.add(new Satellite(members.get(i), biomes.get(i - 2)));
             for (SkyIslandWorldVolume volume : members) {
                 WorldBounds bounds = volume.bounds();

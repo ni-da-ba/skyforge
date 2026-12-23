@@ -10,6 +10,26 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeAlphaClusterCatalogTest {
     @Test
+    void scaleReviewSharesOneSummitAndKeepsThreeDistinctFootprints() {
+        var catalog = SkyforgeAlphaClusterCatalog.summitComparison(592850352L);
+        var selection = SkyforgeClusterSummits.search(62, (x, z) ->
+                Math.max(74, 175 - Math.abs(x + 144) - Math.abs(z - 96)));
+        assertEquals(new SkyforgeClusterSummits.Site(-144, 96, 175), selection.summit());
+        assertEquals(74, selection.plain().height());
+        int[] radii = {104, 104, 64, 104, 160};
+        for (int i = 0; i < 5; i++) {
+            var d = catalog.volumes().get(i).compiledVolume().descriptor();
+            assertEquals(i * 512.0, d.centerX(), 1e-9);
+            assertEquals(224, d.suspensionElevation(), 1e-9);
+            assertEquals(radii[i], d.nominalRadius(), 1e-9);
+            if (i >= 2) assertEquals(new net.minecraft.world.level.ChunkPos(-10, 7),
+                    selection.source(new net.minecraft.world.level.ChunkPos(i * 32 - 1, 1), i));
+        }
+        assertEquals(72, SkyforgeClusterSummits.profile(175, 175));
+        assertEquals(-5, SkyforgeClusterSummits.profile(-5, 175));
+    }
+
+    @Test
     void expansionPreservesThePairAndSeparatesAllFiveMembersAcrossSeeds() {
         for (long seed : new long[]{0x534b59464f524745L, 1, 42, -17}) {
             var pair = SkyforgeAlphaClusterCatalog.compile(seed);

@@ -78,6 +78,7 @@ final class MinecraftNativeSurfaceSnapshot {
     private int seaLevel;
 
     int seaLevel() { return seaLevel; }
+    int summitRise;
     private int[] formationHalo;
     // Server diagnostics only. Use the source chunk before island biome replacement.
     private byte[] waterBiomes;
@@ -217,6 +218,27 @@ final class MinecraftNativeSurfaceSnapshot {
         Objects.requireNonNull(generator, "generator");
         Objects.requireNonNull(randomState, "randomState");
         Objects.requireNonNull(candidateVolumes, "candidateVolumes");
+
+        if (SkyforgeClusterSummits.enabled() && candidateVolumes.size() == 1) {
+            var owner = candidateVolumes.getFirst().id();
+            var selection = SkyforgeClusterSummits.select(randomState, generator.getSeaLevel() - 1,
+                    (x, z) -> generator.getBaseHeight(x, z,
+                            net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, level, randomState) - 1);
+            var source = selection.source(targetChunk.getPos(), owner.groupOrdinal());
+            var tile = cachedProviderSurfaceChunk(level, structureManager, source, generator, randomState);
+            // This path consumes the raw height, never the filtered halo. Re-key immutable
+            // samples for the destination without publishing destination coordinates in the cache.
+            var result = new MinecraftNativeSurfaceSnapshot(targetChunk.getPos(), tile.baselineY, tile.worldYs,
+                    tile.blockKeys, tile.surfaceStrata, tile.providerHeightHalo,
+                    Map.of(owner, generator.getSeaLevel() - 1), tile.waterDepths);
+            result.waterBiomes = tile.waterBiomes;
+            result.seaLevel = generator.getSeaLevel();
+            result.summitRise = selection.summit().height() - (result.seaLevel - 1);
+            result.formationHalo = new int[PROVIDER_HEIGHT_HALO_SAMPLE_COUNT];
+            for (int i = 0; i < SAMPLE_COUNT; i++)
+                result.formationHalo[profileHeightIndex(i & 15, i >> 4)] = tile.formationTile[i + SAMPLE_COUNT];
+            return result;
+        }
 
         long stageStart = SkyforgeRuntimePerformanceMetrics.start();
         MinecraftNativeSurfaceSnapshot captured = cachedProviderSurfaceChunk(
@@ -519,18 +541,36 @@ final class MinecraftNativeSurfaceSnapshot {
             NoiseBasedChunkGenerator generator,
             RandomState randomState) {
         ProtoChunk providerChunk = detachedProviderChunk(level, chunkPos);
-        Blender blender = Blender.of(level);
+        boolean remote = SkyforgeClusterSummits.enabled();
+        Blender blender = remote ? Blender.empty() : Blender.of(level);
+        if (remote) {
+            // A remote source must never query structure starts in the destination region.
+            var settings = generator.generatorSettings().value();
+            var lava = new net.minecraft.world.level.levelgen.Aquifer.FluidStatus(-54,
+                    net.minecraft.world.level.block.Blocks.LAVA.defaultBlockState());
+            var fluid = new net.minecraft.world.level.levelgen.Aquifer.FluidStatus(settings.seaLevel(), settings.defaultFluid());
+            providerChunk.getOrCreateNoiseChunk(chunk -> net.minecraft.world.level.levelgen.NoiseChunk.forChunk(
+                    chunk, randomState, SkyforgeNativeCarverCursor.EMPTY_STRUCTURE_DENSITY, settings,
+                    (x, y, z) -> y < Math.min(-54, settings.seaLevel()) ? lava : fluid, blender));
+        }
         long stageStart = SkyforgeRuntimePerformanceMetrics.start();
         generator.createBiomes(randomState, blender, structureManager, providerChunk).join();
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.createBiomes", stageStart);
         stageStart = SkyforgeRuntimePerformanceMetrics.start();
         generator.fillFromNoise(blender, randomState, structureManager, providerChunk).join();
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.fillFromNoise", stageStart);
-        var sample = SkyforgeClusterProviderCaveSurvey.observe(providerChunk, generator);
+        var sample = remote ? null : SkyforgeClusterProviderCaveSurvey.observe(providerChunk, generator);
         var tile = Boolean.getBoolean(SkyforgeNeoForge1211DevRuntime.ALPHA_CLUSTER_REVIEW_PROPERTY)
                 ? captureProviderSurfaceHeights(providerChunk) : new int[SAMPLE_COUNT];
         stageStart = SkyforgeRuntimePerformanceMetrics.start();
-        generator.buildSurface(level, structureManager, randomState, providerChunk);
+        if (remote) {
+            var sourceBiomes = level.getBiomeManager().withDifferentSource(
+                    (x, y, z) -> generator.getBiomeSource().getNoiseBiome(x, y, z, randomState.sampler()));
+            generator.buildSurface(providerChunk, new net.minecraft.world.level.levelgen.WorldGenerationContext(generator, level),
+                    randomState, structureManager, sourceBiomes, level.registryAccess().registryOrThrow(Registries.BIOME), blender);
+        } else {
+            generator.buildSurface(level, structureManager, randomState, providerChunk);
+        }
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.buildSurface", stageStart);
         stageStart = SkyforgeRuntimePerformanceMetrics.start();
         MinecraftNativeSurfaceSnapshot captured = capture(
