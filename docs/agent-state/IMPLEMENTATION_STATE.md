@@ -1,5 +1,15 @@
 # Skyforge Implementation lane state
 
+## Valley relief comparison — 2026-12-23
+
+For #1514, build on #1592 with a development-only policy on summit member 1.
+Use distance to actual unsupported columns across its bounded footprint, local
+water elevation, radius and depth. Compare the previous and adjusted heights
+on the same adjacent pairs within 32 blocks of the rim. Require fewer than half
+as many steps of five or more blocks, unchanged low banks and water digests,
+and all 3,376 previously matched full-depth columns. Review for contour rings
+and lost ridge detail before extending to other islands or providers.
+
 ## Summit placement and scale — 2026-12-23
 
 The opt-in summit review samples provider heights on a bounded grid and refines a high point. Remap whole detached source chunks before surface projection, excluding live destination structure influence. Three Massif specimens share elevation, Taiga, source coordinates and linear upland scaling. Compare their common 33 by 33 interior and increasing footprint. Keep the lowland and river controls at native scale. Scope excludes general seed selection, structure and cave relocation, and production search performance.

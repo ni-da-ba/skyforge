@@ -12,6 +12,8 @@ final class SkyforgeClusterSummits {
     static final int WATER = 236;
     static boolean enabled() { return Boolean.getBoolean("skyforge.dev.summitScale"); }
 
+    static boolean valley(int ordinal) { return enabled() && ordinal == 1; }
+
     record Site(int x, int z, int height) {}
     record Selection(Site summit, Site plain) {
         ChunkPos source(ChunkPos target, int ordinal) {

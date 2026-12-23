@@ -14,6 +14,13 @@ final class SkyforgeSurfaceComparison {
     final boolean[] interior = new boolean[256];
     final int[] translated = new int[256];
     final int[] profile = new int[256];
+    private final int[] unconstrained = new int[256];
+    private final double[] clearance = new double[256];
+
+    void beforeRelief(int i, int y, double distance) {
+        unconstrained[i] = y;
+        clearance[i] = distance;
+    }
     private final boolean[] present = new boolean[256];
     final SkyforgeWaterOverlap.Source[] sources = new SkyforgeWaterOverlap.Source[256];
 
@@ -60,7 +67,50 @@ final class SkyforgeSurfaceComparison {
             result.put(prefix + "Grooves", grooves);
             result.put(prefix + "Peaks", peaks);
         }
+        if (SkyforgeClusterSummits.enabled() && label.equals("member1")) compareRim(chunks, result);
         return result;
+    }
+
+    // Compare the exact same adjacent pairs, including cross-chunk pairs, excluding
+    // air outside the island. Count steep changes in the first 32 blocks of land.
+    private static void compareRim(Map<Long, SkyforgeClusterGround> chunks, Map<String, Integer> result) {
+        int before = 0, after = 0, maxBefore = 0, maxAfter = 0, protectedChanges = 0;
+        for (var entry : chunks.entrySet()) {
+            var tile = entry.getValue().comparison;
+            if (tile == null) continue;
+            for (int i = 0; i < 256; i++) {
+                if (!tile.present[i] || tile.clearance[i] <= 0) continue;
+                int x = ChunkPos.getX(entry.getKey()) * 16 + (i & 15);
+                int z = ChunkPos.getZ(entry.getKey()) * 16 + (i >> 4);
+                if (tile.unconstrained[i] <= SkyforgeClusterSummits.WATER + 8
+                        && tile.formed[i] != tile.unconstrained[i]) protectedChanges++;
+                if (x == 600 && z == 30) {
+                    result.put("valleyOldPeakClearance", (int) Math.round(tile.clearance[i]));
+                    result.put("valleyOldPeakBefore", tile.unconstrained[i]);
+                    result.put("valleyOldPeakAfter", tile.formed[i]);
+                }
+                for (int axis = 0; axis < 2; axis++) {
+                    int nx = x + axis, nz = z + 1 - axis;
+                    var neighbor = chunks.get(ChunkPos.asLong(nx >> 4, nz >> 4));
+                    if (neighbor == null || neighbor.comparison == null) continue;
+                    var other = neighbor.comparison;
+                    int j = (nx & 15) + 16 * (nz & 15);
+                    if (!other.present[j] || other.clearance[j] <= 0
+                            || Math.min(tile.clearance[i], other.clearance[j]) > 32) continue;
+                    int a = Math.abs(tile.unconstrained[i] - other.unconstrained[j]);
+                    int b = Math.abs(tile.formed[i] - other.formed[j]);
+                    if (a >= 5) before++;
+                    if (b >= 5) after++;
+                    maxBefore = Math.max(maxBefore, a);
+                    maxAfter = Math.max(maxAfter, b);
+                }
+            }
+        }
+        result.put("valleySteepBefore", before);
+        result.put("valleySteepAfter", after);
+        result.put("valleyMaxBefore", maxBefore);
+        result.put("valleyMaxAfter", maxAfter);
+        result.put("valleyProtectedChanges", protectedChanges);
     }
 
     private static int at(Map<Long, SkyforgeClusterGround> chunks, int stage, int x, int z) {

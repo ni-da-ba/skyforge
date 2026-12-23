@@ -225,6 +225,12 @@ public final class MinecraftNativeSurfaceTopAdapter {
                             targetTopY = SkyforgeClusterLandscape.retainShore(targetTopY, water,
                                     snapshot.waterDepth(localX, localZ), maximumAllowedY);
                         }
+                        if (SkyforgeClusterSummits.valley(ownerId.groupOrdinal())) {
+                            var policy = SkyforgeIslandRelief.valley(water, descriptor.nominalRadius(),
+                                    descriptor.undersideDepth());
+                            if (comparison != null) comparison.beforeRelief(surfaceIndex, targetTopY, edgeDistance);
+                            targetTopY = policy.adapt(targetTopY, edgeDistance, minimumAllowedY + 5);
+                        }
                     } else if (ownerId.groupOrdinal() != 0) {
                         cut = snapshot.formationCut(localX, localZ, targetTopY, minimumAllowedY, providerInfluence,
                                 datum, boundary, false);
@@ -509,6 +515,13 @@ public final class MinecraftNativeSurfaceTopAdapter {
             SkyIslandWorldVolumeId volumeId,
             WorldBounds bounds,
             ChunkPos targetChunk) {
+        if (SkyforgeClusterSummits.valley(volumeId.groupOrdinal())) {
+            // One finite transform per comparison island instead of a wide halo per chunk.
+            var key = new ReliefFootprintTileKey(volumeId, ceilToInt(bounds.minimumX()) - 1,
+                    ceilToInt(bounds.minimumZ()) - 1);
+            return reliefFootprintTiles.computeIfAbsent(key,
+                    ignored -> ProviderReliefFootprint.whole(adapter, volumeId, bounds));
+        }
         int tileMinimumX = Math.floorDiv(targetChunk.getMinBlockX(), RELIEF_FOOTPRINT_TILE_WIDTH)
                 * RELIEF_FOOTPRINT_TILE_WIDTH;
         int tileMinimumZ = Math.floorDiv(targetChunk.getMinBlockZ(), RELIEF_FOOTPRINT_TILE_WIDTH)
@@ -563,6 +576,19 @@ public final class MinecraftNativeSurfaceTopAdapter {
             this.minimumZ = minimumZ;
             this.tileWidth = tileWidth;
             this.interiorDistances = interiorDistances;
+        }
+
+        static ProviderReliefFootprint whole(SkyforgeNeoForge1211ChunkAdapter adapter,
+                SkyIslandWorldVolumeId volumeId, WorldBounds bounds) {
+            int x0 = ceilToInt(bounds.minimumX()) - 1, z0 = ceilToInt(bounds.minimumZ()) - 1;
+            int x1 = floorToInt(bounds.maximumX()), z1 = floorToInt(bounds.maximumZ());
+            int side = Math.max(x1 - x0, z1 - z0) + 2;
+            boolean[] unsupported = new boolean[Math.multiplyExact(side, side)];
+            Arrays.fill(unsupported, true);
+            for (int z = z0 + 1; z <= z1; z++) for (int x = x0 + 1; x <= x1; x++)
+                unsupported[x - x0 + (z - z0) * side] = adapter.integerSolidRange(volumeId, x, z).isEmpty();
+            return new ProviderReliefFootprint(x0, z0, side,
+                    euclideanDistanceToUnsupported(unsupported, side, side, side));
         }
 
         static ProviderReliefFootprint capture(

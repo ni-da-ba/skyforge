@@ -90,7 +90,18 @@ verify_server_result() {
       grep -Fxq "${island}SurfaceBiomeMismatches=0" "$result"
     done
     grep -Eq '^member1Water=[1-9][0-9]+$' "$result"
+    local summit_water=(13001614194153406061 17413905655049758127 4279698587217753981 10022519037606037915 6207191500512662287)
+    for i in 0 1 2 3 4; do
+      grep -Fxq "member${i}WaterDigest=${summit_water[i]}" "$result"
+    done
     if [[ "$result" == "$server_result" ]]; then
+      grep -Fxq 'valleyProtectedChanges=0' "$result"
+      grep -Fxq 'valleyOldPeakBefore=473' "$result"
+      grep -Fxq 'member1FullDepth=3376' "$result"
+      local before after
+      before=$(sed -n 's/^valleySteepBefore=//p' "$result")
+      after=$(sed -n 's/^valleySteepAfter=//p' "$result")
+      [[ "$before" =~ ^[0-9]+$ && "$after" =~ ^[0-9]+$ ]] && (( after * 2 < before )) || return 1
       grep -Fxq 'scaleSurveySamples=1706' "$result"
       test "$(sed -n 's/^member1RiverTagged=//p' "$result")" -ge 200
       local hash previous=0
