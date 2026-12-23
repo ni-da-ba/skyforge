@@ -1,5 +1,11 @@
 # Skyforge current project state
 
+## Valley relief comparison — 2026-12-23
+
+The summit review flagged abrupt high terrain on the second island. Compare that
+same river reach under an island-specific clearance limit. Keep the other four
+sites as controls. Visual acceptance and broader adoption remain open.
+
 ## Summit placement and scale — 2026-12-23
 
 The owner found the proportional samples legible but too rounded to establish mountain quality. Compare one surveyed summit at three radii against a gentle sample and the reviewed river reach. Preserve the five-landscape fixture as a separate control.
