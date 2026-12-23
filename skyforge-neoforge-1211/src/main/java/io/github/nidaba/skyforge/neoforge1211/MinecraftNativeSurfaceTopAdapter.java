@@ -202,7 +202,12 @@ public final class MinecraftNativeSurfaceTopAdapter {
                         targetTopY = SkyforgeClusterLandscape.surface(originalTopY, translated, water,
                                 edgeDistance, minimumAllowedY,
                                 SkyforgeClusterLandscape.expanded() ? Integer.MAX_VALUE : maximumAllowedY);
-                        if (SkyforgeClusterLandscape.expanded()) {
+                        if (SkyforgeClusterSummits.enabled()) {
+                            if (ownerId.groupOrdinal() >= 2)
+                                profile = water + SkyforgeClusterSummits.profile(translated - water, snapshot.summitRise);
+                            targetTopY = SkyforgeClusterLandscape.surface(originalTopY, profile, water,
+                                    edgeDistance, minimumAllowedY, maximumAllowedY);
+                        } else if (SkyforgeClusterLandscape.expanded()) {
                             int budget = SkyforgeClusterLandscape.reliefBudget(ownerId.groupIdentifier(),
                                     descriptor.nominalRadius(), descriptor.undersideDepth());
                             profile = water + SkyforgeClusterLandscape.scaleRelief(translated - water, budget);

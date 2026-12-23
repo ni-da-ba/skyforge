@@ -10,10 +10,12 @@ server_task_log="sf-imp-0054-modded-biome-server-task.log"
 reopen_task_log="sf-imp-0054-modded-biome-reopen-task.log"
 server_pid=""
 export ORG_GRADLE_PROJECT_sfFiveLandscapes=false
+export ORG_GRADLE_PROJECT_sfSummitScale=false
 case "${SF_BIOME_FIXTURE:-paired}" in
   paired) export ORG_GRADLE_PROJECT_sfAlphaCluster=false ;;
   cluster) export ORG_GRADLE_PROJECT_sfAlphaCluster=true ;;
   landscapes) export ORG_GRADLE_PROJECT_sfAlphaCluster=true ORG_GRADLE_PROJECT_sfFiveLandscapes=true ;;
+  summits) export ORG_GRADLE_PROJECT_sfAlphaCluster=true ORG_GRADLE_PROJECT_sfFiveLandscapes=true ORG_GRADLE_PROJECT_sfSummitScale=true ;;
   *) echo "Unknown biome fixture" >&2; exit 2 ;;
 esac
 
@@ -82,7 +84,28 @@ verify_server_result() {
   grep -Eq '^lithostitchedLoaded=true$' "$result"
   grep -Fq 'tectonicConfigVerified=true' "$result"
   grep -Fq 'selectedUpperBiome=biomesoplenty\:rocky_shrubland' "$result"
-  if [[ "$ORG_GRADLE_PROJECT_sfFiveLandscapes" == true ]]; then
+  if [[ "$ORG_GRADLE_PROJECT_sfSummitScale" == true ]]; then
+    for island in forest shrubland member2 member3 member4; do
+      grep -Eq "^${island}SurfaceBiomeMatches=[1-9][0-9]*$" "$result"
+      grep -Fxq "${island}SurfaceBiomeMismatches=0" "$result"
+    done
+    grep -Eq '^member1Water=[1-9][0-9]+$' "$result"
+    if [[ "$result" == "$server_result" ]]; then
+      grep -Fxq 'scaleSurveySamples=1706' "$result"
+      test "$(sed -n 's/^member1RiverTagged=//p' "$result")" -ge 200
+      local hash previous=0
+      hash=$(sed -n 's/^member2CenterHash=//p' "$result")
+      for member in member2 member3 member4; do
+        grep -Fxq "${member}CenterSamples=1089" "$result"
+        grep -Fxq "${member}CenterHash=$hash" "$result"
+        core=$(sed -n "s/^${member}Core=//p" "$result")
+        center=$(sed -n "s/^${member}CenterHeight=//p" "$result")
+        low=$(sed -n "s/^${member}CoreLow=//p" "$result")
+        (( core > previous && center >= 275 && center - low >= 8 )) || return 1
+        previous=$core
+      done
+    fi
+  elif [[ "$ORG_GRADLE_PROJECT_sfFiveLandscapes" == true ]]; then
     grep -Fxq 'tectonicMorphologyPair=planned-MASSIF/BASIN-varied-elevation' "$result"
     grep -Eq '^protectedTrunkCells=[1-9][0-9]*$' "$result"
     # Same seed and absolute water positions as the unscaled five-island fixture.

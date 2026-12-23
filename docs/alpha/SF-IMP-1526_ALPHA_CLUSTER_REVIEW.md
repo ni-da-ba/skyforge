@@ -1,5 +1,13 @@
 # SF-IMP-1526 Alpha Cluster Review
 
+## Summit and scale comparison
+
+Use `-PsfSummitScale=true` on the review task with a new Creative world, seed 592850352,
+Skyforge Development and commands enabled. All centers lie on Z 0. Visit X 0 for the
+gentle sample, 512 for the river, then 1024, 1536 and 2048 for the shared summit at
+nominal radii 64, 104 and 160. Compare ridge shape and visible foothills from the side.
+The island outline and vegetation can vary. No fixed cave or constructed outlet is expected.
+
 ## Five native landscapes
 
 Create a new save for the proportional relief pass. Compare with 2ba555f9c from the side as

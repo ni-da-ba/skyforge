@@ -1,5 +1,9 @@
 # Skyforge current project state
 
+## Summit placement and scale — 2026-12-23
+
+The owner found the proportional samples legible but too rounded to establish mountain quality. Compare one surveyed summit at three radii against a gentle sample and the reviewed river reach. Preserve the five-landscape fixture as a separate control.
+
 ## Proportional relief — 2026-12-22
 
 The owner rejected the mountain proportions of the full-scale five-island transfer. Review scaled uplands with the previous water masks as controls. Relative relief budgets are provisional.

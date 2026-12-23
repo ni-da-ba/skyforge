@@ -45,7 +45,7 @@ final class SkyforgeNativeCarverCursor {
      * structures are outside the island-owned generation domain and can appear in different
      * lifecycle states between equivalent deferred runs.
      */
-    private static final DensityFunctions.BeardifierOrMarker EMPTY_STRUCTURE_DENSITY =
+    static final DensityFunctions.BeardifierOrMarker EMPTY_STRUCTURE_DENSITY =
             new DensityFunctions.BeardifierOrMarker() {
                 @Override
                 public double compute(DensityFunction.FunctionContext context) {
