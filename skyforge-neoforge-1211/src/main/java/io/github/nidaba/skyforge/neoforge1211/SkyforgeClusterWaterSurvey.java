@@ -160,7 +160,8 @@ final class SkyforgeClusterWaterSurvey {
                 cells = 0;
             }
             if (cells + pool.volume > SkyforgeClusterLandscape.LIMIT)
-                throw new IllegalStateException("Native water exceeds member mask budget");
+                throw new IllegalStateException("Native water exceeds member mask budget at " + start
+                        + " cells=" + cells + " additional=" + pool.volume);
             cells += pool.volume;
             for (var p : points) selected.add(new Fill(p.x, p.z, beds.get(p).top));
         }

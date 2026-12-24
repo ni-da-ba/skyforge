@@ -7,6 +7,9 @@ nearby slopes. Use one shared 41×41 grid and 24 refinement samples. Check
 distinct source centers, mean absolute adjustment of at most 20 blocks per
 33×33 center, ordered elevations and full depth on wet core columns. Control
 water digests remain pinned. New source sites have their own water layouts.
+The initial height-only selection exceeded the 65,536-cell native mask limit.
+Estimate submerged volume from sampled depths before ranking upland sites.
+The exact connected water check and persistence limit remain authoritative.
 No drainage simulation or production seed coverage is implied.
 
 ## Island landscape profiles — 2026-12-23

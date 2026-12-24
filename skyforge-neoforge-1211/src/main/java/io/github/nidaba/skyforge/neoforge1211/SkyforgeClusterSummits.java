@@ -106,18 +106,24 @@ final class SkyforgeClusterSummits {
                 Site site = new Site((i - h.length / 2) * STRIDE, (j - h.length / 2) * STRIDE, h[i][j]);
                 for (Site other : used)
                     if (Math.hypot(site.x - other.x, site.z - other.z) < radius + radius(4)) continue next;
-                int rimHigh = Integer.MIN_VALUE, drops = 0, higher = 0;
+                int rimHigh = Integer.MIN_VALUE, drops = 0, higher = 0, submerged = 0;
                 for (int dx = -ring; dx <= ring; dx++) for (int dz = -ring; dz <= ring; dz++) {
                     double distance = Math.hypot(dx, dz);
                     if (distance > ring + 0.5) continue;
                     int neighbor = h[i + dx][j + dz] - water;
+                    if (distance * STRIDE <= radius) submerged += Math.max(0, -neighbor);
                     higher = Math.max(higher, neighbor - rise);
                     if (distance >= ring - 0.5) {
                         rimHigh = Math.max(rimHigh, neighbor);
                         if (rise - neighbor >= target / 3) drops++;
                     }
                 }
-                int cost = 8 * Math.abs(rise - target) + 4 * higher
+                // The ocean-floor samples estimate displaced water in stride-sized
+                // cells. Reject oversized upland sites before materialization.
+                // The actual connected sheet and saved mask still have hard limits.
+                long estimatedWater = (long) submerged * STRIDE * STRIDE;
+                if (estimatedWater > SkyforgeClusterLandscape.LIMIT) continue;
+                int cost = 8 * Math.abs(rise - target) + 4 * higher + 6 * submerged
                         + Math.max(0, rimHigh - 8) + 5 * Math.max(0, 4 * ring - drops);
                 if (cost >= costs[1]) continue;
                 int slot = cost < costs[0] ? 0 : 1;

@@ -15,6 +15,10 @@ final class SkyforgeAlphaClusterCatalogTest {
         var calls = new java.util.concurrent.atomic.AtomicInteger();
         java.util.function.IntBinaryOperator terrain = (x, z) -> {
             calls.incrementAndGet();
+            // A perfect-height peak surrounded by deep water would overflow
+            // the saved mask. It must lose before the fine probes.
+            if (Math.abs(x) <= 160 && Math.abs(z - 624) <= 160)
+                return x == 0 && z == 624 ? 134 : 42;
             int distance = Math.abs(z - 96);
             if (z < -384) return 134; // Same height as alpine, without foothills.
             return Math.max(74, Math.max(92 - Math.abs(x + 480) / 2,
