@@ -1,5 +1,14 @@
 # Skyforge Implementation lane state
 
+## Native landscape selection — 2026-12-23
+
+For #1514, build on #1594 with a bounded survey of height, rim relief and
+nearby slopes. Use one shared 41×41 grid and 24 refinement samples. Check
+distinct source centers, mean absolute adjustment of at most 20 blocks per
+33×33 center, ordered elevations and full depth on wet core columns. Control
+water digests remain pinned. New source sites have their own water layouts.
+No drainage simulation or production seed coverage is implied.
+
 ## Island landscape profiles — 2026-12-23
 
 For #1514, extend #1593's accepted clearance policy across the summit fixture.

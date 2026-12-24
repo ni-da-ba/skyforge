@@ -24,10 +24,31 @@ final class SkyforgeClusterSummits {
     }
 
     record Site(int x, int z, int height) {}
-    record Selection(Site summit, Site plain) {
+    static int radius(int ordinal) {
+        return switch (ordinal) {
+            case 0, 1, 3 -> 104;
+            case 2 -> 64;
+            case 4 -> 160;
+            default -> throw new IllegalArgumentException("Unknown comparison island " + ordinal);
+        };
+    }
+    static final int DEPTH = 72;
+    private static final int STRIDE = 48;
+    private static final Site RIVER = new Site(1184, 0, 0);
+
+    record Selection(Site plain, Site hills, Site highlands, Site alpine) {
+        Site site(int ordinal) {
+            return switch (landscape(ordinal)) {
+                case PLAIN -> plain;
+                case VALLEY -> RIVER;
+                case HILLS -> hills;
+                case HIGHLANDS -> highlands;
+                case ALPINE -> alpine;
+            };
+        }
+
         ChunkPos source(ChunkPos target, int ordinal) {
-            // The river control is the previously reviewed Spine reach.
-            var site = ordinal == 0 ? plain : ordinal == 1 ? new Site(1184, 0, 0) : summit;
+            var site = site(ordinal);
             return new ChunkPos(target.x + (site.x - ordinal * SPACING) / 16, target.z + site.z / 16);
         }
     }
@@ -37,49 +58,86 @@ final class SkyforgeClusterSummits {
         return CACHE.computeIfAbsent(state, ignored -> search(water, sample));
     }
 
-    // A high point must stand above its surroundings in several directions.
-    // A high plateau or a single mountainside should lose to a distinct summit.
+    // Reuse one bounded survey. Deterministic traversal breaks ties.
     static Selection search(int water, IntBinaryOperator sample) {
-        int n = 41, stride = 48;
+        int n = 41, stride = STRIDE;
         int[][] h = new int[n][n];
         for (int i = 0; i < n; i++) for (int j = 0; j < n; j++)
             h[i][j] = sample.applyAsInt((i - n / 2) * stride, (j - n / 2) * stride);
-        Site peak = null, plain = null;
-        int best = Integer.MIN_VALUE, flat = Integer.MAX_VALUE;
+        Site plain = null;
+        int flat = Integer.MAX_VALUE;
         for (int i = 2; i < n - 2; i++) for (int j = 2; j < n - 2; j++) {
-            int y = h[i][j], low = y, high = y, maxNeighbor = Integer.MIN_VALUE, total = 0;
+            int y = h[i][j], low = y, high = y;
             for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
                 int v = h[i + dx][j + dz];
                 low = Math.min(v, low);
                 high = Math.max(v, high);
-                if (Math.max(Math.abs(dx), Math.abs(dz)) == 1) {
-                    maxNeighbor = Math.max(maxNeighbor, v);
-                    total += y - v;
-                }
             }
             var site = new Site((i - n / 2) * stride, (j - n / 2) * stride, y);
             int cost = high - low + Math.abs(y - water - 12) / 2 + Math.max(0, water - low) * 4;
             if (y >= water + 2 && cost < flat) { flat = cost; plain = site; }
-            int score = total + 6 * (y - maxNeighbor) - 3 * Math.abs(y - water - 100);
-            if (y > water + 40 && y >= maxNeighbor && score > best) { best = score; peak = site; }
         }
-        if (peak == null || plain == null) throw new IllegalStateException("No summit or plain in survey");
-        Site center = peak;
-        for (int dx = -32; dx <= 32; dx += 16) for (int dz = -32; dz <= 32; dz += 16) {
-            int x = center.x + dx, z = center.z + dz;
-            int y = sample.applyAsInt(x, z);
-            if (y > peak.height) peak = new Site(x, z, y);
-        }
-        var selected = new Selection(peak, plain);
+        if (plain == null) throw new IllegalStateException("No plain in survey");
+        var alpine = choose(h, water, 4, sample, plain, RIVER);
+        var highlands = choose(h, water, 3, sample, plain, RIVER, alpine);
+        var hills = choose(h, water, 2, sample, plain, RIVER, alpine, highlands);
+        var selected = new Selection(plain, hills, highlands, alpine);
         System.getLogger(SkyforgeClusterSummits.class.getName()).log(System.Logger.Level.INFO,
                 "SF-IMP-1526 landscape selection " + selected);
         if (SkyforgeAutomatedAcceptanceHarness.serverMode())
-            SkyforgeAutomatedAcceptanceHarness.record(Map.of("scaleSummit", peak.toString(),
-                    "scalePlain", plain.toString(), "scaleSurveySamples", n * n + 25));
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of("scaleAlpine", alpine.toString(),
+                    "scaleHills", hills.toString(), "scaleHighlands", highlands.toString(),
+                    "scalePlain", plain.toString(), "scaleSurveySamples", n * n + 24));
         return selected;
     }
 
-    // Identical linear upland scale on all three copies. Preserve native water and banks.
+    // Score the outer ring near each nominal rim and penalize a rising flank
+    // or a plateau. Probe just two finalists per profile at chunk spacing.
+    private static Site choose(int[][] h, int water, int ordinal, IntBinaryOperator sample, Site... used) {
+        int radius = radius(ordinal);
+        int target = (int) Math.round(landscape(ordinal).policy(water, radius, DEPTH).maxRise());
+        int ring = Math.round((float) radius / STRIDE);
+        Site[] finalists = new Site[2];
+        int[] costs = {Integer.MAX_VALUE, Integer.MAX_VALUE};
+        for (int i = ring; i < h.length - ring; i++) {
+            next: for (int j = ring; j < h.length - ring; j++) {
+                int rise = h[i][j] - water;
+                if (rise <= 8) continue;
+                Site site = new Site((i - h.length / 2) * STRIDE, (j - h.length / 2) * STRIDE, h[i][j]);
+                for (Site other : used)
+                    if (Math.hypot(site.x - other.x, site.z - other.z) < radius + radius(4)) continue next;
+                int rimHigh = Integer.MIN_VALUE, drops = 0, higher = 0;
+                for (int dx = -ring; dx <= ring; dx++) for (int dz = -ring; dz <= ring; dz++) {
+                    double distance = Math.hypot(dx, dz);
+                    if (distance > ring + 0.5) continue;
+                    int neighbor = h[i + dx][j + dz] - water;
+                    higher = Math.max(higher, neighbor - rise);
+                    if (distance >= ring - 0.5) {
+                        rimHigh = Math.max(rimHigh, neighbor);
+                        if (rise - neighbor >= target / 3) drops++;
+                    }
+                }
+                int cost = 8 * Math.abs(rise - target) + 4 * higher
+                        + Math.max(0, rimHigh - 8) + 5 * Math.max(0, 4 * ring - drops);
+                if (cost >= costs[1]) continue;
+                int slot = cost < costs[0] ? 0 : 1;
+                if (slot == 0) { costs[1] = costs[0]; finalists[1] = finalists[0]; }
+                costs[slot] = cost;
+                finalists[slot] = site;
+            }
+        }
+        if (finalists[1] == null) throw new IllegalStateException("Insufficient sites for " + landscape(ordinal));
+        for (int k = 0; k < 2; k++) {
+            Site s = finalists[k];
+            for (int step : new int[]{-16, 16}) {
+                costs[k] += Math.abs(sample.applyAsInt(s.x + step, s.z) - s.height);
+                costs[k] += Math.abs(sample.applyAsInt(s.x, s.z + step) - s.height);
+            }
+        }
+        return finalists[costs[0] <= costs[1] ? 0 : 1];
+    }
+
+    // Safety limit for a source higher than the largest profile.
     static int profile(int rise, int summitRise) {
         if (rise <= 8) return rise;
         return 8 + (int) Math.round((rise - 8) * Math.min(1.0, 64.0 / Math.max(1, summitRise - 8)));

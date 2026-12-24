@@ -56,9 +56,13 @@ final class SkyforgeClusterLandscape {
     private int peakX, peakZ;
 
     Map<String, Integer> summitEvidence(String label, int ordinal) {
-        int count = 0;
-        for (int h : center) if (h != 0) count++;
+        int count = 0, absoluteChange = 0;
+        for (int i = 0; i < center.length; i++) if (center[i] != 0) {
+            count++;
+            absoluteChange += Math.abs(center[i] - sourceCenter[i]);
+        }
         return Map.of(label + "CenterSamples", count, label + "CenterHash", java.util.Arrays.hashCode(center),
+                label + "CenterAbsoluteChange", absoluteChange, label + "SourceHeight", sourceCenter[544],
                 label + "SourceCenterHash", java.util.Arrays.hashCode(sourceCenter),
                 label + "PeakX", peakX, label + "PeakZ", peakZ,
                 label + "CenterHeight", center[544], label + "PeakOffset",

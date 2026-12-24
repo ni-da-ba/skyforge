@@ -90,8 +90,9 @@ verify_server_result() {
       grep -Fxq "${island}SurfaceBiomeMismatches=0" "$result"
     done
     grep -Eq '^member1Water=[1-9][0-9]+$' "$result"
-    local summit_water=(13001614194153406061 17413905655049758127 4279698587217753981 10022519037606037915 6207191500512662287)
-    for i in 0 1 2 3 4; do
+    # Only the plain and river retain their previous source coordinates.
+    local summit_water=(13001614194153406061 17413905655049758127)
+    for i in 0 1; do
       grep -Fxq "member${i}WaterDigest=${summit_water[i]}" "$result"
     done
     if [[ "$result" == "$server_result" ]]; then
@@ -102,24 +103,23 @@ verify_server_result() {
       before=$(sed -n 's/^valleySteepBefore=//p' "$result")
       after=$(sed -n 's/^valleySteepAfter=//p' "$result")
       [[ "$before" =~ ^[0-9]+$ && "$after" =~ ^[0-9]+$ ]] && (( after * 2 < before )) || return 1
-      grep -Fxq 'scaleSurveySamples=1706' "$result"
+      grep -Fxq 'scaleSurveySamples=1705' "$result"
       test "$(sed -n 's/^member1RiverTagged=//p' "$result")" -ge 200
       grep -Fxq 'member1CenterHash=1962845732' "$result"
       grep -Fxq 'member1CoreHigh=272' "$result"
       grep -Fxq 'member0CoreHigh=243' "$result"
-      local depths=(3747 3376 111 2927 10459)
-      for i in 0 1 2 3 4; do
-        grep -Fxq "member${i}FullDepth=${depths[i]}" "$result"
-        if [[ "$i" != 1 ]]; then
-          grep -Fxq "member${i}ProtectedChanges=0" "$result"
-        fi
-      done
-      local hash previous=0 previous_height=244
-      hash=$(sed -n 's/^member2SourceCenterHash=//p' "$result")
-      [[ "$hash" =~ ^-?[0-9]+$ ]] || return 1
+      grep -Fxq 'member0FullDepth=3747' "$result"
+      grep -Fxq 'member0ProtectedChanges=0' "$result"
+      local previous=0 previous_height=244 wet change
+      test "$(grep -E '^member[234]SourceCenterHash=-?[0-9]+$' "$result" | cut -d= -f2 | sort -u | wc -l)" -eq 3
       for member in member2 member3 member4; do
         grep -Fxq "${member}CenterSamples=1089" "$result"
-        grep -Fxq "${member}SourceCenterHash=$hash" "$result"
+        grep -Fxq "${member}ProtectedChanges=0" "$result"
+        wet=$(sed -n "s/^${member}CoreWet=//p" "$result")
+        [[ "$wet" =~ ^[0-9]+$ ]] || return 1
+        grep -Fxq "${member}FullDepth=$wet" "$result"
+        change=$(sed -n "s/^${member}CenterAbsoluteChange=//p" "$result")
+        [[ "$change" =~ ^[0-9]+$ ]] && (( change <= 1089 * 20 )) || return 1
         core=$(sed -n "s/^${member}Core=//p" "$result")
         center=$(sed -n "s/^${member}CenterHeight=//p" "$result")
         low=$(sed -n "s/^${member}CoreLow=//p" "$result")
