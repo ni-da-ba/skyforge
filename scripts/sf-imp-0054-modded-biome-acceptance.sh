@@ -59,10 +59,25 @@ trap cleanup EXIT
 launch_server() {
   local task="$1"
   local task_log="$2"
-  setsid bash -c 'exec timeout 28m ./gradlew "$1" --no-daemon --stacktrace' _ "$task" \
+  local limit=28m started=$SECONDS next_sample=1200 pid
+  # Independent native sites lose the shared summit's source chunk reuse.
+  # Keep reopen and the other fixtures on their original deadlines.
+  if [[ "$ORG_GRADLE_PROJECT_sfSummitScale" == true && "$task_log" == "$server_task_log" ]]; then
+    limit=40m
+  fi
+  setsid bash -c 'exec timeout "$2" ./gradlew "$1" --no-daemon --stacktrace' _ "$task" "$limit" \
     >"$task_log" 2>&1 &
   server_pid=$!
   while kill -0 "$server_pid" 2>/dev/null; do
+    if [[ "$limit" == 40m ]] && (( SECONDS - started >= next_sample )); then
+      echo "Summit generation at ${next_sample}s"
+      ps -C java -o pid,etime,time,rss,pcpu || true
+      while read -r pid; do
+        timeout 10s jcmd "$pid" Thread.print > "$acceptance_dir/threads-$next_sample-$pid.txt" || true
+        grep -E 'Server thread|io.github.nidaba.skyforge' "$acceptance_dir/threads-$next_sample-$pid.txt" | head -n 30 || true
+      done < <(jcmd -l | awk '/BootstrapLauncher|DevLaunch|ModLauncher/ {print $1}')
+      next_sample=$((next_sample + 420))
+    fi
     if grep -Eq 'ReportedException: Exception generating new chunk|SKYFORGE AUTOMATED ACCEPTANCE SERVER FAIL' "$task_log"; then
       echo "Fatal server failure during $task" >&2
       return 1
