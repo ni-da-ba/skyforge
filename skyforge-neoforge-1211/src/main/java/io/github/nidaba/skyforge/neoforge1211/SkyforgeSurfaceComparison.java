@@ -67,13 +67,14 @@ final class SkyforgeSurfaceComparison {
             result.put(prefix + "Grooves", grooves);
             result.put(prefix + "Peaks", peaks);
         }
-        if (SkyforgeClusterSummits.enabled() && label.equals("member1")) compareRim(chunks, result);
+        if (SkyforgeClusterSummits.enabled() && label.startsWith("member"))
+            compareRim(label.equals("member1") ? "valley" : label, chunks, result);
         return result;
     }
 
     // Compare the exact same adjacent pairs, including cross-chunk pairs, excluding
     // air outside the island. Count steep changes in the first 32 blocks of land.
-    private static void compareRim(Map<Long, SkyforgeClusterGround> chunks, Map<String, Integer> result) {
+    private static void compareRim(String prefix, Map<Long, SkyforgeClusterGround> chunks, Map<String, Integer> result) {
         int before = 0, after = 0, maxBefore = 0, maxAfter = 0, protectedChanges = 0;
         for (var entry : chunks.entrySet()) {
             var tile = entry.getValue().comparison;
@@ -106,11 +107,11 @@ final class SkyforgeSurfaceComparison {
                 }
             }
         }
-        result.put("valleySteepBefore", before);
-        result.put("valleySteepAfter", after);
-        result.put("valleyMaxBefore", maxBefore);
-        result.put("valleyMaxAfter", maxAfter);
-        result.put("valleyProtectedChanges", protectedChanges);
+        result.put(prefix + "SteepBefore", before);
+        result.put(prefix + "SteepAfter", after);
+        result.put(prefix + "MaxBefore", maxBefore);
+        result.put(prefix + "MaxAfter", maxAfter);
+        result.put(prefix + "ProtectedChanges", protectedChanges);
     }
 
     private static int at(Map<Long, SkyforgeClusterGround> chunks, int stage, int x, int z) {

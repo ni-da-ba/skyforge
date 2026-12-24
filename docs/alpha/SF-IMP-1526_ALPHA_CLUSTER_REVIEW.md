@@ -2,11 +2,11 @@
 
 ## Summit and scale comparison
 
-For the relief comparison use a fresh world. Only the river island at X 512
-receives the new constraint. Look west from `/tp @s 680 275 30 90 10` toward
-the former high point at X 600 Z 30. Check whether the slope has room to meet
-the edge while keeping distinct ridges. Check from above for artificial rings
-or a flattened valley and follow the water along both banks.
+For the landscape profiles use a fresh world. The river at X 512 retains the
+accepted valley treatment. Compare hills, highlands and alpine terrain from
+east of each summit. Check that increasing height leaves recognizable slopes
+and foothills, without a dome tracing the footprint or a wall at the rim.
+All three use the same native summit. Size and profile change together.
 
 Use `-PsfSummitScale=true` on the review task with a new Creative world, seed 592850352,
 Skyforge Development and commands enabled. All centers lie on Z 0. Visit X 0 for the
