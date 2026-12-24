@@ -53,20 +53,33 @@ final class SkyforgeClusterLandscape {
     private int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
     private final int[] center = new int[33 * 33];
     private final int[] sourceCenter = new int[33 * 33];
-    private int peakX, peakZ;
+    private int peakX, peakZ, peakClearance, peakSource;
 
-    Map<String, Integer> summitEvidence(String label, int ordinal) {
+    Map<String, Integer> summitEvidence(String label, int ordinal, Map<Long, SkyforgeClusterGround> chunks) {
         int count = 0, absoluteChange = 0;
         for (int i = 0; i < center.length; i++) if (center[i] != 0) {
             count++;
             absoluteChange += Math.abs(center[i] - sourceCenter[i]);
         }
-        return Map.of(label + "CenterSamples", count, label + "CenterHash", java.util.Arrays.hashCode(center),
+        var result = new java.util.HashMap<>(Map.of(label + "CenterSamples", count, label + "CenterHash", java.util.Arrays.hashCode(center),
                 label + "CenterAbsoluteChange", absoluteChange, label + "SourceHeight", sourceCenter[544],
                 label + "SourceCenterHash", java.util.Arrays.hashCode(sourceCenter),
                 label + "PeakX", peakX, label + "PeakZ", peakZ,
                 label + "CenterHeight", center[544], label + "PeakOffset",
-                Math.max(Math.abs(peakX - ordinal * SkyforgeClusterSummits.SPACING), Math.abs(peakZ)));
+                Math.max(Math.abs(peakX - ordinal * SkyforgeClusterSummits.SPACING), Math.abs(peakZ))));
+        result.put(label + "PeakClearance", peakClearance);
+        result.put(label + "PeakSource", peakSource);
+        int changed = 0, samples = 0;
+        for (int x = peakX - 16; x <= peakX + 16; x++) for (int z = peakZ - 16; z <= peakZ + 16; z++) {
+            var ground = chunks.get(net.minecraft.world.level.ChunkPos.asLong(x >> 4, z >> 4));
+            int i = (x & 15) + 16 * (z & 15);
+            if (ground == null || ground.comparison == null || ground.comparison.sources[i] == null) continue;
+            changed += Math.abs(ground.comparison.formed[i] - ground.comparison.translated[i]);
+            samples++;
+        }
+        result.put(label + "PeakSamples", samples);
+        result.put(label + "PeakAbsoluteChange", changed);
+        return result;
     }
 
     void sample(LevelChunk chunk, SkyforgeSurfaceComparison tile) {
@@ -92,9 +105,12 @@ final class SkyforgeClusterLandscape {
                     center[index] = floor.getY();
                     sourceCenter[index] = tile.translated[i];
                 }
-                if (floor.getY() > high || (floor.getY() == high && floor.getX() < peakX)) {
+                if (floor.getY() > high || (floor.getY() == high && (floor.getX() < peakX
+                        || (floor.getX() == peakX && floor.getZ() < peakZ)))) {
                     peakX = floor.getX();
                     peakZ = floor.getZ();
+                    peakClearance = (int) tile.clearance(i);
+                    peakSource = tile.translated[i];
                 }
             }
             core++;

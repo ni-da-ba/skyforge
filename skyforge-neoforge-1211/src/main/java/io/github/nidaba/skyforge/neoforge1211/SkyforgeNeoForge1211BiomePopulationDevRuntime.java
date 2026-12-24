@@ -1044,7 +1044,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 groundByChunk.forEach((key, ground) -> fidelity.sample(surveyed.get(key), ground.comparison));
                 SkyforgeAutomatedAcceptanceHarness.record(fidelity.evidence(label));
                 if (SkyforgeClusterSummits.enabled())
-                    SkyforgeAutomatedAcceptanceHarness.record(fidelity.summitEvidence(label, owner.groupOrdinal()));
+                    SkyforgeAutomatedAcceptanceHarness.record(fidelity.summitEvidence(label, owner.groupOrdinal(), groundByChunk));
             }
             if (owner.groupIdentifier().equals("sf-imp-1526-spine")) {
                 var drainage = new SkyforgeSpineDrainage();

@@ -125,7 +125,7 @@ verify_server_result() {
       grep -Fxq 'member0CoreHigh=243' "$result"
       grep -Fxq 'member0FullDepth=3747' "$result"
       grep -Fxq 'member0ProtectedChanges=0' "$result"
-      local previous=0 previous_height=244 wet change
+      local previous=0 previous_height=244 wet change peak clearance
       test "$(grep -E '^member[234]SourceCenterHash=-?[0-9]+$' "$result" | cut -d= -f2 | sort -u | wc -l)" -eq 3
       for member in member2 member3 member4; do
         grep -Fxq "${member}CenterSamples=1089" "$result"
@@ -136,10 +136,16 @@ verify_server_result() {
         change=$(sed -n "s/^${member}CenterAbsoluteChange=//p" "$result")
         [[ "$change" =~ ^[0-9]+$ ]] && (( change <= 1089 * 20 )) || return 1
         core=$(sed -n "s/^${member}Core=//p" "$result")
-        center=$(sed -n "s/^${member}CenterHeight=//p" "$result")
+        # Independent source landscapes need not peak at the island origin.
+        grep -Fxq "${member}PeakSamples=1089" "$result"
+        change=$(sed -n "s/^${member}PeakAbsoluteChange=//p" "$result")
+        [[ "$change" =~ ^[0-9]+$ ]] && (( change <= 1089 * 20 )) || return 1
+        peak=$(sed -n "s/^${member}CoreHigh=//p" "$result")
+        clearance=$(sed -n "s/^${member}PeakClearance=//p" "$result")
         low=$(sed -n "s/^${member}CoreLow=//p" "$result")
-        (( core > previous && center >= previous_height + 6 && center - low >= 8 && center <= 308 )) || return 1
-        previous_height=$center
+        (( core > previous && peak >= previous_height + 6 && peak - low >= 8 && peak <= 308 )) || return 1
+        (( clearance >= 28 && clearance >= peak - 244 )) || return 1
+        previous_height=$peak
         previous=$core
       done
       (( previous_height >= 280 )) || return 1
