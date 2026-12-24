@@ -225,9 +225,9 @@ public final class MinecraftNativeSurfaceTopAdapter {
                             targetTopY = SkyforgeClusterLandscape.retainShore(targetTopY, water,
                                     snapshot.waterDepth(localX, localZ), maximumAllowedY);
                         }
-                        if (SkyforgeClusterSummits.valley(ownerId.groupOrdinal())) {
-                            var policy = SkyforgeIslandRelief.valley(water, descriptor.nominalRadius(),
-                                    descriptor.undersideDepth());
+                        if (SkyforgeClusterSummits.enabled()) {
+                            var landscape = SkyforgeClusterSummits.landscape(ownerId.groupOrdinal());
+                            var policy = landscape.policy(water, descriptor.nominalRadius(), descriptor.undersideDepth());
                             if (comparison != null) comparison.beforeRelief(surfaceIndex, targetTopY, edgeDistance);
                             targetTopY = policy.adapt(targetTopY, edgeDistance, minimumAllowedY + 5);
                         }
@@ -515,7 +515,7 @@ public final class MinecraftNativeSurfaceTopAdapter {
             SkyIslandWorldVolumeId volumeId,
             WorldBounds bounds,
             ChunkPos targetChunk) {
-        if (SkyforgeClusterSummits.valley(volumeId.groupOrdinal())) {
+        if (SkyforgeClusterSummits.enabled()) {
             // One finite transform per comparison island instead of a wide halo per chunk.
             var key = new ReliefFootprintTileKey(volumeId, ceilToInt(bounds.minimumX()) - 1,
                     ceilToInt(bounds.minimumZ()) - 1);

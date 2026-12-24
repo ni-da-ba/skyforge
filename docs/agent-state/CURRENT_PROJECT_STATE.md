@@ -1,5 +1,11 @@
 # Skyforge current project state
 
+## Island landscape profiles — 2026-12-23
+
+The owner accepted the constrained valley in #1593. Retain that river as a
+control and compare hills, highlands and alpine terrain using the same native
+summit. This is a development comparison, pending visual review.
+
 ## Valley relief comparison — 2026-12-23
 
 The summit review flagged abrupt high terrain on the second island. Compare that

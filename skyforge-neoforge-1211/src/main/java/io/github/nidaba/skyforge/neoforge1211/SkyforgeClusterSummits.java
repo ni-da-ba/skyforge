@@ -12,7 +12,16 @@ final class SkyforgeClusterSummits {
     static final int WATER = 236;
     static boolean enabled() { return Boolean.getBoolean("skyforge.dev.summitScale"); }
 
-    static boolean valley(int ordinal) { return enabled() && ordinal == 1; }
+    static SkyforgeIslandRelief.Landscape landscape(int ordinal) {
+        return switch (ordinal) {
+            case 0 -> SkyforgeIslandRelief.Landscape.PLAIN;
+            case 1 -> SkyforgeIslandRelief.Landscape.VALLEY;
+            case 2 -> SkyforgeIslandRelief.Landscape.HILLS;
+            case 3 -> SkyforgeIslandRelief.Landscape.HIGHLANDS;
+            case 4 -> SkyforgeIslandRelief.Landscape.ALPINE;
+            default -> throw new IllegalArgumentException("Unknown comparison island " + ordinal);
+        };
+    }
 
     record Site(int x, int z, int height) {}
     record Selection(Site summit, Site plain) {

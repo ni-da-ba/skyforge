@@ -104,17 +104,30 @@ verify_server_result() {
       [[ "$before" =~ ^[0-9]+$ && "$after" =~ ^[0-9]+$ ]] && (( after * 2 < before )) || return 1
       grep -Fxq 'scaleSurveySamples=1706' "$result"
       test "$(sed -n 's/^member1RiverTagged=//p' "$result")" -ge 200
-      local hash previous=0
-      hash=$(sed -n 's/^member2CenterHash=//p' "$result")
+      grep -Fxq 'member1CenterHash=1962845732' "$result"
+      grep -Fxq 'member1CoreHigh=272' "$result"
+      grep -Fxq 'member0CoreHigh=243' "$result"
+      local depths=(3747 3376 111 2927 10459)
+      for i in 0 1 2 3 4; do
+        grep -Fxq "member${i}FullDepth=${depths[i]}" "$result"
+        if [[ "$i" != 1 ]]; then
+          grep -Fxq "member${i}ProtectedChanges=0" "$result"
+        fi
+      done
+      local hash previous=0 previous_height=244
+      hash=$(sed -n 's/^member2SourceCenterHash=//p' "$result")
+      [[ "$hash" =~ ^-?[0-9]+$ ]] || return 1
       for member in member2 member3 member4; do
         grep -Fxq "${member}CenterSamples=1089" "$result"
-        grep -Fxq "${member}CenterHash=$hash" "$result"
+        grep -Fxq "${member}SourceCenterHash=$hash" "$result"
         core=$(sed -n "s/^${member}Core=//p" "$result")
         center=$(sed -n "s/^${member}CenterHeight=//p" "$result")
         low=$(sed -n "s/^${member}CoreLow=//p" "$result")
-        (( core > previous && center >= 275 && center - low >= 8 )) || return 1
+        (( core > previous && center >= previous_height + 6 && center - low >= 8 && center <= 308 )) || return 1
+        previous_height=$center
         previous=$core
       done
+      (( previous_height >= 280 )) || return 1
     fi
   elif [[ "$ORG_GRADLE_PROJECT_sfFiveLandscapes" == true ]]; then
     grep -Fxq 'tectonicMorphologyPair=planned-MASSIF/BASIN-varied-elevation' "$result"

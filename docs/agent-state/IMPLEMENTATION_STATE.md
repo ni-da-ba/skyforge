@@ -1,5 +1,14 @@
 # Skyforge Implementation lane state
 
+## Island landscape profiles — 2026-12-23
+
+For #1514, extend #1593's accepted clearance policy across the summit fixture.
+Preserve all water digests and full-depth counts. Check the shared source
+heights over 33 by 33 blocks before comparing the three final center heights.
+Cover equal-radius policy differences separately in unit tests. The client
+comparison varies radius and requested relief together. Broader source
+selection, arbitrary footprints and production configuration remain open.
+
 ## Valley relief comparison — 2026-12-23
 
 For #1514, build on #1592 with a development-only policy on summit member 1.

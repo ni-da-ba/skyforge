@@ -52,12 +52,14 @@ final class SkyforgeClusterLandscape {
     private int core, exact, wet, fullDepth, river, columns, scaled, profileMatches;
     private int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
     private final int[] center = new int[33 * 33];
+    private final int[] sourceCenter = new int[33 * 33];
     private int peakX, peakZ;
 
     Map<String, Integer> summitEvidence(String label, int ordinal) {
         int count = 0;
         for (int h : center) if (h != 0) count++;
         return Map.of(label + "CenterSamples", count, label + "CenterHash", java.util.Arrays.hashCode(center),
+                label + "SourceCenterHash", java.util.Arrays.hashCode(sourceCenter),
                 label + "PeakX", peakX, label + "PeakZ", peakZ,
                 label + "CenterHeight", center[544], label + "PeakOffset",
                 Math.max(Math.abs(peakX - ordinal * SkyforgeClusterSummits.SPACING), Math.abs(peakZ)));
@@ -81,8 +83,11 @@ final class SkyforgeClusterLandscape {
                 int dx = Math.floorMod(floor.getX() + 256, SkyforgeClusterSummits.SPACING) - 256;
                 int dz = floor.getZ();
                 if (Math.abs(dx) <= 16 && Math.abs(dz) <= 16
-                        && chunk.getBlockState(floor).isCollisionShapeFullBlock(chunk, floor))
-                    center[dx + 16 + 33 * (dz + 16)] = floor.getY();
+                        && chunk.getBlockState(floor).isCollisionShapeFullBlock(chunk, floor)) {
+                    int index = dx + 16 + 33 * (dz + 16);
+                    center[index] = floor.getY();
+                    sourceCenter[index] = tile.translated[i];
+                }
                 if (floor.getY() > high || (floor.getY() == high && floor.getX() < peakX)) {
                     peakX = floor.getX();
                     peakZ = floor.getZ();
