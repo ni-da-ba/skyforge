@@ -17,6 +17,8 @@ final class SkyforgeSurfaceComparison {
     private final int[] unconstrained = new int[256];
     private final double[] clearance = new double[256];
 
+    double clearance(int i) { return clearance[i]; }
+
     void beforeRelief(int i, int y, double distance) {
         unconstrained[i] = y;
         clearance[i] = distance;

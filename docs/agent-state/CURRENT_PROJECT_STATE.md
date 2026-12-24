@@ -1,5 +1,11 @@
 # Skyforge current project state
 
+## Native landscape selection — 2026-12-23
+
+The owner accepted the three profiles in #1594 and flagged the recognizable
+mountain. Compare distinct native sources with the same relief limits. Keep
+the accepted plain and river controls. Visual acceptance pending.
+
 ## Island landscape profiles — 2026-12-23
 
 The owner accepted the constrained valley in #1593. Retain that river as a

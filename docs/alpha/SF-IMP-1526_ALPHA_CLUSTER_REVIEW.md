@@ -6,11 +6,12 @@ For the landscape profiles use a fresh world. The river at X 512 retains the
 accepted valley treatment. Compare hills, highlands and alpine terrain from
 east of each summit. Check that increasing height leaves recognizable slopes
 and foothills, without a dome tracing the footprint or a wall at the rim.
-All three use the same native summit. Size and profile change together.
+Each uses a separately selected native landscape. Look for distinctive ridge
+lines and valley shapes. Compare with the repeated summit in #1594.
 
 Use `-PsfSummitScale=true` on the review task with a new Creative world, seed 592850352,
 Skyforge Development and commands enabled. All centers lie on Z 0. Visit X 0 for the
-gentle sample, 512 for the river, then 1024, 1536 and 2048 for the shared summit at
+gentle sample, 512 for the river, then 1024, 1536 and 2048 for the uplands at
 nominal radii 64, 104 and 160. Compare ridge shape and visible foothills from the side.
 The island outline and vegetation can vary. No fixed cave or constructed outlet is expected.
 

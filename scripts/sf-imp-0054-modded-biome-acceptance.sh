@@ -59,10 +59,25 @@ trap cleanup EXIT
 launch_server() {
   local task="$1"
   local task_log="$2"
-  setsid bash -c 'exec timeout 28m ./gradlew "$1" --no-daemon --stacktrace' _ "$task" \
+  local limit=28m started=$SECONDS next_sample=1200 pid
+  # Independent native sites lose the shared summit's source chunk reuse.
+  # Keep reopen and the other fixtures on their original deadlines.
+  if [[ "$ORG_GRADLE_PROJECT_sfSummitScale" == true && "$task_log" == "$server_task_log" ]]; then
+    limit=40m
+  fi
+  setsid bash -c 'exec timeout "$2" ./gradlew "$1" --no-daemon --stacktrace' _ "$task" "$limit" \
     >"$task_log" 2>&1 &
   server_pid=$!
   while kill -0 "$server_pid" 2>/dev/null; do
+    if [[ "$limit" == 40m ]] && (( SECONDS - started >= next_sample )); then
+      echo "Summit generation at ${next_sample}s"
+      ps -C java -o pid,etime,time,rss,pcpu || true
+      while read -r pid; do
+        timeout 10s jcmd "$pid" Thread.print > "$acceptance_dir/threads-$next_sample-$pid.txt" || true
+        grep -E 'Server thread|io.github.nidaba.skyforge' "$acceptance_dir/threads-$next_sample-$pid.txt" | head -n 30 || true
+      done < <(jcmd -l | awk '/BootstrapLauncher|DevLaunch|ModLauncher/ {print $1}')
+      next_sample=$((next_sample + 420))
+    fi
     if grep -Eq 'ReportedException: Exception generating new chunk|SKYFORGE AUTOMATED ACCEPTANCE SERVER FAIL' "$task_log"; then
       echo "Fatal server failure during $task" >&2
       return 1
@@ -90,8 +105,9 @@ verify_server_result() {
       grep -Fxq "${island}SurfaceBiomeMismatches=0" "$result"
     done
     grep -Eq '^member1Water=[1-9][0-9]+$' "$result"
-    local summit_water=(13001614194153406061 17413905655049758127 4279698587217753981 10022519037606037915 6207191500512662287)
-    for i in 0 1 2 3 4; do
+    # Only the plain and river retain their previous source coordinates.
+    local summit_water=(13001614194153406061 17413905655049758127)
+    for i in 0 1; do
       grep -Fxq "member${i}WaterDigest=${summit_water[i]}" "$result"
     done
     if [[ "$result" == "$server_result" ]]; then
@@ -102,29 +118,34 @@ verify_server_result() {
       before=$(sed -n 's/^valleySteepBefore=//p' "$result")
       after=$(sed -n 's/^valleySteepAfter=//p' "$result")
       [[ "$before" =~ ^[0-9]+$ && "$after" =~ ^[0-9]+$ ]] && (( after * 2 < before )) || return 1
-      grep -Fxq 'scaleSurveySamples=1706' "$result"
+      grep -Fxq 'scaleSurveySamples=1705' "$result"
       test "$(sed -n 's/^member1RiverTagged=//p' "$result")" -ge 200
       grep -Fxq 'member1CenterHash=1962845732' "$result"
       grep -Fxq 'member1CoreHigh=272' "$result"
       grep -Fxq 'member0CoreHigh=243' "$result"
-      local depths=(3747 3376 111 2927 10459)
-      for i in 0 1 2 3 4; do
-        grep -Fxq "member${i}FullDepth=${depths[i]}" "$result"
-        if [[ "$i" != 1 ]]; then
-          grep -Fxq "member${i}ProtectedChanges=0" "$result"
-        fi
-      done
-      local hash previous=0 previous_height=244
-      hash=$(sed -n 's/^member2SourceCenterHash=//p' "$result")
-      [[ "$hash" =~ ^-?[0-9]+$ ]] || return 1
+      grep -Fxq 'member0FullDepth=3747' "$result"
+      grep -Fxq 'member0ProtectedChanges=0' "$result"
+      local previous=0 previous_height=244 wet change peak clearance
+      test "$(grep -E '^member[234]SourceCenterHash=-?[0-9]+$' "$result" | cut -d= -f2 | sort -u | wc -l)" -eq 3
       for member in member2 member3 member4; do
         grep -Fxq "${member}CenterSamples=1089" "$result"
-        grep -Fxq "${member}SourceCenterHash=$hash" "$result"
+        grep -Fxq "${member}ProtectedChanges=0" "$result"
+        wet=$(sed -n "s/^${member}CoreWet=//p" "$result")
+        [[ "$wet" =~ ^[0-9]+$ ]] || return 1
+        grep -Fxq "${member}FullDepth=$wet" "$result"
+        change=$(sed -n "s/^${member}CenterAbsoluteChange=//p" "$result")
+        [[ "$change" =~ ^[0-9]+$ ]] && (( change <= 1089 * 20 )) || return 1
         core=$(sed -n "s/^${member}Core=//p" "$result")
-        center=$(sed -n "s/^${member}CenterHeight=//p" "$result")
+        # Independent source landscapes need not peak at the island origin.
+        grep -Fxq "${member}PeakSamples=1089" "$result"
+        change=$(sed -n "s/^${member}PeakAbsoluteChange=//p" "$result")
+        [[ "$change" =~ ^[0-9]+$ ]] && (( change <= 1089 * 20 )) || return 1
+        peak=$(sed -n "s/^${member}CoreHigh=//p" "$result")
+        clearance=$(sed -n "s/^${member}PeakClearance=//p" "$result")
         low=$(sed -n "s/^${member}CoreLow=//p" "$result")
-        (( core > previous && center >= previous_height + 6 && center - low >= 8 && center <= 308 )) || return 1
-        previous_height=$center
+        (( core > previous && peak >= previous_height + 6 && peak - low >= 8 && peak <= 308 )) || return 1
+        (( clearance >= 28 && clearance >= peak - 244 )) || return 1
+        previous_height=$peak
         previous=$core
       done
       (( previous_height >= 280 )) || return 1

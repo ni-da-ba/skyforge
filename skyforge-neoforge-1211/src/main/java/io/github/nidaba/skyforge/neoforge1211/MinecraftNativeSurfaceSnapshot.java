@@ -233,7 +233,7 @@ final class MinecraftNativeSurfaceSnapshot {
                     Map.of(owner, generator.getSeaLevel() - 1), tile.waterDepths);
             result.waterBiomes = tile.waterBiomes;
             result.seaLevel = generator.getSeaLevel();
-            result.summitRise = selection.summit().height() - (result.seaLevel - 1);
+            result.summitRise = selection.site(owner.groupOrdinal()).height() - (result.seaLevel - 1);
             result.formationHalo = new int[PROVIDER_HEIGHT_HALO_SAMPLE_COUNT];
             for (int i = 0; i < SAMPLE_COUNT; i++)
                 result.formationHalo[profileHeightIndex(i & 15, i >> 4)] = tile.formationTile[i + SAMPLE_COUNT];

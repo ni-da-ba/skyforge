@@ -35,12 +35,11 @@ final class SkyforgeAlphaClusterCatalog {
 
     static SkyIslandWorldCatalog summitComparison(long seed) {
         int spacing = SkyforgeClusterSummits.SPACING;
-        int[] radii = {104, 104, 64, 104, 160};
         var groups = new java.util.ArrayList<SkyIslandGroupTemplate>();
-        for (int i = 0; i < radii.length; i++) {
-            int radius = radii[i];
+        for (int i = 0; i < 5; i++) {
+            int radius = SkyforgeClusterSummits.radius(i);
             var member = new SkyIslandVolumeDescriptor(SkyIslandVolumeDescriptor.SCHEMA_VERSION_1,
-                    seed, 0, 0, 224, radius, 42, 72, Math.round(radius * 0.28),
+                    seed, 0, 0, 224, radius, 42, SkyforgeClusterSummits.DEPTH, Math.round(radius * 0.28),
                     Math.PI / 6, 0.65, 0.60, 0.25, 0, 20);
             double reserve = Math.ceil(radius * 1.65);
             groups.add(new SkyIslandGroupTemplate("sf-imp-1526-scale-" + i,
