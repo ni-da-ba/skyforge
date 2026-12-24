@@ -123,7 +123,10 @@ final class SkyforgeClusterSummits {
                 // The actual connected sheet and saved mask still have hard limits.
                 long estimatedWater = (long) submerged * STRIDE * STRIDE;
                 if (estimatedWater > SkyforgeClusterLandscape.LIMIT) continue;
-                int cost = 8 * Math.abs(rise - target) + 4 * higher + 6 * submerged
+                // A source at the cap already loses height in the smooth
+                // transition. Prefer a little headroom to double compression.
+                int excess = Math.max(0, rise - target);
+                int cost = 8 * Math.abs(rise - target) + 24 * excess + 4 * higher + 6 * submerged
                         + Math.max(0, rimHigh - 8) + 5 * Math.max(0, 4 * ring - drops);
                 if (cost >= costs[1]) continue;
                 int slot = cost < costs[0] ? 0 : 1;
@@ -136,11 +139,15 @@ final class SkyforgeClusterSummits {
         for (int k = 0; k < 2; k++) {
             Site s = finalists[k];
             for (int step : new int[]{-16, 16}) {
-                costs[k] += Math.abs(sample.applyAsInt(s.x + step, s.z) - s.height);
-                costs[k] += Math.abs(sample.applyAsInt(s.x, s.z + step) - s.height);
+                costs[k] += probeCost(sample.applyAsInt(s.x + step, s.z), s.height, water + target);
+                costs[k] += probeCost(sample.applyAsInt(s.x, s.z + step), s.height, water + target);
             }
         }
         return finalists[costs[0] <= costs[1] ? 0 : 1];
+    }
+
+    private static int probeCost(int height, int center, int ceiling) {
+        return Math.abs(height - center) + 4 * Math.max(0, height - ceiling);
     }
 
     // Safety limit for a source higher than the largest profile.
