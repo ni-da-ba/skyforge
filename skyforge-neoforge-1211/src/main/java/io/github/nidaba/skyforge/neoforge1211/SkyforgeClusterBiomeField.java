@@ -42,7 +42,8 @@ final class SkyforgeClusterBiomeField {
         return false;
     }
 
-    static void compile(Set<BlockPos> cave, Set<BlockPos> submerged, int datum) {
+    static Set<BlockPos> compile(Set<BlockPos> cave, Set<BlockPos> submerged, int datum) {
+        var lush = new java.util.TreeSet<BlockPos>();
         var counts = new HashMap<Long, int[]>();
         for (var group : java.util.List.of(cave, submerged)) for (var p : group) {
             var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(p)).orElseThrow();
@@ -58,8 +59,11 @@ final class SkyforgeClusterBiomeField {
             if (biome == null) return;
             var base = BlockPos.of(key).multiply(4);
             var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(base)).orElseThrow();
-            if (ground.buried(base)) ground.field.overrides.put(key, biome);
+            if (!ground.buried(base)) return;
+            ground.field.overrides.put(key, biome);
+            if (biome.equals(Biomes.LUSH_CAVES)) lush.add(base);
         });
+        return lush;
     }
 
     static void rivers(Set<Long> mask, Map<Long, Long> surfaces) {

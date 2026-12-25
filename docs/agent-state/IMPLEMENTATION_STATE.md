@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+SF-IMP-1526 — use registered lush vegetation patch features on connected buried lush cave cells. Skyforge selects broad faces and limits the write buffer to existing air and immediate non-mineral rock. Check support, plant states and moss positions on reopen. No clay pools or new water.
+
 SF-IMP-1526 after #1606 — translate provider lush and dripstone identity into buried cave quarts and use river quarts in retained provider river cores. Keep owner land defaults at shores. Run native placement modifiers in source space before island-specific scans and clearance checks. Audit player biome samples and per-island rock and ore exposures across reopen. Modded cave palettes, surface subregions and ore balance remain open.
 
 SF-IMP-1526 — owner accepted #1605 aquifers after CI and all five server configurations passed. Capture three feature flags per provider biome quart. Skyforge samples eligible cave and pool air, uses registered lichen and blossom settings and bounds native pointed dripstone to ceilings with clearance. Check support, states and masks on reopen. This does not publish new F3 biomes or run unrestricted decoration.

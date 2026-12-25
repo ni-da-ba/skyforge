@@ -287,7 +287,7 @@ final class SkyforgeClusterHubCaves {
                 }
                 var cave = new HashSet<>(best);
                 cave.addAll(pool.head);
-                SkyforgeClusterBiomeField.compile(cave, pool.water, water);
+                var lush = SkyforgeClusterBiomeField.compile(cave, pool.water, water);
                 var plants = SkyforgeClusterCaveHabitat.plan(level, water, cave, "member" + volume.id().groupOrdinal());
                 for (var entry : plants.entrySet()) {
                     var p = entry.getKey();
@@ -296,6 +296,18 @@ final class SkyforgeClusterHubCaves {
                         throw new IllegalStateException("Invalid cave decoration at " + p);
                     decorated.add(p);
                 }
+                long patchStart = SkyforgeRuntimePerformanceMetrics.start();
+                var patches = SkyforgeClusterLushPatch.plan(level, cave, lush, p -> solid(level, lake, p)
+                        && !SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
+                                volume.id(), p.getX(), p.getY(), p.getZ()).orElse(true));
+                for (var entry : patches.entrySet()) {
+                    var p = entry.getKey();
+                    written.putIfAbsent(p, level.getBlockState(p));
+                    if (!level.setBlock(p, entry.getValue(), FLAGS))
+                        throw new IllegalStateException("Failed lush patch write at " + p);
+                    if (cave.contains(p)) decorated.add(p);
+                }
+                SkyforgeRuntimePerformanceMetrics.recordSince("cluster.lushPatches", patchStart);
                 return true;
             } catch (RuntimeException failure) {
                 written.forEach((p, state) -> level.setBlock(p, state, FLAGS));
@@ -413,7 +425,8 @@ final class SkyforgeClusterHubCaves {
             })) throw new IllegalStateException("Lost native passage shell at " + p);
         }
         checked.removeAll(cells);
-        int lichen = 0, tips = 0, flowers = 0, hash = 1;
+        int lichen = 0, tips = 0, flowers = 0, hash = 1, vines = 0, ground = 0;
+        var moss = checked.stream().filter(p -> level.getBlockState(p).is(Blocks.MOSS_BLOCK)).toList();
         var witnesses = new HashMap<String, String>();
         for (var p : decor.stream().sorted().toList()) {
             var state = level.getBlockState(p);
@@ -422,12 +435,18 @@ final class SkyforgeClusterHubCaves {
             String type;
             if (state.is(Blocks.GLOW_LICHEN)) { lichen++; type = "Lichen"; }
             else if (state.is(Blocks.POINTED_DRIPSTONE)) { tips++; type = "Dripstone"; }
-            else { flowers++; type = "Blossom"; }
+            else if (state.is(Blocks.SPORE_BLOSSOM)) { flowers++; type = "Blossom"; }
+            else if (state.is(Blocks.CAVE_VINES) || state.is(Blocks.CAVE_VINES_PLANT)) {
+                vines++; type = "Vines";
+            } else { ground++; type = "Ground"; }
             witnesses.putIfAbsent(label + "Decor" + type + "At", p.toShortString());
         }
         SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "DecorLichen", lichen, label + "DecorDripstone",
                 tips, label + "DecorBlossom", flowers, label + "DecorHash", hash));
         if (!witnesses.isEmpty()) SkyforgeAutomatedAcceptanceHarness.record(witnesses);
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "DecorMoss", moss.size(),
+                label + "DecorMossHash", java.util.Arrays.hashCode(moss.stream().mapToLong(BlockPos::asLong).sorted().toArray()),
+                label + "DecorVines", vines, label + "DecorGround", ground));
         var at = pool.water.stream().map(p -> p.above()).filter(p -> pool.head.contains(p) || air.contains(p))
                 .min(BlockPos::compareTo);
         SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "AquiferCells", pool.water.size(),

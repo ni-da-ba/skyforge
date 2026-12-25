@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+After #1607 the hub server recognized lush, dripstone and river biomes with zero sampled land mismatches. Evaluate registered floor and ceiling vegetation patches inside the forest's lush cave region. Land subregions and full aquatic population remain open.
+
 The owner found #1606 decoration scattered and geology uneven. Evaluate actual cave and river biome identity on the five starter islands, while preserving the land field, caves and aquifers. All five had exposed rock and ore in the server fixture. Visual distribution is still open.
 
 Owner accepted #1604 native dry caves at c5eb9bc8d and #1605 provider aquifers at 51b8aa482. Next evaluate cave decoration from translated provider biome features while preserving both masks. Defer mineral tuning after limited visible change in #1603.

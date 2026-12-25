@@ -58,7 +58,8 @@ final class SkyforgeClusterCaveHabitat {
     }
 
     static boolean decoration(BlockState state) {
-        return state.is(Blocks.GLOW_LICHEN) || state.is(Blocks.SPORE_BLOSSOM) || state.is(Blocks.POINTED_DRIPSTONE);
+        return state.is(Blocks.GLOW_LICHEN) || state.is(Blocks.SPORE_BLOSSOM) || state.is(Blocks.POINTED_DRIPSTONE)
+                || SkyforgeClusterLushPatch.plant(state);
     }
 
     // Run count, spread, source height and offset modifiers in source space.

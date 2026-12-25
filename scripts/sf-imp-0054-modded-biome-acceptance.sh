@@ -119,6 +119,15 @@ verify_server_result() {
     grep -Fxq 'member4AquiferHeadHash=-1394332852' "$result"
     test "$(grep -Ec '^member[1-3]AquiferCells=0$' "$result")" -eq 3
     test "$(grep -Ec '^member[0-4]DecorLichen=[1-9][0-9]+$' "$result")" -ge 2
+    grep -Eq '^member0DecorMoss=[1-9][0-9]+$' "$result"
+    grep -Eq '^member0DecorGround=[1-9][0-9]*$' "$result"
+    grep -Eq '^member0DecorVines=[1-9][0-9]*$' "$result"
+    # Sparse biome traversal must preserve the original full scan's plant and moss layouts.
+    grep -Fxq 'member0DecorHash=-1896732486' "$result"
+    grep -Fxq 'member0DecorMossHash=-386414927' "$result"
+    for kind in Moss Vines Ground; do
+      test "$(grep -Ec "^member[1-4]Decor${kind}=0$" "$result")" -eq 4
+    done
     for habitat in Lush Drip River; do
       grep -Eq "^member[0-4]Field${habitat}=[1-9][0-9]*$" "$result"
     done

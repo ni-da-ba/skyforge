@@ -10,6 +10,23 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterProviderPassageTest {
     @Test
+    void lushPatchPrefersBroadFloorWithHeadroomAcrossChunkEdge() {
+        var air = new LinkedHashSet<BlockPos>();
+        var rock = new LinkedHashSet<BlockPos>();
+        var center = new BlockPos(-16, 150, 0);
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
+            var p = center.offset(x, 0, z);
+            air.add(p);
+            air.add(p.above());
+            rock.add(p.below());
+        }
+        assertEquals(center, SkyforgeClusterLushPatch.anchor(air, rock, net.minecraft.core.Direction.DOWN));
+        assertTrue(SkyforgeClusterLushPatch.anchor(air, rock, net.minecraft.core.Direction.UP) == null);
+        air.remove(center.above());
+        assertTrue(!center.equals(SkyforgeClusterLushPatch.anchor(air, rock, net.minecraft.core.Direction.DOWN)));
+    }
+
+    @Test
     void mixedCaveQuartsRequireLocalMajorityAndRespectNegativeCoordinates() {
         assertEquals(new BlockPos(-1, -2, 1), BlockPos.of(
                 SkyforgeClusterBiomeField.cell(new BlockPos(-1, -5, 7))));
