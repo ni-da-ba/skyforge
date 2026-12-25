@@ -11,6 +11,37 @@ final class SkyforgeClusterSummits {
     static final int SPACING = 512;
     static final int WATER = 236;
     static boolean enabled() { return Boolean.getBoolean("skyforge.dev.summitScale"); }
+    static boolean hub() { return enabled() && Boolean.getBoolean("skyforge.dev.naturalCluster"); }
+
+    static int hubRadius(int ordinal) {
+        return switch (ordinal) {
+            case 0 -> 128;
+            case 1 -> 96;
+            case 2 -> 64;
+            case 3 -> 88;
+            case 4 -> 112;
+            default -> throw new IllegalArgumentException("Unknown cluster island " + ordinal);
+        };
+    }
+
+    // A single chunk-aligned translation keeps provider samples continuous
+    // across every destination chunk, including negative coordinates.
+    static int aligned(double center) { return Math.toIntExact(Math.round(center / 16.0) * 16); }
+
+    static int centerX(int ordinal) {
+        return hub() ? aligned(SkyforgeNeoForge1211DevRuntime.catalog().volumes().get(ordinal)
+                .compiledVolume().descriptor().centerX()) : ordinal * SPACING;
+    }
+
+    static int centerZ(int ordinal) {
+        return hub() ? aligned(SkyforgeNeoForge1211DevRuntime.catalog().volumes().get(ordinal)
+                .compiledVolume().descriptor().centerZ()) : 0;
+    }
+
+    static int water(int ordinal) {
+        return hub() ? SkyforgeClusterLandscape.waterY((int) Math.round(SkyforgeNeoForge1211DevRuntime.catalog()
+                .volumes().get(ordinal).compiledVolume().descriptor().suspensionElevation())) : WATER;
+    }
 
     static SkyforgeIslandRelief.Landscape landscape(int ordinal) {
         return switch (ordinal) {
@@ -25,6 +56,7 @@ final class SkyforgeClusterSummits {
 
     record Site(int x, int z, int height) {}
     static int radius(int ordinal) {
+        if (hub()) return hubRadius(ordinal);
         return switch (ordinal) {
             case 0, 1, 3 -> 104;
             case 2 -> 64;
@@ -49,7 +81,8 @@ final class SkyforgeClusterSummits {
 
         ChunkPos source(ChunkPos target, int ordinal) {
             var site = site(ordinal);
-            return new ChunkPos(target.x + (site.x - ordinal * SPACING) / 16, target.z + site.z / 16);
+            return new ChunkPos(target.x + (site.x - centerX(ordinal)) / 16,
+                    target.z + (site.z - centerZ(ordinal)) / 16);
         }
     }
 

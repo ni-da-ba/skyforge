@@ -1,5 +1,15 @@
 # SF-IMP-1526 Alpha Cluster Review
 
+## Natural cluster
+
+Run `runAlphaClusterBiomePopulationReviewClient` with `-PsfNaturalCluster=true`.
+Use a fresh Creative world with commands, seed 592850352 and Skyforge
+Development. Start near the forest tableland at the origin. Fly to the
+shrubland basin, birch hills, meadow ridge and taiga mountain. Approach
+each center and allow time for its full water and vegetation pass. Judge
+sightlines, spacing, local water levels and height changes. This separate
+save directory leaves the summit comparison available.
+
 ## Summit and scale comparison
 
 Use a new save for river habitat. Check submerged patches of clay and sand,

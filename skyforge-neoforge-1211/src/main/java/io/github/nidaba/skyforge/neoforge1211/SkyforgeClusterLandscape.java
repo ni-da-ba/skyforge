@@ -54,6 +54,12 @@ final class SkyforgeClusterLandscape {
     private final int[] center = new int[33 * 33];
     private final int[] sourceCenter = new int[33 * 33];
     private int peakX, peakZ, peakClearance, peakSource;
+    private final int centerX, centerZ;
+
+    SkyforgeClusterLandscape(int ordinal) {
+        centerX = SkyforgeClusterSummits.centerX(ordinal);
+        centerZ = SkyforgeClusterSummits.centerZ(ordinal);
+    }
 
     Map<String, Integer> summitEvidence(String label, int ordinal, Map<Long, SkyforgeClusterGround> chunks) {
         int count = 0, absoluteChange = 0;
@@ -66,7 +72,10 @@ final class SkyforgeClusterLandscape {
                 label + "SourceCenterHash", java.util.Arrays.hashCode(sourceCenter),
                 label + "PeakX", peakX, label + "PeakZ", peakZ,
                 label + "CenterHeight", center[544], label + "PeakOffset",
-                Math.max(Math.abs(peakX - ordinal * SkyforgeClusterSummits.SPACING), Math.abs(peakZ))));
+                Math.max(Math.abs(peakX - centerX), Math.abs(peakZ - centerZ))));
+        result.put(label + "CenterX", centerX);
+        result.put(label + "CenterZ", centerZ);
+        result.put(label + "WaterY", SkyforgeClusterSummits.water(ordinal));
         result.put(label + "PeakClearance", peakClearance);
         result.put(label + "PeakSource", peakSource);
         int changed = 0, samples = 0;
@@ -97,8 +106,8 @@ final class SkyforgeClusterLandscape {
             }
             if (!tile.interior[i]) continue;
             if (SkyforgeClusterSummits.enabled()) {
-                int dx = Math.floorMod(floor.getX() + 256, SkyforgeClusterSummits.SPACING) - 256;
-                int dz = floor.getZ();
+                int dx = floor.getX() - centerX;
+                int dz = floor.getZ() - centerZ;
                 if (Math.abs(dx) <= 16 && Math.abs(dz) <= 16
                         && chunk.getBlockState(floor).isCollisionShapeFullBlock(chunk, floor)) {
                     int index = dx + 16 + 33 * (dz + 16);

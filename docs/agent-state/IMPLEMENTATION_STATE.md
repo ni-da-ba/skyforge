@@ -1,5 +1,14 @@
 # Skyforge Implementation lane state
 
+## Natural cluster
+
+For #1514 use the existing Hub planner with a tableland anchor and four
+satellites. Align each native source to the nearest chunk origin to the
+planned center. Keep local water elevations through save/reopen, verify
+dry anchor footing and sample stored surface biomes. The fixture has
+disjoint horizontal footprints and one land biome per island. Stacked
+water columns and survival traversal are outside this comparison.
+
 ## Native river habitat and generation cost
 
 For #1514, retain #1595 center hashes and water layouts. Cache source biome

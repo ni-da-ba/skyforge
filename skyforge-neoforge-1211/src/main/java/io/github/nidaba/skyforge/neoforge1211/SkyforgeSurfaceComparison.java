@@ -70,13 +70,15 @@ final class SkyforgeSurfaceComparison {
             result.put(prefix + "Peaks", peaks);
         }
         if (SkyforgeClusterSummits.enabled() && label.startsWith("member"))
-            compareRim(label.equals("member1") ? "valley" : label, chunks, result);
+            compareRim(label.equals("member1") ? "valley" : label, chunks, result,
+                    SkyforgeClusterSummits.water(Integer.parseInt(label.substring(6))));
         return result;
     }
 
     // Compare the exact same adjacent pairs, including cross-chunk pairs, excluding
     // air outside the island. Count steep changes in the first 32 blocks of land.
-    private static void compareRim(String prefix, Map<Long, SkyforgeClusterGround> chunks, Map<String, Integer> result) {
+    private static void compareRim(String prefix, Map<Long, SkyforgeClusterGround> chunks, Map<String, Integer> result,
+            int water) {
         int before = 0, after = 0, maxBefore = 0, maxAfter = 0, protectedChanges = 0;
         for (var entry : chunks.entrySet()) {
             var tile = entry.getValue().comparison;
@@ -85,9 +87,9 @@ final class SkyforgeSurfaceComparison {
                 if (!tile.present[i] || tile.clearance[i] <= 0) continue;
                 int x = ChunkPos.getX(entry.getKey()) * 16 + (i & 15);
                 int z = ChunkPos.getZ(entry.getKey()) * 16 + (i >> 4);
-                if (tile.unconstrained[i] <= SkyforgeClusterSummits.WATER + 8
+                if (tile.unconstrained[i] <= water + 8
                         && tile.formed[i] != tile.unconstrained[i]) protectedChanges++;
-                if (x == 600 && z == 30) {
+                if (!SkyforgeClusterSummits.hub() && x == 600 && z == 30) {
                     result.put("valleyOldPeakClearance", (int) Math.round(tile.clearance[i]));
                     result.put("valleyOldPeakBefore", tile.unconstrained[i]);
                     result.put("valleyOldPeakAfter", tile.formed[i]);

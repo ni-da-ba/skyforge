@@ -25,10 +25,13 @@ final class SkyforgeClusterLake extends SavedData {
     private Set<Long> forest = Set.of();
     private final Map<String, Set<Long>> members = new java.util.HashMap<>();
     private final Set<Long> memberWater = new HashSet<>();
-    private final Set<Long> riverSurfaces = new HashSet<>();
+    private final Map<Long, Long> riverSurfaces = new java.util.HashMap<>();
 
     boolean riverHabitat(BlockPos p) {
-        return riverSurfaces.contains(BlockPos.asLong(p.getX(), SkyforgeClusterSummits.WATER, p.getZ()))
+        Long surface = riverSurfaces.get(BlockPos.asLong(p.getX(), 0, p.getZ()));
+        if (surface == null) return false;
+        int depth = BlockPos.of(surface).getY() - p.getY();
+        return depth >= 1 && depth <= 13
                 && memberWater.contains(p.asLong()) && memberWater.contains(p.above().asLong())
                 && memberWater.contains(p.below().asLong());
     }
@@ -76,7 +79,8 @@ final class SkyforgeClusterLake extends SavedData {
             if (SkyforgeClusterSummits.enabled() && choice != null) {
                 for (var column : choice.columns()) {
                     if (survey.river(column.x(), column.z()))
-                        riverSurfaces.add(BlockPos.asLong(column.x(), choice.y(), column.z()));
+                        riverSurfaces.put(BlockPos.asLong(column.x(), 0, column.z()),
+                                BlockPos.asLong(column.x(), choice.y(), column.z()));
                 }
             }
             setDirty();
@@ -299,8 +303,10 @@ final class SkyforgeClusterLake extends SavedData {
             }
         }
         for (long key : tag.getLongArray("riverSurfaces")) {
-            if (!lake.memberWater.contains(key) || BlockPos.of(key).getY() != SkyforgeClusterSummits.WATER
-                    || !lake.riverSurfaces.add(key)) throw new IllegalStateException("Invalid island river surface");
+            var p = BlockPos.of(key);
+            if (!lake.memberWater.contains(key) || lake.memberWater.contains(p.above().asLong())
+                    || lake.riverSurfaces.putIfAbsent(BlockPos.asLong(p.getX(), 0, p.getZ()), key) != null)
+                throw new IllegalStateException("Invalid island river surface");
         }
         if (tag.contains("spineCascadeLip")) {
             if (!Set.of().equals(lake.members.get("member3")) || lake.feeders.containsKey("member3"))
@@ -326,7 +332,7 @@ final class SkyforgeClusterLake extends SavedData {
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putLongArray("cells", cells.stream().mapToLong(Long::longValue).sorted().toArray());
         if (!riverSurfaces.isEmpty())
-            tag.putLongArray("riverSurfaces", riverSurfaces.stream().mapToLong(Long::longValue).sorted().toArray());
+            tag.putLongArray("riverSurfaces", riverSurfaces.values().stream().mapToLong(Long::longValue).sorted().toArray());
         if (cascade != null) tag.putLong("spineCascadeLip", cascade.lip().asLong());
         members.forEach((label, mask) -> tag.putLongArray(label, mask.stream().mapToLong(Long::longValue).sorted().toArray()));
         tag.putLongArray("westStream", west.save());

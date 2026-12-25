@@ -10,6 +10,36 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeAlphaClusterCatalogTest {
     @Test
+    void naturalClusterReservesDisjointChunksAndAnOriginAnchor() {
+        long seed = SkyforgeNeoForge1211DevRuntime.ROOT_SEED;
+        var cluster = SkyforgeAlphaClusterCatalog.naturalCluster(seed);
+        var repeated = SkyforgeAlphaClusterCatalog.naturalCluster(seed);
+        assertEquals(5, cluster.volumeCount());
+        var adapter = new SkyforgeNeoForge1211ChunkAdapter(cluster, SkyIslandTerrainProfile.reference(),
+                new SkyforgeMinecraftBlockPalette());
+        assertTrue(adapter.firstFreeHeight(cluster.volumes().getFirst().id(), 0, 0, -64, 640).isPresent());
+        var levels = new java.util.HashSet<Long>();
+        for (int i = 0; i < 5; i++) {
+            var volume = cluster.volumes().get(i);
+            var a = volume.bounds();
+            assertEquals(i, volume.id().groupOrdinal());
+            assertEquals(a, repeated.volumes().get(i).bounds());
+            var d = volume.compiledVolume().descriptor();
+            levels.add(Math.round(d.suspensionElevation()));
+            assertTrue(Math.abs(SkyforgeClusterSummits.aligned(d.centerX()) - d.centerX()) <= 8);
+            assertTrue(Math.abs(SkyforgeClusterSummits.aligned(d.centerZ()) - d.centerZ()) <= 8);
+            for (int j = 0; j < i; j++) {
+                var b = cluster.volumes().get(j).bounds();
+                assertTrue(Math.floor(a.maximumX() / 16) < Math.floor(b.minimumX() / 16)
+                        || Math.floor(b.maximumX() / 16) < Math.floor(a.minimumX() / 16)
+                        || Math.floor(a.maximumZ() / 16) < Math.floor(b.minimumZ() / 16)
+                        || Math.floor(b.maximumZ() / 16) < Math.floor(a.minimumZ() / 16), "overlap " + i + "/" + j);
+            }
+        }
+        assertTrue(levels.size() >= 3);
+    }
+
+    @Test
     void scaleReviewSelectsDistinctNativeReliefWithinOneSurvey() {
         var catalog = SkyforgeAlphaClusterCatalog.summitComparison(592850352L);
         var calls = new java.util.concurrent.atomic.AtomicInteger();
