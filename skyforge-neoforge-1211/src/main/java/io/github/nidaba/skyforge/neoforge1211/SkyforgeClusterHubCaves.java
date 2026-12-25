@@ -26,8 +26,10 @@ final class SkyforgeClusterHubCaves {
     boolean protects(BlockPos p) { return protectedCells.contains(p); }
 
     private void remember(String label, Set<BlockPos> air, Set<BlockPos> exterior) {
-        passages.put(label, Set.copyOf(air));
-        openings.put(label, Set.copyOf(exterior));
+        // Nearby BlockPos values have correlated hashes. Avoid linear probing
+        // a dense immutable set on every neighbouring shell lookup.
+        passages.put(label, java.util.Collections.unmodifiableSet(new HashSet<>(air)));
+        openings.put(label, java.util.Collections.unmodifiableSet(new HashSet<>(exterior)));
         for (var p : exterior) {
             protectedCells.add(p);
             protectedCells.add(p.below());
@@ -45,7 +47,7 @@ final class SkyforgeClusterHubCaves {
         var search = searches.get(label);
         if (search == null) return true;
         if (search.footprint == null) {
-            search.footprint = Set.copyOf(keys);
+            search.footprint = new HashSet<>(keys);
             search.chunks = keys.stream().mapToLong(Long::longValue).sorted().toArray();
         }
         if (!search.advance(level, lake)) return false;
@@ -298,8 +300,10 @@ final class SkyforgeClusterHubCaves {
         var air = passages.getOrDefault(label, Set.of());
         var sky = openings.getOrDefault(label, Set.of());
         if (air.isEmpty()) return;
+        var checked = new HashSet<BlockPos>();
         for (var p : air) {
             if (!SkyforgeClusterCave.buffered(p, q -> {
+                if (!checked.add(q)) return true;
                 var chunk = level.getChunkSource().getChunkNow(q.getX() >> 4, q.getZ() >> 4);
                 if (chunk == null || lake.contains(q)) return false;
                 var state = chunk.getBlockState(q);
@@ -307,7 +311,8 @@ final class SkyforgeClusterHubCaves {
                         : state.getFluidState().isEmpty() && state.isCollisionShapeFullBlock(chunk, q);
             })) throw new IllegalStateException("Lost native passage shell at " + p);
         }
-        SkyforgeClusterGeology.verify(level, label, air);
+        checked.removeAll(air);
+        SkyforgeClusterGeology.verify(level, label, air, checked);
         var route = SkyforgeClusterCaveRoute.best(air);
         String prefix = label + "Passage";
         var exposed = new HashSet<BlockPos>();
