@@ -428,6 +428,7 @@ stable_fields='^(protectedTrunkCells|lowerIslandVolume|upperIslandVolume|forestS
 stable_fields="$stable_fields|^member[0-4](Digest|Logs|Biome|Height|Chunks|Water|WaterDigest|Anchor|Bed[A-Za-z]+|StreamCells|Feeder[A-Za-z]+|Valley[A-Za-z]+)="
 stable_fields="$stable_fields|^spineCascade[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Fish(Cells|Witness)="
+stable_fields="$stable_fields|^hubDrySpawn="
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)
 grep -Eq '^generationReapplied=false$' "$reopen_result"

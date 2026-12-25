@@ -665,6 +665,16 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 verifyProtectedTrunks(event.getServer().overworld());
                 SkyforgeClusterLake.data(event.getServer().overworld()).verify(event.getServer().overworld());
                 verifySatellites(event.getServer().overworld());
+                if (SkyforgeClusterSummits.hub()) {
+                    var level = event.getServer().overworld();
+                    var spawn = level.getSharedSpawnPos();
+                    var chunk = level.getChunkSource().getChunkNow(spawn.getX() >> 4, spawn.getZ() >> 4);
+                    if (Math.abs(spawn.getX()) > 64 || Math.abs(spawn.getZ()) > 64 || chunk == null
+                            || !chunk.getBlockState(spawn.below()).isCollisionShapeFullBlock(chunk, spawn.below())
+                            || !chunk.getBlockState(spawn).isAir() || !chunk.getBlockState(spawn.above()).isAir())
+                        throw new IllegalStateException("Invalid persisted cluster spawn " + spawn);
+                    SkyforgeAutomatedAcceptanceHarness.record(Map.of("hubDrySpawn", spawn.toShortString()));
+                }
             }
             completePersistedReopenAcceptance(event.getServer().overworld());
             return;
