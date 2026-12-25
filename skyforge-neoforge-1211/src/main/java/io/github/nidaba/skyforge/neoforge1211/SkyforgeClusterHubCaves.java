@@ -21,6 +21,13 @@ final class SkyforgeClusterHubCaves {
     private final Map<String, Search> searches = new HashMap<>();
     private final Map<String, Set<BlockPos>> passages = new HashMap<>();
     private final Map<String, Set<BlockPos>> openings = new HashMap<>();
+    private final Map<String, SkyforgeClusterAquifer> pools = new HashMap<>();
+
+    private void rememberPool(String label, SkyforgeClusterAquifer pool) {
+        pools.put(label, pool);
+        protectedCells.addAll(pool.water);
+        protectedCells.addAll(pool.head);
+    }
     private final Set<BlockPos> protectedCells = new HashSet<>();
 
     boolean protects(BlockPos p) { return protectedCells.contains(p); }
@@ -57,6 +64,7 @@ final class SkyforgeClusterHubCaves {
             System.out.println("Native cave selection " + label + " cells=" + search.best.size());
         if (!search.best.isEmpty() && search.commit(level, lake)) {
             remember(label, search.best, search.exterior);
+            rememberPool(label, search.pool);
             lake.setDirty();
         }
         return true;
@@ -86,6 +94,7 @@ final class SkyforgeClusterHubCaves {
         private final Set<BlockPos> exterior = new HashSet<>();
         private final Set<BlockPos> approach = new LinkedHashSet<>();
         private final Set<BlockPos> cuts = new LinkedHashSet<>();
+        private final SkyforgeClusterAquifer pool = new SkyforgeClusterAquifer();
         private int column;
         private int waits;
 
@@ -206,6 +215,10 @@ final class SkyforgeClusterHubCaves {
                                             k -> solid(level, lake, k) || daylight(level, lake, k))))), approach);
                             for (int y = free; y < free + 12; y++) approach.remove(new BlockPos(x, y, z));
                         }
+                        pool.collect(ground.caveSample, pos, i, water - ground.sourceWater,
+                                p -> ground.owns(volume.id(), p) && SkyforgeClusterGeology.host(chunk.getBlockState(p))
+                                        && SkyforgeClusterCave.buffered(p, q -> checked.computeIfAbsent(q,
+                                                key -> solid(level, lake, key))));
                         SkyforgeClusterProviderPassage.collectVolume(ground.caveSample, pos, i,
                                 water - ground.sourceWater, p -> ground.owns(volume.id(), p)
                                         && SkyforgeClusterGeology.host(chunk.getBlockState(p))
@@ -218,6 +231,10 @@ final class SkyforgeClusterHubCaves {
                     best = networks.select();
                     extend(level, lake);
                     SkyforgeClusterSourceCarvers.integrate(best, cuts, "member" + volume.id().groupOrdinal());
+                    if (SkyforgeAutomatedAcceptanceHarness.serverMode())
+                        System.out.println("Native aquifer candidates " + volume.id().groupOrdinal()
+                                + " water=" + pool.water.size() + " headroom=" + pool.head.size());
+                    pool.seal(best);
                     return true;
                 }
             } while (System.nanoTime() - started < 3_000_000L);
@@ -237,7 +254,25 @@ final class SkyforgeClusterHubCaves {
                                 volume.id(), p.getX(), p.getY(), p.getZ()).orElse(true)) return false;
             }
             var written = new HashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
+            var wetCells = new HashSet<>(pool.water);
+            wetCells.addAll(pool.head);
+            for (var p : wetCells) {
+                if (!SkyforgeClusterCave.buffered(p, q -> solid(level, lake, q))
+                        || SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
+                                volume.id(), p.getX(), p.getY(), p.getZ()).orElse(true)) {
+                    pool.water.clear();
+                    pool.head.clear();
+                    break;
+                }
+            }
             try {
+                for (var p : wetCells) {
+                    if (pool.water.isEmpty()) break;
+                    written.put(p, level.getBlockState(p));
+                    var block = pool.water.contains(p) ? Blocks.WATER : Blocks.CAVE_AIR;
+                    if (!level.setBlock(p, block.defaultBlockState(), FLAGS))
+                        throw new IllegalStateException("Failed native aquifer write at " + p);
+                }
                 for (var p : best) {
                     written.put(p, level.getBlockState(p));
                     if (!level.setBlock(p, Blocks.CAVE_AIR.defaultBlockState(), FLAGS))
@@ -252,6 +287,10 @@ final class SkyforgeClusterHubCaves {
     }
 
     void save(CompoundTag tag) {
+        pools.forEach((label, pool) -> {
+            tag.putLongArray(label + "AquiferWater", packed(pool.water));
+            tag.putLongArray(label + "AquiferHead", packed(pool.head));
+        });
         openings.forEach((label, sky) -> tag.putLongArray(label + "Daylight",
                 sky.stream().mapToLong(BlockPos::asLong).sorted().toArray()));
         passages.forEach((label, air) -> tag.putLongArray(label + "NativePassage",
@@ -278,6 +317,24 @@ final class SkyforgeClusterHubCaves {
                 throw new IllegalStateException("Invalid daylight cell " + p);
         }
         remember(label, air, sky);
+        var pool = new SkyforgeClusterAquifer();
+        for (String suffix : java.util.List.of("AquiferWater", "AquiferHead")) {
+            for (long key : tag.getLongArray(label + suffix)) {
+                var p = BlockPos.of(key);
+                if (!volume.bounds().contains(p.getX(), p.getY(), p.getZ()) || water.contains(key)
+                        || air.contains(p) || sky.contains(p) || pool.water.contains(p)
+                        || !(suffix.equals("AquiferWater") ? pool.water : pool.head).add(p))
+                    throw new IllegalStateException("Invalid saved aquifer at " + p);
+            }
+        }
+        int size = pool.water.size() + pool.head.size();
+        pool.seal(air);
+        if (pool.water.size() + pool.head.size() != size) throw new IllegalStateException("Invalid aquifer shell");
+        rememberPool(label, pool);
+    }
+
+    private static long[] packed(Set<BlockPos> cells) {
+        return cells.stream().mapToLong(BlockPos::asLong).sorted().toArray();
     }
 
     static int systems(Set<BlockPos> air) {
@@ -310,17 +367,28 @@ final class SkyforgeClusterHubCaves {
         var sky = openings.getOrDefault(label, Set.of());
         if (air.isEmpty()) return;
         var checked = new HashSet<BlockPos>();
-        for (var p : air) {
+        var pool = pools.get(label);
+        var cells = new HashSet<>(air);
+        cells.addAll(pool.water);
+        cells.addAll(pool.head);
+        for (var p : cells) {
             if (!SkyforgeClusterCave.buffered(p, q -> {
                 if (!checked.add(q)) return true;
                 var chunk = level.getChunkSource().getChunkNow(q.getX() >> 4, q.getZ() >> 4);
                 if (chunk == null || lake.contains(q)) return false;
                 var state = chunk.getBlockState(q);
-                return air.contains(q) || sky.contains(q) ? state.isAir()
+                if (pool.water.contains(q)) return state.is(Blocks.WATER) && state.getFluidState().isSource();
+                return air.contains(q) || sky.contains(q) || pool.head.contains(q) ? state.isAir()
                         : state.getFluidState().isEmpty() && state.isCollisionShapeFullBlock(chunk, q);
             })) throw new IllegalStateException("Lost native passage shell at " + p);
         }
-        checked.removeAll(air);
+        checked.removeAll(cells);
+        var at = pool.water.stream().map(p -> p.above()).filter(p -> pool.head.contains(p) || air.contains(p))
+                .min(BlockPos::compareTo);
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "AquiferCells", pool.water.size(),
+                label + "AquiferHead", pool.head.size(), label + "AquiferAt", at.map(BlockPos::toShortString).orElse("none"),
+                label + "AquiferHash", java.util.Arrays.hashCode(packed(pool.water)),
+                label + "AquiferHeadHash", java.util.Arrays.hashCode(packed(pool.head))));
         SkyforgeClusterGeology.verify(level, label, air, checked);
         var route = SkyforgeClusterCaveRoute.best(air);
         String prefix = label + "Passage";

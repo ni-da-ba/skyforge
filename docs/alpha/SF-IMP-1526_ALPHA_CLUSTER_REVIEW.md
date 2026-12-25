@@ -1,5 +1,7 @@
 # SF-IMP-1526 Alpha Cluster Review
 
+The owner accepted dry carvers at c5eb9bc8d. For aquifers use a fresh natural cluster and inspect member AquiferAt witnesses with spectator and night vision. Look at the waterline, space above it, and whether the chambers fit nearby dry caves. These pools can be sealed.
+
 Native carver trial — use a fresh hub world. Inspect the largest new cuts at the server report's member CarverAt coordinates in spectator mode. Follow their branches into older chambers and watch for abrupt stops at chunk edges, water breaches or openings to the void. Some systems can remain inaccessible. Ore visibility is deferred.
 
 Use fresh seed 592850352 for the rock exposure pass. Inspect cave walls and

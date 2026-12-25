@@ -10,6 +10,25 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterProviderPassageTest {
     @Test
+    void providerWaterAndHeadroomTravelTogetherUnlessTheyDrainIntoDryPassages() {
+        var sample = new SkyforgeClusterProviderCaveSurvey.Sample(new ChunkPos(2, 3), -64);
+        var pool = new SkyforgeClusterAquifer();
+        for (int i = 0; i < 32; i++) {
+            sample.rock.set(i);
+            sample.waterSources.set(i + 256);
+            sample.dry.set(i + 512);
+            sample.rock.set(i + 768);
+            pool.collect(sample, new ChunkPos(-1, 0), i, 200, p -> true);
+        }
+        pool.seal(java.util.Set.of());
+        assertEquals(32, pool.water.size());
+        assertTrue(pool.head.contains(new BlockPos(-1, 138, 1)));
+        pool.seal(java.util.Set.of(new BlockPos(0, 137, 1)));
+        assertTrue(pool.water.isEmpty());
+        assertTrue(pool.head.isEmpty());
+    }
+
+    @Test
     void sourceCarversUseLocalColumnsAndIslandDatumAndRespectVeto() {
         var sample = new SkyforgeClusterProviderCaveSurvey.Sample(new ChunkPos(3, 4), -64);
         sample.carved.set(255 + 256 * 3);
