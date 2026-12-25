@@ -31,6 +31,17 @@ final class SkyforgeClusterBiomeField {
         return null;
     }
 
+    // A daylight shaft can expose a much lower floor than the original top.
+    // Resolve against the finished chunk before publishing a whole 4x4x4 cell.
+    static boolean exposed(net.minecraft.world.level.chunk.LevelChunk chunk, int qx, int qy, int qz) {
+        for (int x = qx * 4; x < qx * 4 + 4; x++) for (int z = qz * 4; z < qz * 4 + 4; z++) {
+            int top = chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            if (((top + 1) >> 2) == qy && chunk.getBlockState(new BlockPos(x, top, z)).getFluidState().isEmpty())
+                return true;
+        }
+        return false;
+    }
+
     static void compile(Set<BlockPos> cave, Set<BlockPos> submerged, int datum) {
         var counts = new HashMap<Long, int[]>();
         for (var group : java.util.List.of(cave, submerged)) for (var p : group) {

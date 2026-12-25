@@ -146,6 +146,8 @@ final class SkyforgePersistentBiomePresentationStage {
                                 ? firstPresentationSample(volumeId, volumeBounds, quartX, quartY, quartZ)
                                 : ground.sample(volumeId, quartX, quartY, quartZ);
                         var override = ground == null ? null : ground.field.at(quartX, quartY, quartZ, null);
+                        if (override != null && SkyforgeClusterBiomeField.exposed(chunk, quartX, quartY, quartZ))
+                            override = null;
                         if (sample.isEmpty() && net.minecraft.world.level.biome.Biomes.RIVER.equals(override))
                             sample = Optional.of(new BlockPos(quartX * 4, quartY * 4, quartZ * 4));
                         if (sample.isEmpty()) {
