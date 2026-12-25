@@ -34,11 +34,14 @@ final class SkyforgeClusterHubCaves {
         searches.put(label, new Search(volume));
     }
 
-    boolean ready(ServerLevel level, SkyforgeClusterLake lake, String label) {
+    boolean ready(ServerLevel level, SkyforgeClusterLake lake, String label, Set<Long> keys) {
         var search = searches.get(label);
         if (search == null) return true;
+        if (search.footprint == null) search.footprint = Set.copyOf(keys);
         if (!search.advance(level, lake)) return false;
         searches.remove(label);
+        if (SkyforgeAutomatedAcceptanceHarness.serverMode())
+            System.out.println("Native cave selection " + label + " cells=" + search.best.size());
         if (!search.best.isEmpty() && search.commit(level, lake)) {
             passages.put(label, Set.copyOf(search.best));
             lake.setDirty();
@@ -84,11 +87,13 @@ final class SkyforgeClusterHubCaves {
 
     private static final class Search {
         private final SkyIslandWorldVolume volume;
+        private Set<Long> footprint;
         private final int x0, z0, water;
         private final Set<BlockPos> remaining = new LinkedHashSet<>();
         private Set<BlockPos> best = Set.of();
         private final Networks networks = new Networks();
         private int column;
+        private int waits;
 
         Search(SkyIslandWorldVolume volume) {
             this.volume = volume;
@@ -100,6 +105,7 @@ final class SkyforgeClusterHubCaves {
 
         private boolean solid(ServerLevel level, SkyforgeClusterLake lake, BlockPos p) {
             var pos = new ChunkPos(p);
+            if (!footprint.contains(pos.toLong())) return false;
             var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(pos).orElse(null);
             if (ground == null || !ground.owns(volume.id(), p) || lake.contains(p)) return false;
             var chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
@@ -113,8 +119,12 @@ final class SkyforgeClusterHubCaves {
             // Don't let a transient unload truncate a component or its shell.
             for (int x = x0 - 1; x <= x0 + WIDTH; x++) {
                 for (int z = z0 - 1; z <= z0 + WIDTH; z++) {
-                    if (SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(x, z)).isPresent()
-                            && level.getChunkSource().getChunkNow(x, z) == null) return false;
+                    if (footprint.contains(ChunkPos.asLong(x, z))
+                            && level.getChunkSource().getChunkNow(x, z) == null) {
+                        if (SkyforgeAutomatedAcceptanceHarness.serverMode() && ++waits == 200)
+                            throw new IllegalStateException("Missing cave proof chunk " + x + "," + z);
+                        return false;
+                    }
                 }
             }
             long started = System.nanoTime();
@@ -124,7 +134,7 @@ final class SkyforgeClusterHubCaves {
                     int index = column >> 8;
                     var pos = new ChunkPos(x0 + index % WIDTH, z0 + index / WIDTH);
                     var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(pos).orElse(null);
-                    if (ground == null || ground.caveSample == null) {
+                    if (!footprint.contains(pos.toLong()) || ground == null || ground.caveSample == null) {
                         column = (index + 1) * 256;
                         continue;
                     }

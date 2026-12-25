@@ -45,8 +45,8 @@ final class SkyforgeClusterLake extends SavedData {
 
     private final SkyforgeClusterHubCaves hubCaves = new SkyforgeClusterHubCaves();
 
-    boolean passageReady(ServerLevel level, String label) {
-        return hubCaves.ready(level, this, label);
+    boolean passageReady(ServerLevel level, String label, Set<Long> keys) {
+        return hubCaves.ready(level, this, label, keys);
     }
 
     boolean resolved(String label) { return members.containsKey(label); }

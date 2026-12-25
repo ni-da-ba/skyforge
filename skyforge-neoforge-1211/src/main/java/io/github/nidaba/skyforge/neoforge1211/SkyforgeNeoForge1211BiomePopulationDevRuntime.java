@@ -363,7 +363,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
 
     private static boolean landscapeReady(ServerLevel level, int ordinal, ResourceKey<Biome> biome, Set<Long> keys) {
         var lake = SkyforgeClusterLake.data(level);
-        if (lake.resolved("member" + ordinal)) return lake.passageReady(level, "member" + ordinal);
+        if (lake.resolved("member" + ordinal)) return lake.passageReady(level, "member" + ordinal, keys);
         var member = new Satellite(catalog().volumes().get(ordinal), biome);
         member.keys.addAll(keys);
         return member.waterReady(level);
@@ -532,7 +532,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             if (resolved) return true;
             if (!SkyforgeClusterLake.enabled(level)) return resolved = true;
             var lake = SkyforgeClusterLake.data(level);
-            if (lake.resolved(label)) return resolved = lake.passageReady(level, label);
+            if (lake.resolved(label)) return resolved = lake.passageReady(level, label, keys);
             if (search != null && !search.ready()) return false;
             var descriptor = volume.compiledVolume().descriptor();
             int cx = (int) Math.floor(descriptor.centerX()) >> 4;
@@ -553,7 +553,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 var choice = audit.water.landscape(y, audit, SkyforgeClusterLandscape.expanded()
                         && !volume.id().groupIdentifier().equals("sf-imp-1526-spine"));
                 lake.installMember(level, volume, label, choice, audit.water, audit);
-                return resolved = lake.passageReady(level, label);
+                return resolved = lake.passageReady(level, label, keys);
             }
             if (search == null) {
                 search = new SkyforgeClusterWaterSurvey.Search(audit.water);
