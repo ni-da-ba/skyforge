@@ -47,6 +47,8 @@ final class SkyforgeClusterLake extends SavedData {
 
     boolean protectsPassage(BlockPos p) { return hubCaves.protects(p); }
 
+    boolean passageAir(String label, BlockPos p) { return hubCaves.air(label, p); }
+
     boolean passageReady(ServerLevel level, String label, Set<Long> keys) {
         return hubCaves.ready(level, this, label, keys);
     }

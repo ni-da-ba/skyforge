@@ -1,5 +1,10 @@
 # Skyforge Implementation lane state
 
+SF-IMP-1526 — owner found sparse visible ores and little granite at 10c615d95.
+Exercise native granite, diorite, andesite and tuff alongside registered ores.
+Admit solid rock hosts on owned outer layers while protecting water contacts.
+Compare material hashes and directional exposure counts on write and reopen.
+
 SF-IMP-1526 — after the #1601 cave review, run vanilla registered ore features
 on eligible fresh hub hosts before vegetation. Retain the established frame
 outside the hub. Check all five masks, water, mineral hashes and coal in every

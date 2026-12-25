@@ -24,6 +24,7 @@ final class SkyforgeClusterHubCaves {
     private final Set<BlockPos> protectedCells = new HashSet<>();
 
     boolean protects(BlockPos p) { return protectedCells.contains(p); }
+    boolean air(String label, BlockPos p) { return passages.getOrDefault(label, Set.of()).contains(p); }
 
     private void remember(String label, Set<BlockPos> air, Set<BlockPos> exterior) {
         // Nearby BlockPos values have correlated hashes. Avoid linear probing

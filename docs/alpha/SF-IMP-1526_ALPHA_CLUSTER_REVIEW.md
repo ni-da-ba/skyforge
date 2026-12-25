@@ -1,5 +1,11 @@
 # SF-IMP-1526 Alpha Cluster Review
 
+Use fresh seed 592850352 for the rock exposure pass. Inspect cave walls and
+the outside of islands for continuous formations and mineral outcrops.
+VolumeRock and VolumeOre counts distinguish cave air from other adjacent
+air by face direction. A single block may have several exposed faces.
+Witness coordinates point at air, not necessarily a walkable landing.
+
 For geology use a fresh natural cluster. Eligible interior can inherit
 provider rock and naturally present iron or copper vein material. The hub
 memberNVolumeWitness identifies a mineral block, potentially buried in solid

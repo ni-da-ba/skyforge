@@ -110,6 +110,12 @@ final class SkyforgeClusterGeology {
         var stone = new BitSet();
         var deep = new BitSet();
         var keys = terrain.blockKeys();
+        // Let the same native formations intersect bare rock on the rim, roof
+        // and underside. Direct provider replacement stays interior-only.
+        for (int i = 0; i < keys.length; i++) {
+            if (SkyforgeMinecraftBlockPalette.STONE.equals(keys[i])
+                    || SkyforgeMinecraftBlockPalette.DEEPSLATE.equals(keys[i])) oreHosts.set(i);
+        }
         int eligible = 0, sampled = 0;
         for (int column = 0; column < 256; column++) {
             int top = keys.length - 256 + column;
@@ -120,7 +126,6 @@ final class SkyforgeClusterGeology {
                 boolean wasStone = SkyforgeMinecraftBlockPalette.STONE.equals(keys[i]);
                 if (!wasStone && !SkyforgeMinecraftBlockPalette.DEEPSLATE.equals(keys[i])) continue;
                 eligible++;
-                oreHosts.set(i);
                 int source = index(column & 15, terrain.minimumY() + (i >> 8), column >> 4,
                         shift, bottom, samples.length);
                 ResourceLocation target;
@@ -152,6 +157,7 @@ final class SkyforgeClusterGeology {
         long hash = 0xcbf29ce484222325L;
         String witness = "none";
         var offsets = new HashSet<Long>();
+        var exposure = new SkyforgeClusterExposure(level, label);
         for (long key : keys.stream().sorted().toList()) {
             var pos = new ChunkPos(key);
             var chunk = java.util.Objects.requireNonNull(level.getChunkSource().getChunkNow(pos.x, pos.z));
@@ -166,15 +172,18 @@ final class SkyforgeClusterGeology {
             int before = count;
             for (int s = 0; s < chunk.getSections().length; s++) {
                 var section = chunk.getSection(s);
-                if (section.hasOnlyAir() || !section.maybeHas(state -> mineral(state.getBlock()))) continue;
+                if (section.hasOnlyAir() || !section.maybeHas(state -> code(state.getBlock()) >= 3)) continue;
                 for (int i = 0; i < 4096; i++) {
                     var block = section.getBlockState(i & 15, i >> 8, (i >> 4) & 15).getBlock();
-                    if (!mineral(block)) continue;
+                    int id = code(block);
+                    if (id < 3) continue;
+                    var p = new BlockPos(pos.getMinBlockX() + (i & 15),
+                            chunk.getSectionYFromSectionIndex(s) * 16 + (i >> 8), pos.getMinBlockZ() + ((i >> 4) & 15));
+                    exposure.observe(p, id, id >= MINERAL);
+                    if (id < MINERAL) continue;
                     String material = BuiltInRegistries.BLOCK.getKey(block).getPath();
                     kinds.merge(material, 1, Integer::sum);
                     if (material.startsWith("deepslate_")) deepOres++;
-                    var p = new BlockPos(pos.getMinBlockX() + (i & 15),
-                            chunk.getSectionYFromSectionIndex(s) * 16 + (i >> 8), pos.getMinBlockZ() + ((i >> 4) & 15));
                     count++;
                     offsets.add(p.asLong());
                     hash = ((hash ^ p.asLong()) * 0x100000001b3L ^ code(block)) * 0x100000001b3L;
@@ -183,6 +192,7 @@ final class SkyforgeClusterGeology {
             }
             if (before != count) chunks++;
         }
+        exposure.record();
         if (!reopen) SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "SourceChanges", changes,
                 label + "SourceEligible", eligible, label + "SourceSampled", sampled));
         String prefix = label + "Volume";
