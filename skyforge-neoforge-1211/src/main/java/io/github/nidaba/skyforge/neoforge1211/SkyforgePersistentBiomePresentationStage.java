@@ -145,6 +145,11 @@ final class SkyforgePersistentBiomePresentationStage {
                         Optional<BlockPos> sample = ground == null
                                 ? firstPresentationSample(volumeId, volumeBounds, quartX, quartY, quartZ)
                                 : ground.sample(volumeId, quartX, quartY, quartZ);
+                        var override = ground == null ? null : ground.field.at(quartX, quartY, quartZ, null);
+                        if (override != null && SkyforgeClusterBiomeField.exposed(chunk, quartX, quartY, quartZ))
+                            override = null;
+                        if (sample.isEmpty() && net.minecraft.world.level.biome.Biomes.RIVER.equals(override))
+                            sample = Optional.of(new BlockPos(quartX * 4, quartY * 4, quartZ * 4));
                         if (sample.isEmpty()) {
                             continue;
                         }
@@ -169,10 +174,11 @@ final class SkyforgePersistentBiomePresentationStage {
                                         position.getY(),
                                         position.getZ()),
                                 "exact-volume biome resolver returned null");
-                        Holder<Biome> target = biomeRegistry.getHolder(biomeKey)
+                        var resolved = override == null ? biomeKey : override;
+                        Holder<Biome> target = biomeRegistry.getHolder(resolved)
                                 .orElseThrow(() -> new IllegalStateException(
                                         "exact-volume presentation biome absent from final registry: "
-                                                + biomeKey.location()));
+                                                + resolved.location()));
                         int index = quartIndex(localQuartX, localQuartY, localQuartZ);
                         if (!original.get(index).equals(target)) {
                             replacements.put(index, target);

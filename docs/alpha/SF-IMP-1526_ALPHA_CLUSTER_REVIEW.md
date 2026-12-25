@@ -1,5 +1,7 @@
 # SF-IMP-1526 Alpha Cluster Review
 
+For the biome field trial use FieldLushAt, FieldDripAt and FieldRiverAt on a fresh natural cluster. Inspect nearby F3 transitions and compare them with exposed land, rock and actual water. Lush identity does not yet include a full vegetation pass. Report missing geology by island and position.
+
 Owner accepted the #1605 aquifers. Use a fresh natural cluster for cave habitat review. Inspect Decor witnesses in spectator mode, initially with night vision off to see glow lichen. Check attachment, density, clearance and waterlines. Feature availability follows the original provider biome quart, independent of the player-facing biome label.
 
 The owner accepted dry carvers at c5eb9bc8d. For aquifers use a fresh natural cluster and inspect member AquiferAt witnesses with spectator and night vision. Look at the waterline, space above it, and whether the chambers fit nearby dry caves. These pools can be sealed.

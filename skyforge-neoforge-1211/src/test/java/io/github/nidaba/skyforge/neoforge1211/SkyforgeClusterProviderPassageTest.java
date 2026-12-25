@@ -10,6 +10,15 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterProviderPassageTest {
     @Test
+    void mixedCaveQuartsRequireLocalMajorityAndRespectNegativeCoordinates() {
+        assertEquals(new BlockPos(-1, -2, 1), BlockPos.of(
+                SkyforgeClusterBiomeField.cell(new BlockPos(-1, -5, 7))));
+        assertTrue(SkyforgeClusterBiomeField.choose(2, 2, 4) == null);
+        assertTrue(SkyforgeClusterBiomeField.choose(3, 0, 3) == null);
+        assertEquals(net.minecraft.world.level.biome.Biomes.LUSH_CAVES, SkyforgeClusterBiomeField.choose(4, 1, 7));
+        assertEquals(net.minecraft.world.level.biome.Biomes.DRIPSTONE_CAVES, SkyforgeClusterBiomeField.choose(1, 6, 8));
+    }
+    @Test
     void caveHabitatFollowsTranslatedSourceQuartAcrossNegativeCoordinates() {
         var sample = new SkyforgeClusterProviderCaveSurvey.Sample(new ChunkPos(2, -8), -64);
         sample.habitats = new byte[32];

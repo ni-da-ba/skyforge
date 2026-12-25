@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+SF-IMP-1526 after #1606 — translate provider lush and dripstone identity into buried cave quarts and use river quarts in retained provider river cores. Keep owner land defaults at shores. Run native placement modifiers in source space before island-specific scans and clearance checks. Audit player biome samples and per-island rock and ore exposures across reopen. Modded cave palettes, surface subregions and ore balance remain open.
+
 SF-IMP-1526 — owner accepted #1605 aquifers after CI and all five server configurations passed. Capture three feature flags per provider biome quart. Skyforge samples eligible cave and pool air, uses registered lichen and blossom settings and bounds native pointed dripstone to ceilings with clearance. Check support, states and masks on reopen. This does not publish new F3 biomes or run unrestricted decoration.
 
 SF-IMP-1526 — owner accepted #1604 dry carvers after five server configurations passed. The next trial transfers roofed provider source water and headroom within solid island shells. Reject pools draining into accepted air, compare wet masks on reopen and preserve the five reviewed dry hashes. No lava or retrofits.

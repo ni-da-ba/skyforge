@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+The owner found #1606 decoration scattered and geology uneven. Evaluate actual cave and river biome identity on the five starter islands, while preserving the land field, caves and aquifers. All five had exposed rock and ore in the server fixture. Visual distribution is still open.
+
 Owner accepted #1604 native dry caves at c5eb9bc8d and #1605 provider aquifers at 51b8aa482. Next evaluate cave decoration from translated provider biome features while preserving both masks. Defer mineral tuning after limited visible change in #1603.
 
 Owner accepted the #1597 starter cluster and the shrubland daylight opening

@@ -9,6 +9,19 @@ import net.minecraft.world.level.ChunkPos;
 
 /** Confirmed writes before decoration of a single-owner alpha review chunk. */
 final class SkyforgeClusterGround {
+    final SkyforgeClusterBiomeField field = new SkyforgeClusterBiomeField();
+
+    boolean covered(BlockPos p, int depth) {
+        return owns(owner, p.above(depth));
+    }
+
+    boolean buried(BlockPos base) {
+        for (int x = 0; x < 4; x++) for (int z = 0; z < 4; z++) {
+            var p = base.offset(x, 0, z);
+            if (!owns(owner, p) || !owns(owner, p.above(11))) return false;
+        }
+        return true;
+    }
     SkyforgeSurfaceComparison comparison;
     SkyforgeClusterGeology.Hosts geology;
     boolean oresFinished;
