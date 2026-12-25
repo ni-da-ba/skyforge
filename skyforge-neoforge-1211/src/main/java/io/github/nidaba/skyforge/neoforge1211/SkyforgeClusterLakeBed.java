@@ -115,7 +115,7 @@ final class SkyforgeClusterLakeBed {
             if (floor && survey.river(p.getX(), p.getZ())) floors.put(BlockPos.asLong(p.getX(), 0, p.getZ()), p);
         });
         for (var center : floors.values().stream().sorted().toList()) {
-            var random = RandomSource.create(level.getSeed() ^ net.minecraft.util.Mth.getSeed(center));
+            var random = RandomSource.create(level.getSeed() ^ (center.asLong() * 0x9E3779B97F4A7C15L));
             if (random.nextInt(96) != 0) continue;
             boolean sandy = random.nextBoolean();
             var disk = sandy ? sandDisk : clayDisk;

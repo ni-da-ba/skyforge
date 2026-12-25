@@ -26,7 +26,8 @@ final class SkyforgeClusterRiverHabitat {
         int depth = SkyforgeClusterSummits.WATER - pos.getY();
         return depth >= 1 && depth <= 13 && SkyforgeClusterSummits.enabled()
                 && SkyforgeClusterLake.enabled(level) && level.getServer().isSameThread()
-                && level.hasChunkAt(pos) && SkyforgeClusterLake.data(level).riverHabitat(pos)
+                && level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null
+                && SkyforgeClusterLake.data(level).riverHabitat(pos)
                 && level.getFluidState(pos).is(FluidTags.WATER)
                 && level.getFluidState(pos.below()).is(FluidTags.WATER)
                 && level.getBlockState(pos.above()).is(Blocks.WATER);

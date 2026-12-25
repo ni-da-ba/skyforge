@@ -221,6 +221,16 @@ final class MinecraftNativeSurfaceSnapshot {
 
         if (SkyforgeClusterSummits.enabled() && candidateVolumes.size() == 1) {
             var owner = candidateVolumes.getFirst().id();
+            // Bounds include large empty corners. No solid column means the
+            // top adapter has nowhere to place a provider sample. Preserve
+            // the normal snapshot lifecycle for fresh and resumed chunks.
+            if (!hasIslandColumn(owner, targetChunk.getPos())) {
+                SkyforgeRuntimePerformanceMetrics.recordSample("terrain.providerSnapshot.emptyFootprint", 1);
+                int[] absent = new int[SAMPLE_COUNT];
+                Arrays.fill(absent, Integer.MIN_VALUE);
+                return new MinecraftNativeSurfaceSnapshot(targetChunk.getPos(), generator.getSeaLevel() - 1,
+                        absent, new ResourceLocation[SAMPLE_COUNT], emptySurfaceStrata());
+            }
             var selection = SkyforgeClusterSummits.select(randomState, generator.getSeaLevel() - 1,
                     (x, z) -> generator.getBaseHeight(x, z,
                             net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, level, randomState) - 1);
@@ -504,6 +514,13 @@ final class MinecraftNativeSurfaceSnapshot {
         // sampled relief lift the authored cap while bounding low-source outliers with the
         // adapter's 64-block rise limit.
         return originChunkSurfaceYs[0];
+    }
+
+    private static boolean hasIslandColumn(SkyIslandWorldVolumeId owner, ChunkPos chunk) {
+        for (int z = chunk.getMinBlockZ(); z <= chunk.getMaxBlockZ(); z++)
+            for (int x = chunk.getMinBlockX(); x <= chunk.getMaxBlockX(); x++)
+                if (SkyforgeNeoForge1211SurfaceStage.integerSolidRange(owner, x, z).isPresent()) return true;
+        return false;
     }
 
     private static MinecraftNativeSurfaceSnapshot cachedProviderSurfaceChunk(

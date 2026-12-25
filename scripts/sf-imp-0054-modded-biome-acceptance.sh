@@ -119,6 +119,8 @@ verify_server_result() {
     grep -Eq '^member1BedSand=[1-9][0-9]*$' "$result"
     if [[ "$result" == "$server_result" ]]; then
       grep -Fxq 'valleyProtectedChanges=0' "$result"
+      grep -Eq '^perf\.terrain\.providerSnapshot\.emptyFootprint\.samples=[1-9][0-9]*$' "$result"
+      grep -Eq '^perf\.terrain\.exactMaterialization\.provenAirSkippedVoxels\.total=[1-9][0-9]*$' "$result"
       grep -Fxq 'valleyOldPeakBefore=473' "$result"
       grep -Fxq 'member1FullDepth=3376' "$result"
       local before after
