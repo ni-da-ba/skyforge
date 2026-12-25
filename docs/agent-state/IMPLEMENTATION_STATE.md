@@ -1,5 +1,15 @@
 # Skyforge Implementation lane state
 
+## Native river habitat and generation cost
+
+For #1514, retain #1595 center hashes and water layouts. Cache source biome
+samples per detached surface build. Preserve river identity for retained
+water in the summit development fixture. Sample registered disk radii on
+supported wet floors and test natural salmon candidates and local placement
+on generation and reopen. No global spawn policy or land biome change.
+The accepted CI baseline spent 777 s building provider surfaces and 1,364 s
+warming the test footprint. Runner times do not measure live server throughput.
+
 ## Native landscape selection — 2026-12-23
 
 For #1514, build on #1594 with a bounded survey of height, rim relief and

@@ -1,5 +1,11 @@
 # Skyforge current project state
 
+## Native river habitat and generation cost
+
+The owner accepted the three distinct landscapes in #1595. Preserve those
+sites while checking provider surface costs, submerged river sediments and
+salmon eligibility. Interactive spawning and live server throughput remain open.
+
 ## Native landscape selection — 2026-12-23
 
 The owner accepted the three profiles in #1594 and flagged the recognizable

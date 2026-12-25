@@ -16,6 +16,7 @@ final class SkyforgeClusterGround {
     private final int minimumY;
     private final BitSet solids;
     private final int[] depths = new int[256];
+    private final BitSet river = new BitSet(256);
     private final int[] nativeTops = new int[256];
     private final net.minecraft.resources.ResourceLocation[] sediments = new net.minecraft.resources.ResourceLocation[256];
     private final int[] tops = new int[256];
@@ -64,6 +65,7 @@ final class SkyforgeClusterGround {
                 if (surface.isPresent()) nativeTops[i] = surface.get().worldY();
                 if (snapshot.waterAboveBed(i & 15, i >> 4)) {
                     depths[i] = snapshot.waterDepth(i & 15, i >> 4);
+                    if (snapshot.waterBiome(i) == 1) river.set(i);
                     sediments[i] = surface.map(MinecraftNativeSurfaceSnapshot.NativeSurface::blockKey).orElse(null);
                 }
             }
@@ -91,7 +93,7 @@ final class SkyforgeClusterGround {
         for (int i = 0; i < tops.length; i++) {
             if (tops[i] == Integer.MIN_VALUE) continue;
             survey.add(chunk.getMinBlockX() + (i & 15), chunk.getMinBlockZ() + (i >> 4),
-                    tops[i], depths[i], sediments[i], nativeTops[i]);
+                    tops[i], depths[i], sediments[i], nativeTops[i], river.get(i));
         }
     }
 

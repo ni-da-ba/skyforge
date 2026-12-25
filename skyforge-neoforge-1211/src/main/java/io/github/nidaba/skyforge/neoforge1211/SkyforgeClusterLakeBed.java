@@ -5,10 +5,14 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.data.worldgen.features.MiscOverworldFeatures;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.feature.configurations.DiskConfiguration;
 
 /** Only the solid faces preflighted by the surface pool survey. No dry bank or cave writes. */
 final class SkyforgeClusterLakeBed {
@@ -63,7 +67,8 @@ final class SkyforgeClusterLakeBed {
         var original = new HashMap<BlockPos, BlockState>();
         int[] samples = {0, 0};
         try {
-            faces(water).forEach((p, floor) -> {
+            var surfaces = faces(water);
+            surfaces.forEach((p, floor) -> {
                 var state = level.getBlockState(p);
                 var target = material(state, floor, y - p.getY());
                 if (floor) {
@@ -82,6 +87,8 @@ final class SkyforgeClusterLakeBed {
                     throw new IllegalStateException("Lake bed write failed at " + p);
                 }
             });
+            if (landscape && SkyforgeClusterSummits.enabled())
+                deposits(level, surfaces, survey, original);
             var plants = new SkyforgeClusterAquatics(level, water, y).plan(survey, y);
             for (var p : plants.keySet().stream().sorted().toList()) {
                 original.put(p, level.getBlockState(p));
@@ -95,9 +102,43 @@ final class SkyforgeClusterLakeBed {
         }
     }
 
+    // Sample the registered disk sizes, projecting only onto verified wet
+    // river floors. A full decoration pass can cross the bank or cut the shell.
+    private static void deposits(ServerLevel level, Map<BlockPos, Boolean> surfaces,
+            SkyforgeClusterWaterSurvey survey, Map<BlockPos, BlockState> original) {
+        var registry = level.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE);
+        var clay = registry.getHolderOrThrow(MiscOverworldFeatures.DISK_CLAY).value().config();
+        var sand = registry.getHolderOrThrow(MiscOverworldFeatures.DISK_SAND).value().config();
+        if (!(clay instanceof DiskConfiguration clayDisk) || !(sand instanceof DiskConfiguration sandDisk)) return;
+        var floors = new HashMap<Long, BlockPos>();
+        surfaces.forEach((p, floor) -> {
+            if (floor && survey.river(p.getX(), p.getZ())) floors.put(BlockPos.asLong(p.getX(), 0, p.getZ()), p);
+        });
+        for (var center : floors.values().stream().sorted().toList()) {
+            var random = RandomSource.create(level.getSeed() ^ net.minecraft.util.Mth.getSeed(center));
+            if (random.nextInt(96) != 0) continue;
+            boolean sandy = random.nextBoolean();
+            var disk = sandy ? sandDisk : clayDisk;
+            int r = disk.radius().sample(random);
+            for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+                if (dx * dx + dz * dz > r * r) continue;
+                var p = floors.get(BlockPos.asLong(center.getX() + dx, 0, center.getZ() + dz));
+                if (p == null || Math.abs(p.getY() - center.getY()) > disk.halfHeight()) continue;
+                var state = level.getBlockState(p);
+                if (!state.is(Blocks.DIRT) && !state.is(Blocks.GRAVEL) && !state.is(Blocks.COARSE_DIRT)) continue;
+                if (sandy && !level.getBlockState(p.below()).isCollisionShapeFullBlock(level, p.below())) continue;
+                original.putIfAbsent(p, state);
+                if (!level.setBlock(p, (sandy ? Blocks.SAND : Blocks.CLAY).defaultBlockState(), FLAGS))
+                    throw new IllegalStateException("River sediment write failed at " + p);
+            }
+        }
+    }
+
     static void verify(ServerLevel level, Set<Long> water, int y, String prefix) {
         var faces = faces(water);
         int clay = 0;
+        int sand = 0;
+        BlockPos firstClay = null, firstSand = null;
         int grass = 0;
         int tall = 0;
         long digest = 0xcbf29ce484222325L;
@@ -122,11 +163,23 @@ final class SkyforgeClusterLakeBed {
                 grass++;
                 digest ^= 0x51eaL;
             }
-            if (state.is(Blocks.CLAY)) clay++;
+            if (state.is(Blocks.CLAY)) {
+                clay++;
+                if (firstClay == null) firstClay = p;
+            }
+            if (faces.get(p) && state.is(Blocks.SAND)) {
+                sand++;
+                if (firstSand == null) firstSand = p;
+                if (SkyforgeClusterSummits.enabled()
+                        && !level.getBlockState(p.below()).isCollisionShapeFullBlock(level, p.below()))
+                    throw new IllegalStateException("Unsupported sand at " + p);
+            }
             digest = (digest ^ p.asLong()) * 0x100000001b3L;
             digest = (digest ^ state.getBlock().getDescriptionId().hashCode()) * 0x100000001b3L;
         }
-        SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "Clay", clay, prefix + "Seagrass", grass,
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "Clay", clay, prefix + "Sand", sand,
+                prefix + "ClayAt", firstClay == null ? "none" : firstClay.toShortString(),
+                prefix + "SandAt", firstSand == null ? "none" : firstSand.toShortString(), prefix + "Seagrass", grass,
                 prefix + "Tall", tall, prefix + "Faces", faces.size(), prefix + "Digest", Long.toUnsignedString(digest)));
     }
 }

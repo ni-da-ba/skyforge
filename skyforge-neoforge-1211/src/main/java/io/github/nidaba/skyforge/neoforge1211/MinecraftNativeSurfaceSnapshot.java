@@ -564,10 +564,17 @@ final class MinecraftNativeSurfaceSnapshot {
                 ? captureProviderSurfaceHeights(providerChunk) : new int[SAMPLE_COUNT];
         stageStart = SkyforgeRuntimePerformanceMetrics.start();
         if (remote) {
-            var sourceBiomes = level.getBiomeManager().withDifferentSource(
-                    (x, y, z) -> generator.getBiomeSource().getNoiseBiome(x, y, z, randomState.sampler()));
+            // Surface rules revisit the same quart many times. Keep the exact
+            // provider sampler (including the halo), scoped to this one build.
+            var biomes = new HashMap<Long, net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>>();
+            var sampler = randomState.sampler();
+            var source = generator.getBiomeSource();
+            var sourceBiomes = level.getBiomeManager().withDifferentSource((x, y, z) ->
+                    biomes.computeIfAbsent(BlockPos.asLong(x, y, z),
+                            ignored -> source.getNoiseBiome(x, y, z, sampler)));
             generator.buildSurface(providerChunk, new net.minecraft.world.level.levelgen.WorldGenerationContext(generator, level),
                     randomState, structureManager, sourceBiomes, level.registryAccess().registryOrThrow(Registries.BIOME), blender);
+            SkyforgeRuntimePerformanceMetrics.recordSample("terrain.providerSnapshot.surfaceQuartSamples", biomes.size());
         } else {
             generator.buildSurface(level, structureManager, randomState, providerChunk);
         }
@@ -577,7 +584,7 @@ final class MinecraftNativeSurfaceSnapshot {
                 providerChunk,
                 providerTerrainDatumY(generator, level, randomState));
         captured.caveSample = sample;
-        if (tile.length > SAMPLE_COUNT && SkyforgeAutomatedAcceptanceHarness.serverMode()) {
+        if (tile.length > SAMPLE_COUNT && (remote || SkyforgeAutomatedAcceptanceHarness.serverMode())) {
             captured.waterBiomes = new byte[SAMPLE_COUNT];
             for (int i = 0; i < SAMPLE_COUNT; i++) {
                 if (tile[i] == Integer.MIN_VALUE) {
