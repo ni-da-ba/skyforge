@@ -1,5 +1,7 @@
 # SF-IMP-1526 Alpha Cluster Review
 
+Lush cave trial — inspect member0DecorGroundAt and member0DecorVinesAt in a fresh natural cluster. Follow the patch toward bare rock and check floor and ceiling continuity, access and water separation.
+
 For the biome field trial use FieldLushAt, FieldDripAt and FieldRiverAt on a fresh natural cluster. Inspect nearby F3 transitions and compare them with exposed land, rock and actual water. Lush identity does not yet include a full vegetation pass. Report missing geology by island and position.
 
 Owner accepted the #1605 aquifers. Use a fresh natural cluster for cave habitat review. Inspect Decor witnesses in spectator mode, initially with night vision off to see glow lichen. Check attachment, density, clearance and waterlines. Feature availability follows the original provider biome quart, independent of the player-facing biome label.
