@@ -29,8 +29,40 @@ final class SkyforgeAlphaClusterCatalog {
     }
 
     static SkyIslandWorldCatalog expanded(long worldSeed) {
+        if (SkyforgeClusterSummits.hub()) return naturalCluster(worldSeed);
         if (SkyforgeClusterSummits.enabled()) return summitComparison(worldSeed);
         return compile(worldSeed, true);
+    }
+
+    static SkyIslandWorldCatalog naturalCluster(long seed) {
+        var groups = new java.util.ArrayList<SkyIslandGroupTemplate>();
+        for (int i = 0; i < 5; i++) {
+            int radius = SkyforgeClusterSummits.hubRadius(i);
+            var member = new SkyIslandVolumeDescriptor(SkyIslandVolumeDescriptor.SCHEMA_VERSION_1,
+                    seed, 0, 0, 224, radius, 42, SkyforgeClusterSummits.DEPTH, Math.round(radius * 0.28),
+                    Math.PI / 6, 0.65, 0.60, 0.25, 0, 20);
+            double reserve = Math.ceil(radius * 1.67);
+            groups.add(new SkyIslandGroupTemplate("sf-imp-1526-hub-" + i,
+                    i == 0 ? SkyIslandGroupRole.ANCHOR : SkyIslandGroupRole.SATELLITE,
+                    member, reserve, MEMBER_GAP, 0,
+                    List.of(ProviderMorphologySpec.full(SkyIslandMorphologyProviders.builtInId(hubFamily(i)))),
+                    new SkyIslandGroupLayout.Cluster(392, 0, 0, 0), reserve));
+        }
+        var request = new SkyIslandArchipelagoRequest(seed, 0, 0, 224, MEMBER_GAP, groups,
+                new SkyIslandArchipelagoLayout.Hub(210, 0.35, 0.10, 0.35, 68));
+        return new SkyIslandWorldCatalogCompiler().compile(new SkyIslandArchipelagoPlanner().plan(request),
+                SkyIslandMorphologyProviders.builtInRegistry(), new SkyIslandWorldVerticalReservation(144, 232));
+    }
+
+    static MorphologyFamily hubFamily(int ordinal) {
+        return switch (ordinal) {
+            case 0 -> MorphologyFamily.TABLELAND;
+            case 1 -> MorphologyFamily.BASIN;
+            case 2 -> MorphologyFamily.LOBED;
+            case 3 -> MorphologyFamily.SPINE;
+            case 4 -> MorphologyFamily.MASSIF;
+            default -> throw new IllegalArgumentException("Unknown cluster island " + ordinal);
+        };
     }
 
     static SkyIslandWorldCatalog summitComparison(long seed) {

@@ -66,6 +66,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     private static final ChunkPos EXTERIOR_WITNESS_CHUNK = new ChunkPos(5, 0);
 
     private static ChunkPos exteriorWitnessChunk() {
+        if (SkyforgeClusterSummits.hub()) return new ChunkPos(48, 48);
         return alphaClusterReview()
                 ? new ChunkPos(24, 24)
                 : Boolean.getBoolean(TECTONIC_COMBINED_REVIEW_PROPERTY)
@@ -190,6 +191,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         providerWarmupPrepared = false;
         warmupProofFootprintReconciled = false;
         providerReviewSpawn = null;
+        hubSpawnReady = false;
         upperIslandBiomeFieldSampleKey = null;
         SkyforgeNeoForge1211SurfaceStage.clearClusterGround();
     }
@@ -246,7 +248,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 warmupChunkKeys.add(exteriorWitnessChunk().toLong());
                 SkyforgeAutomatedAcceptanceHarness.installWarmupChunkKeys(warmupChunkKeys);
             }
-            level.setDefaultSpawnPos(providerReviewSpawn, 0.0F);
+            if (!SkyforgeClusterSummits.hub()) level.setDefaultSpawnPos(providerReviewSpawn, 0.0F);
             providerWarmupPrepared = true;
             if (alphaClusterReview() && !REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId())) {
                 reviewCatchup.addAll(allProofChunkKeys());
@@ -294,6 +296,33 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             reconcileLoadedInteractiveReviewChunks(level, reviewCatchup, REVIEW_CHUNKS_PER_TICK);
             serviceLoadedReviewBiomeChunks(level, REVIEW_CHUNKS_PER_TICK);
             serviceSatellites(level);
+            if (SkyforgeClusterSummits.hub() && !hubSpawnReady && SkyforgeClusterLake.data(level).resolved("member0"))
+                selectHubSpawn(level);
+        }
+    }
+
+    private static boolean hubSpawnReady;
+
+    private static void selectHubSpawn(ServerLevel level) {
+        for (int radius = 0; radius <= 64; radius++) {
+            for (int x = -radius; x <= radius; x++) for (int z = -radius; z <= radius; z++) {
+                if (Math.max(Math.abs(x), Math.abs(z)) != radius) continue;
+                var chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+                if (chunk == null) continue;
+                int y = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                if (y < SkyforgeClusterSummits.water(0) || y + 2 >= chunk.getMaxBuildHeight()) continue;
+                var floor = new BlockPos(x, y, z);
+                var state = chunk.getBlockState(floor);
+                if (!(state.is(BlockTags.DIRT) || state.is(BlockTags.BASE_STONE_OVERWORLD))
+                        || !state.isCollisionShapeFullBlock(chunk, floor)
+                        || !chunk.getBlockState(floor.above()).isAir()
+                        || !chunk.getBlockState(floor.above(2)).isAir()) continue;
+                providerReviewSpawn = floor.above();
+                level.setDefaultSpawnPos(providerReviewSpawn, 0.0F);
+                hubSpawnReady = true;
+                SkyforgeAutomatedAcceptanceHarness.record(Map.of("hubDrySpawn", providerReviewSpawn.toShortString()));
+                return;
+            }
         }
     }
 
@@ -636,6 +665,16 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 verifyProtectedTrunks(event.getServer().overworld());
                 SkyforgeClusterLake.data(event.getServer().overworld()).verify(event.getServer().overworld());
                 verifySatellites(event.getServer().overworld());
+                if (SkyforgeClusterSummits.hub()) {
+                    var level = event.getServer().overworld();
+                    var spawn = level.getSharedSpawnPos();
+                    var chunk = level.getChunkSource().getChunkNow(spawn.getX() >> 4, spawn.getZ() >> 4);
+                    if (Math.abs(spawn.getX()) > 64 || Math.abs(spawn.getZ()) > 64 || chunk == null
+                            || !chunk.getBlockState(spawn.below()).isCollisionShapeFullBlock(chunk, spawn.below())
+                            || !chunk.getBlockState(spawn).isAir() || !chunk.getBlockState(spawn.above()).isAir())
+                        throw new IllegalStateException("Invalid persisted cluster spawn " + spawn);
+                    SkyforgeAutomatedAcceptanceHarness.record(Map.of("hubDrySpawn", spawn.toShortString()));
+                }
             }
             completePersistedReopenAcceptance(event.getServer().overworld());
             return;
@@ -668,6 +707,10 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 throw new IllegalStateException("Incomplete alpha cluster biome presentation");
             }
             verifySatellites(event.getServer().overworld());
+            if (SkyforgeClusterSummits.hub()) {
+                selectHubSpawn(event.getServer().overworld());
+                if (!hubSpawnReady) throw new IllegalStateException("No dry cluster anchor spawn");
+            }
         }
         int exteriorNonAirBlocks = countExteriorWitnessNonAirBlocks(event.getServer().overworld());
         if (exteriorNonAirBlocks != 0) {
@@ -1040,7 +1083,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             groundByChunk.forEach((key, ground) -> overlap.sample(surveyed.get(key), ground.comparison));
             SkyforgeAutomatedAcceptanceHarness.record(overlap.report(label + "Hydro"));
             if (SkyforgeClusterLandscape.transfers(owner)) {
-                var fidelity = new SkyforgeClusterLandscape();
+                var fidelity = new SkyforgeClusterLandscape(owner.groupOrdinal());
                 groundByChunk.forEach((key, ground) -> fidelity.sample(surveyed.get(key), ground.comparison));
                 SkyforgeAutomatedAcceptanceHarness.record(fidelity.evidence(label));
                 if (SkyforgeClusterSummits.enabled())
@@ -1157,7 +1200,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     .toList();
             List<ProviderBiomePreflightPoint> points = new ArrayList<>();
             var members = alphaClusterReview() ? SkyforgeNeoForge1211DevRuntime.catalog().volumes() : volumes;
-            var biomes = SkyforgeClusterSummits.enabled() ? List.of(Biomes.TAIGA, Biomes.TAIGA, Biomes.TAIGA)
+            var biomes = SkyforgeClusterSummits.hub() ? List.of(Biomes.BIRCH_FOREST, Biomes.MEADOW, Biomes.TAIGA)
+                    : SkyforgeClusterSummits.enabled() ? List.of(Biomes.TAIGA, Biomes.TAIGA, Biomes.TAIGA)
                     : List.of(Biomes.PLAINS, Biomes.TAIGA, Biomes.BIRCH_FOREST);
             for (int i = 2; i < members.size(); i++) satellites.add(new Satellite(members.get(i), biomes.get(i - 2)));
             for (SkyIslandWorldVolume volume : members) {

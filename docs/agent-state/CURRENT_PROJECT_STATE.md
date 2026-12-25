@@ -1,5 +1,12 @@
 # Skyforge current project state
 
+## Natural cluster
+
+Following owner review of #1596, exercise the native landscapes in one
+five-member hub with independent water levels. Keep the lineup as a control.
+Visual review of spacing and regional coherence is pending. Biome refinement,
+integrated caves and province-scale generation remain open.
+
 ## Native river habitat and generation cost
 
 The owner accepted the three distinct landscapes in #1595. Preserve those

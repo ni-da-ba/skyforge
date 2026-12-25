@@ -11,11 +11,13 @@ reopen_task_log="sf-imp-0054-modded-biome-reopen-task.log"
 server_pid=""
 export ORG_GRADLE_PROJECT_sfFiveLandscapes=false
 export ORG_GRADLE_PROJECT_sfSummitScale=false
+export ORG_GRADLE_PROJECT_sfNaturalCluster=false
 case "${SF_BIOME_FIXTURE:-paired}" in
   paired) export ORG_GRADLE_PROJECT_sfAlphaCluster=false ;;
   cluster) export ORG_GRADLE_PROJECT_sfAlphaCluster=true ;;
   landscapes) export ORG_GRADLE_PROJECT_sfAlphaCluster=true ORG_GRADLE_PROJECT_sfFiveLandscapes=true ;;
   summits) export ORG_GRADLE_PROJECT_sfAlphaCluster=true ORG_GRADLE_PROJECT_sfFiveLandscapes=true ORG_GRADLE_PROJECT_sfSummitScale=true ;;
+  hub) export ORG_GRADLE_PROJECT_sfAlphaCluster=true ORG_GRADLE_PROJECT_sfFiveLandscapes=true ORG_GRADLE_PROJECT_sfSummitScale=true ORG_GRADLE_PROJECT_sfNaturalCluster=true ;;
   *) echo "Unknown biome fixture" >&2; exit 2 ;;
 esac
 
@@ -99,7 +101,28 @@ verify_server_result() {
   grep -Eq '^lithostitchedLoaded=true$' "$result"
   grep -Fq 'tectonicConfigVerified=true' "$result"
   grep -Fq 'selectedUpperBiome=biomesoplenty\:rocky_shrubland' "$result"
-  if [[ "$ORG_GRADLE_PROJECT_sfSummitScale" == true ]]; then
+  if [[ "$ORG_GRADLE_PROJECT_sfNaturalCluster" == true ]]; then
+    grep -Eq '^hubDrySpawn=' "$result"
+    for island in forest shrubland member2 member3 member4; do
+      grep -Eq "^${island}SurfaceBiomeMatches=[1-9][0-9]*$" "$result"
+      grep -Fxq "${island}SurfaceBiomeMismatches=0" "$result"
+    done
+    for i in 0 1 2 3 4; do
+      grep -Eq "^member${i}Water=[1-9][0-9]*$" "$result"
+      if [[ "$result" == "$server_result" ]]; then
+        grep -Eq "^member${i}Core=[1-9][0-9]*$" "$result"
+        local wet
+        wet=$(sed -n "s/^member${i}CoreWet=//p" "$result")
+        [[ "$wet" =~ ^[0-9]+$ ]] || return 1
+        grep -Fxq "member${i}FullDepth=$wet" "$result"
+      fi
+    done
+    grep -Eq '^member1FishCells=[1-9][0-9]*$' "$result"
+    if [[ "$result" == "$server_result" ]]; then
+      test "$(grep -E '^member[0-4]WaterY=[0-9]+$' "$result" | cut -d= -f2 | sort -u | wc -l)" -ge 3
+      test "$(grep -E '^member[0-4]SourceCenterHash=-?[0-9]+$' "$result" | cut -d= -f2 | sort -u | wc -l)" -eq 5
+    fi
+  elif [[ "$ORG_GRADLE_PROJECT_sfSummitScale" == true ]]; then
     for island in forest shrubland member2 member3 member4; do
       grep -Eq "^${island}SurfaceBiomeMatches=[1-9][0-9]*$" "$result"
       grep -Fxq "${island}SurfaceBiomeMismatches=0" "$result"
@@ -405,6 +428,7 @@ stable_fields='^(protectedTrunkCells|lowerIslandVolume|upperIslandVolume|forestS
 stable_fields="$stable_fields|^member[0-4](Digest|Logs|Biome|Height|Chunks|Water|WaterDigest|Anchor|Bed[A-Za-z]+|StreamCells|Feeder[A-Za-z]+|Valley[A-Za-z]+)="
 stable_fields="$stable_fields|^spineCascade[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Fish(Cells|Witness)="
+stable_fields="$stable_fields|^hubDrySpawn="
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)
 grep -Eq '^generationReapplied=false$' "$reopen_result"

@@ -23,8 +23,7 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 @EventBusSubscriber(modid = SkyforgeNeoForge1211Mod.MOD_ID)
 final class SkyforgeClusterRiverHabitat {
     static boolean eligible(ServerLevel level, BlockPos pos) {
-        int depth = SkyforgeClusterSummits.WATER - pos.getY();
-        return depth >= 1 && depth <= 13 && SkyforgeClusterSummits.enabled()
+        return SkyforgeClusterSummits.enabled()
                 && SkyforgeClusterLake.enabled(level) && level.getServer().isSameThread()
                 && level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null
                 && SkyforgeClusterLake.data(level).riverHabitat(pos)
