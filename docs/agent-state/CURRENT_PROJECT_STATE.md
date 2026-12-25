@@ -1,8 +1,8 @@
 # Skyforge current project state
 
-Owner accepted the #1597 starter cluster and found convincing individual chambers
-at c8a8b41bc. Next on the stacked alpha branch is native cave continuity into
-daylight. Resource gameplay, full networks and server readiness remain open.
+Owner accepted the #1597 starter cluster and the shrubland daylight opening
+at 732fe605e. Next on the stacked alpha branch is post-surface provider rock
+transfer around those caves. Underground features and survival balance remain open.
 
 ## Natural cluster
 

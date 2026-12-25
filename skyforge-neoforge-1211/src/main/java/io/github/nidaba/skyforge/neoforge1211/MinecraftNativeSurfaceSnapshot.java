@@ -609,6 +609,8 @@ final class MinecraftNativeSurfaceSnapshot {
             generator.buildSurface(level, structureManager, randomState, providerChunk);
         }
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.buildSurface", stageStart);
+        // Noise supplies the accepted cavities. Surface rules can still replace the host rock.
+        if (remote && sample != null) sample.geology = SkyforgeClusterGeology.capture(providerChunk, sample);
         stageStart = SkyforgeRuntimePerformanceMetrics.start();
         MinecraftNativeSurfaceSnapshot captured = capture(
                 providerChunk,
