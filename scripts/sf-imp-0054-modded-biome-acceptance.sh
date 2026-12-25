@@ -117,6 +117,8 @@ verify_server_result() {
              END {exit !(large && many)}' "$result"
     test "$(grep -Ec '^member[0-4]GeologyHash=[0-9]+$' "$result")" -eq 5
     test "$(grep -Ec '^member[0-4]VolumeHash=[0-9]+$' "$result")" -eq 5
+    test "$(grep -Ec '^member[0-4]VolumeCoal=[1-9][0-9]*$' "$result")" -eq 5
+    grep -Eq '^member[0-4]VolumeDeepOres=[1-9][0-9]*$' "$result"
     awk -F= '/^member[0-4]VolumeMinerals=/ {volume+=$2}
              /^member[0-4]GeologyMinerals=/ {shell+=$2}
              END {exit (volume <= shell || volume <= 5)}' "$result"

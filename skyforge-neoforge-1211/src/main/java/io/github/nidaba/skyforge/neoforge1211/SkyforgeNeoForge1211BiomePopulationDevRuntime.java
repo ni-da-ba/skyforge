@@ -582,6 +582,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     };
                     var plan = SkyforgeNativeSurfacePopulationPlan.surfaceEcology(s.volume.id(), resolver,
                             MAXIMUM_ATTACHMENT_DEPTH);
+                    SkyforgeClusterOres.populate(level, plan, pos);
                     var result = surfaceEcologyCoordinator.populate(level, level.getChunkSource().getGenerator(), plan, pos);
                     if (result.phases().isEmpty() || !result.phases().get(0).nativeResult().biomeKey().equals(s.biome)) {
                         throw new IllegalStateException("Missing " + s.label + " ecology at " + pos);
@@ -1519,6 +1520,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         var sample = surface.orElseThrow();
         var plan = SkyforgeNativeSurfacePopulationPlan.surfaceEcology(
                 volumeId, resolver, MAXIMUM_ATTACHMENT_DEPTH);
+        SkyforgeClusterOres.populate(level, plan, chunkPos);
         var population = surfaceEcologyCoordinator.populate(level, generator, plan, chunkPos);
         if (!population.terrainPresent() || population.phases().isEmpty()) {
             throw new IllegalStateException("SF-IMP-0054 surface-ecology coordinator did not process "

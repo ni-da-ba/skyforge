@@ -5,8 +5,9 @@ provider rock and naturally present iron or copper vein material. The hub
 memberNVolumeWitness identifies a mineral block, potentially buried in solid
 rock. Use spectator mode before visiting it. For cave exposures inspect
 memberNGeologyDeepAt or memberNGeologyOreAt when present in the hub result.
-These are adjacent air cells for spectator inspection. No placed ore features
-run in this pass. Earlier worlds keep their existing blocks.
+These are adjacent air cells for spectator inspection. The ore pass runs
+registered vanilla OreFeature entries in eligible interior hosts. Inspect
+stone and deepslate variants on a fresh save. Earlier chunks are not retrofitted.
 
 The owner accepted the #1597 starter cluster. For the next natural cluster
 review use a fresh world. After vegetation appears on the island, enter

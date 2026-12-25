@@ -11,6 +11,13 @@ import net.minecraft.world.level.ChunkPos;
 final class SkyforgeClusterGround {
     SkyforgeSurfaceComparison comparison;
     SkyforgeClusterGeology.Hosts geology;
+    boolean oresFinished;
+
+    boolean oreHost(SkyIslandWorldVolumeId expected, BlockPos p) {
+        if (geology == null || !owns(expected, p)) return false;
+        int i = (p.getY() - minimumY) * 256 + (p.getZ() & 15) * 16 + (p.getX() & 15);
+        return geology.oreHosts().get(i);
+    }
 
     boolean wasStone(BlockPos p, net.minecraft.world.level.block.state.BlockState state) {
         if (geology == null || p.getY() < minimumY) return state.is(net.minecraft.world.level.block.Blocks.STONE);

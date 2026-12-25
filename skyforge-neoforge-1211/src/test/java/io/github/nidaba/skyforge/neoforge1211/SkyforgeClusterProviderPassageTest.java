@@ -10,6 +10,17 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterProviderPassageTest {
     @Test
+    void fallbackTracksSourceElevationAcrossIslandAltitudes() {
+        int mixed = 0;
+        for (int x = -32; x < 32; x++) {
+            assertTrue(SkyforgeClusterGeology.deepFallback(0, x, -16));
+            assertTrue(!SkyforgeClusterGeology.deepFallback(8, x, -16));
+            if (SkyforgeClusterGeology.deepFallback(4, x, -16)) mixed++;
+        }
+        assertTrue(mixed > 0 && mixed < 64);
+    }
+
+    @Test
     void transferOnlyReplacesInteriorHostsAndKeepsOriginalCaveEligibility() {
         var chunk = MinecraftTestChunkFactory.protoChunk(new ChunkPos(-1, 0));
         var blocks = net.minecraft.world.level.block.Blocks.COPPER_ORE;

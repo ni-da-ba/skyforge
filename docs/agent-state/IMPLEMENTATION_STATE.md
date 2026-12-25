@@ -1,5 +1,10 @@
 # Skyforge Implementation lane state
 
+SF-IMP-1526 — after the #1601 cave review, run vanilla registered ore features
+on eligible fresh hub hosts before vegetation. Retain the established frame
+outside the hub. Check all five masks, water, mineral hashes and coal in every
+member, plus deep ore presence across the cluster. No Create or custom features.
+
 SF-IMP-1526 — retain dry provider components across each loaded island footprint.
 Remove the four-system and 16,384-cell limits. A 32-cell floor removes isolated
 noise. Accessibility is a review measurement except for the accepted shrubland
