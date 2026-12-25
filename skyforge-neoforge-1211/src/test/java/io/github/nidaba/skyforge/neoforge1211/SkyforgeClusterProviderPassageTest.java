@@ -69,8 +69,25 @@ final class SkyforgeClusterProviderPassageTest {
         SkyforgeClusterProviderPassage.collect(sample, new ChunkPos(-2, -1), 255, 90, p -> true, out);
         assertEquals(java.util.Set.of(new BlockPos(-17, 91, -1), new BlockPos(-17, 92, -1),
                 new BlockPos(-17, 93, -1)), out);
-        assertTrue(SkyforgeClusterHubCaves.inWindow(new ChunkPos(-4, -4), -1, -1));
-        assertTrue(!SkyforgeClusterHubCaves.inWindow(new ChunkPos(4, 4), -1, -1));
+    }
+
+    @Test
+    void shaftsAndNarrowConnectionsSurviveWithoutWalkableFloorsOrSystemQuota() {
+        var networks = new SkyforgeClusterHubCaves.Networks();
+        for (int x = 0; x < 12; x += 2) {
+            var shaft = new LinkedHashSet<BlockPos>();
+            for (int y = 0; y < 50; y++) shaft.add(new BlockPos(x, y, 0));
+            networks.consider(shaft);
+        }
+        networks.consider(java.util.Set.of(new BlockPos(20, 0, 0)));
+        assertEquals(300, networks.select().size());
+        assertEquals(6, SkyforgeClusterHubCaves.systems(networks.select()));
+        var sample = new SkyforgeClusterProviderCaveSurvey.Sample(new ChunkPos(0, 0), 0);
+        sample.visit(1, 2, false, false, false);
+        sample.visit(1, 1, true, false, false);
+        sample.visit(1, 0, false, false, false);
+        SkyforgeClusterProviderPassage.collectVolume(sample, sample.pos, 1, 0, p -> true, networks.select());
+        assertEquals(5, SkyforgeClusterHubCaves.systems(networks.select()));
     }
 
     @Test

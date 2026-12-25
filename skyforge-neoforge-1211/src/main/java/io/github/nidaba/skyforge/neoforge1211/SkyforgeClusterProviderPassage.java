@@ -88,11 +88,22 @@ final class SkyforgeClusterProviderPassage {
 
     static void collect(SkyforgeClusterProviderCaveSurvey.Sample sample, ChunkPos destination, int i, int shift,
             Predicate<BlockPos> allowed, Set<BlockPos> out) {
+        collectRuns(sample, destination, i, shift, allowed, out, false);
+    }
+
+    static void collectVolume(SkyforgeClusterProviderCaveSurvey.Sample sample, ChunkPos destination, int i, int shift,
+            Predicate<BlockPos> allowed, Set<BlockPos> out) {
+        collectRuns(sample, destination, i, shift, allowed, out, true);
+    }
+
+    private static void collectRuns(SkyforgeClusterProviderCaveSurvey.Sample sample, ChunkPos destination, int i,
+            int shift, Predicate<BlockPos> allowed, Set<BlockPos> out, boolean narrow) {
         for (int k = i; k < sample.dry.length(); k += 256) {
             if (!sample.dry.get(k)) continue;
             int first = k;
             while (sample.dry.get(k + 256)) k += 256;
-            if (first == k || first < 256 || !sample.rock.get(first - 256) || !sample.rock.get(k + 256)) continue;
+            if ((!narrow && first == k) || first < 256 || !sample.rock.get(first - 256)
+                    || !sample.rock.get(k + 256)) continue;
             var base = new BlockPos(destination.getMinBlockX() + (i & 15), sample.bottom + (first >> 8) + shift,
                     destination.getMinBlockZ() + (i >> 4));
             int height = 1 + ((k - first) >> 8);

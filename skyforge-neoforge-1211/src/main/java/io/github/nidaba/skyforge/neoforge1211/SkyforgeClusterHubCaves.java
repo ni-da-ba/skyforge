@@ -16,10 +16,7 @@ import net.minecraft.world.level.block.FallingBlock;
 
 /** Fresh hub members only. A single rigid translation keeps native vertical runs intact. */
 final class SkyforgeClusterHubCaves {
-    private static final int WIDTH = 10;
-    private static final int MEMBER_LIMIT = 16384;
-    private static final int EXTENSION_LIMIT = 8192;
-    private static final int MAX_SYSTEMS = 4;
+    private static final int MIN_COMPONENT = 32;
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     private final Map<String, Search> searches = new HashMap<>();
     private final Map<String, Set<BlockPos>> passages = new HashMap<>();
@@ -38,11 +35,6 @@ final class SkyforgeClusterHubCaves {
         if (!exterior.isEmpty()) protectedCells.addAll(air);
     }
 
-    static boolean inWindow(ChunkPos pos, int x, int z) {
-        int dx = pos.x - (x >> 4), dz = pos.z - (z >> 4);
-        return dx >= -WIDTH / 2 && dx < WIDTH / 2 && dz >= -WIDTH / 2 && dz < WIDTH / 2;
-    }
-
     // No tickets or retained level/chunk references. A missing fresh sample
     // on reopen never authorizes excavation in an existing save.
     void begin(String label, SkyIslandWorldVolume volume) {
@@ -52,7 +44,10 @@ final class SkyforgeClusterHubCaves {
     boolean ready(ServerLevel level, SkyforgeClusterLake lake, String label, Set<Long> keys) {
         var search = searches.get(label);
         if (search == null) return true;
-        if (search.footprint == null) search.footprint = Set.copyOf(keys);
+        if (search.footprint == null) {
+            search.footprint = Set.copyOf(keys);
+            search.chunks = keys.stream().mapToLong(Long::longValue).sorted().toArray();
+        }
         if (!search.advance(level, lake)) return false;
         searches.remove(label);
         if (SkyforgeAutomatedAcceptanceHarness.serverMode())
@@ -64,46 +59,24 @@ final class SkyforgeClusterHubCaves {
         return true;
     }
 
-    // Rank entire connected components before spending the island budget.
-    // Keep smaller native neighbours without requiring artificial links between them.
+    // Keep whole dry components, including vertical shafts and sealed chambers.
+    // Only remove tiny disconnected noise pockets. No floor or walk requirement.
     static final class Networks {
-        private record SystemPatch(Set<BlockPos> air, SkyforgeClusterCaveRoute route) {}
-        private final java.util.List<SystemPatch> ranked = new java.util.ArrayList<>();
+        private final Set<BlockPos> selected = new LinkedHashSet<>();
 
         void consider(Set<BlockPos> patch) {
-            if (patch.size() < 96) return;
-            var route = SkyforgeClusterCaveRoute.best(patch);
-            if (route.span() < 12 || route.floorCells() < 24) return;
-            int i = 0;
-            while (i < ranked.size() && !route.betterThan(ranked.get(i).route())) i++;
-            ranked.add(i, new SystemPatch(patch, route));
+            if (patch.size() >= MIN_COMPONENT) selected.addAll(patch);
         }
 
-        Set<BlockPos> select() {
-            var selected = new LinkedHashSet<BlockPos>();
-            int count = 0;
-            for (var patch : ranked) {
-                if (selected.isEmpty() && patch.air().size() > MEMBER_LIMIT) {
-                    var frontier = new LinkedHashSet<BlockPos>();
-                    frontier.add(patch.route().start());
-                    frontier.addAll(patch.air());
-                    var bounded = SkyforgeClusterProviderPassage.take(frontier, MEMBER_LIMIT);
-                    var route = SkyforgeClusterCaveRoute.best(bounded);
-                    if (route.span() >= 12 && route.floorCells() >= 24) return bounded;
-                    continue;
-                }
-                if (patch.air().size() + selected.size() > MEMBER_LIMIT) continue;
-                selected.addAll(patch.air());
-                if (++count == MAX_SYSTEMS) break;
-            }
-            return selected;
-        }
+        Set<BlockPos> select() { return selected; }
     }
+
 
     private static final class Search {
         private final SkyIslandWorldVolume volume;
         private Set<Long> footprint;
-        private final int x0, z0, water;
+        private long[] chunks;
+        private final int water;
         private final Set<BlockPos> remaining = new LinkedHashSet<>();
         private Set<BlockPos> best = Set.of();
         private final Networks networks = new Networks();
@@ -115,8 +88,6 @@ final class SkyforgeClusterHubCaves {
         Search(SkyIslandWorldVolume volume) {
             this.volume = volume;
             int ordinal = volume.id().groupOrdinal();
-            x0 = (SkyforgeClusterSummits.centerX(ordinal) >> 4) - WIDTH / 2;
-            z0 = (SkyforgeClusterSummits.centerZ(ordinal) >> 4) - WIDTH / 2;
             water = SkyforgeClusterSummits.water(ordinal);
         }
 
@@ -150,7 +121,7 @@ final class SkyforgeClusterHubCaves {
         private boolean terrain(ServerLevel level, SkyforgeClusterLake lake, BlockPos p) {
             if (!solid(level, lake, p)) return false;
             var state = level.getBlockState(p);
-            return SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(p)).orElseThrow().wasStone(p, state)
+            return SkyforgeClusterGeology.host(state)
                     || state.is(Blocks.DIRT) || state.is(Blocks.GRASS_BLOCK)
                     || state.is(Blocks.COARSE_DIRT) || state.is(Blocks.ANDESITE);
         }
@@ -172,7 +143,7 @@ final class SkyforgeClusterHubCaves {
                     if (approach.remove(q)) queue.add(q);
                 }
             }
-            if (fringe.isEmpty() || fringe.size() > EXTENSION_LIMIT) return;
+            if (fringe.isEmpty()) return;
             var combined = new LinkedHashSet<>(best);
             combined.addAll(fringe);
             var exposed = new HashSet<BlockPos>();
@@ -190,25 +161,22 @@ final class SkyforgeClusterHubCaves {
 
         boolean advance(ServerLevel level, SkyforgeClusterLake lake) {
             // Don't let a transient unload truncate a component or its shell.
-            for (int x = x0 - 1; x <= x0 + WIDTH; x++) {
-                for (int z = z0 - 1; z <= z0 + WIDTH; z++) {
-                    if (footprint.contains(ChunkPos.asLong(x, z))
-                            && level.getChunkSource().getChunkNow(x, z) == null) {
-                        if (SkyforgeAutomatedAcceptanceHarness.serverMode() && ++waits == 200)
-                            throw new IllegalStateException("Missing cave proof chunk " + x + "," + z);
-                        return false;
-                    }
+            for (long key : chunks) {
+                if (level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key)) == null) {
+                    if (SkyforgeAutomatedAcceptanceHarness.serverMode() && ++waits == 200)
+                        throw new IllegalStateException("Missing cave proof chunk " + new ChunkPos(key));
+                    return false;
                 }
             }
             long started = System.nanoTime();
             var checked = new HashMap<BlockPos, Boolean>();
             var edge = new HashMap<BlockPos, Boolean>();
             do {
-                if (column < WIDTH * WIDTH * 256) {
+                if (column < chunks.length * 256) {
                     int index = column >> 8;
-                    var pos = new ChunkPos(x0 + index % WIDTH, z0 + index / WIDTH);
+                    var pos = new ChunkPos(chunks[index]);
                     var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(pos).orElse(null);
-                    if (!footprint.contains(pos.toLong()) || ground == null || ground.caveSample == null) {
+                    if (ground == null || ground.caveSample == null) {
                         column = (index + 1) * 256;
                         continue;
                     }
@@ -228,9 +196,9 @@ final class SkyforgeClusterHubCaves {
                                             k -> solid(level, lake, k) || daylight(level, lake, k))))), approach);
                             for (int y = free; y < free + 12; y++) approach.remove(new BlockPos(x, y, z));
                         }
-                        SkyforgeClusterProviderPassage.collect(ground.caveSample, pos, column & 255,
+                        SkyforgeClusterProviderPassage.collectVolume(ground.caveSample, pos, i,
                                 water - ground.sourceWater, p -> ground.owns(volume.id(), p)
-                                        && ground.wasStone(p, chunk.getBlockState(p))
+                                        && SkyforgeClusterGeology.host(chunk.getBlockState(p))
                                         && SkyforgeClusterCave.buffered(p, q ->
                                                 checked.computeIfAbsent(q, key -> solid(level, lake, key))), remaining);
                     }
@@ -282,8 +250,8 @@ final class SkyforgeClusterHubCaves {
     void restore(CompoundTag tag, String label, SkyIslandWorldVolume volume, Set<Long> water) {
         long[] keys = tag.getLongArray(label + "NativePassage");
         if (keys.length == 0) return;
-        if (!SkyforgeClusterSummits.hub() || keys.length > MEMBER_LIMIT + EXTENSION_LIMIT)
-            throw new IllegalStateException("Invalid native passage size");
+        if (!SkyforgeClusterSummits.hub())
+            throw new IllegalStateException("Native passages outside cluster");
         var air = new HashSet<BlockPos>();
         for (long key : keys) {
             var p = BlockPos.of(key);
@@ -302,14 +270,27 @@ final class SkyforgeClusterHubCaves {
     }
 
     static int systems(Set<BlockPos> air) {
+        return topology(air, null);
+    }
+
+    private static int topology(Set<BlockPos> air, String prefix) {
         var remaining = new LinkedHashSet<>(air);
-        int count = 0;
+        int count = 0, largest = 0, vertical = 0;
         while (!remaining.isEmpty()) {
-            var patch = SkyforgeClusterProviderPassage.take(remaining, MEMBER_LIMIT + EXTENSION_LIMIT);
-            var route = SkyforgeClusterCaveRoute.best(patch);
-            if (++count > MAX_SYSTEMS || route.span() < 12 || route.floorCells() < 24)
+            var patch = SkyforgeClusterProviderPassage.take(remaining, Integer.MAX_VALUE);
+            count++;
+            largest = Math.max(largest, patch.size());
+            int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
+            for (var p : patch) {
+                low = Math.min(low, p.getY());
+                high = Math.max(high, p.getY());
+            }
+            vertical = Math.max(vertical, high - low + 1);
+            if (patch.size() < MIN_COMPONENT)
                 throw new IllegalStateException("Invalid native passage network");
         }
+        if (prefix != null) SkyforgeAutomatedAcceptanceHarness.record(Map.of(
+                prefix + "Largest", largest, prefix + "Vertical", vertical));
         return count;
     }
 
@@ -328,7 +309,6 @@ final class SkyforgeClusterHubCaves {
         }
         SkyforgeClusterGeology.verify(level, label, air);
         var route = SkyforgeClusterCaveRoute.best(air);
-        if (route.span() < 12 || route.floorCells() < 24) throw new IllegalStateException("Lost native floor route");
         String prefix = label + "Passage";
         var exposed = new HashSet<BlockPos>();
         for (var p : air) if (sky.contains(p.above())) {
@@ -337,11 +317,23 @@ final class SkyforgeClusterHubCaves {
             if (foot.getY() < p.getY()) exposed.add(foot);
         }
         var entry = SkyforgeClusterDaylight.find(air, exposed);
+        if (label.equals("member1")) {
+            var mouth = new BlockPos(-410, 276, 108);
+            int steps = SkyforgeClusterCaveRoute.distance(air, mouth, new BlockPos(-412, 285, 114));
+            if (!exposed.contains(mouth) || steps < 1) throw new IllegalStateException("Lost reviewed entrance");
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "ReviewedWalk", steps));
+        }
         if (entry != null) SkyforgeAutomatedAcceptanceHarness.record(Map.of(
                 prefix + "Mouth", entry.mouth().toShortString(),
                 prefix + "Inside", entry.inside().toShortString(), prefix + "EntryWalk", entry.steps()));
+        if (route.start() == null) {
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "Cells", air.size(),
+                    prefix + "Systems", topology(air, prefix), prefix + "Hash",
+                    java.util.Arrays.hashCode(air.stream().mapToLong(BlockPos::asLong).sorted().toArray())));
+            return;
+        }
         SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "Cells", air.size(),
-                prefix + "Systems", systems(air),
+                prefix + "Systems", topology(air, prefix),
                 prefix + "Walk", SkyforgeClusterCaveRoute.distance(air, route.start(), route.end()),
                 prefix + "Start", route.start().toShortString(), prefix + "End", route.end().toShortString(),
                 prefix + "Span", route.span(), prefix + "Floors", route.floorCells(),

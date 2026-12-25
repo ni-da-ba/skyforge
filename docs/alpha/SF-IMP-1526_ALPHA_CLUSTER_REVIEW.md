@@ -12,9 +12,9 @@ The owner accepted the #1597 starter cluster. For the next natural cluster
 review use a fresh world. After vegetation appears on the island, enter
 spectator mode, enable night vision and teleport to its memberNPassageStart
 from the hub server result. Inspect the floor route to memberNPassageEnd,
-dry shell, abrupt cuts and relationship to the terrain above. This retains
-up to four dry systems per eligible island, with a shared 16,384-cell cap.
-The prior 768-cell single pocket was too small for meaningful review.
+dry shell, abrupt cuts and relationship to the terrain above. The full
+footprint pass retains dry components of at least 32 cells even without a
+walkable floor. Short shafts and inaccessible chambers are expected.
 The daylight pass allows extra connected provider cells near dry slopes.
 Inspect memberNPassageMouth from above and follow the floor toward
 memberNPassageInside. Check for sheer cutoffs, water and suspended vegetation.

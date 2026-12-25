@@ -584,16 +584,7 @@ final class MinecraftNativeSurfaceSnapshot {
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.fillFromNoise", stageStart);
         var sample = remote ? null : SkyforgeClusterProviderCaveSurvey.observe(providerChunk, generator);
         if (SkyforgeClusterSummits.hub()) {
-            // The survey is cached per RandomState before any remote chunk is built.
-            var selection = SkyforgeClusterSummits.select(randomState, generator.getSeaLevel() - 1,
-                    (x, z) -> generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, randomState) - 1);
-            for (int i = 0; i < 5; i++) {
-                var site = selection.site(i);
-                if (SkyforgeClusterHubCaves.inWindow(chunkPos, site.x(), site.z())) {
-                    sample = SkyforgeClusterProviderCaveSurvey.capture(providerChunk, generator);
-                    break;
-                }
-            }
+            sample = SkyforgeClusterProviderCaveSurvey.capture(providerChunk, generator);
         }
         var tile = Boolean.getBoolean(SkyforgeNeoForge1211DevRuntime.ALPHA_CLUSTER_REVIEW_PROPERTY)
                 ? captureProviderSurfaceHeights(providerChunk) : new int[SAMPLE_COUNT];

@@ -45,6 +45,10 @@ final class SkyforgeClusterGeology {
     }
 
     static boolean mineral(Block b) { return code(b) >= MINERAL; }
+    static boolean host(BlockState state) {
+        int id = code(state.getBlock());
+        return id > 0 && id < MINERAL;
+    }
 
     static SkyforgeClusterGeology capture(ProtoChunk chunk, int minY, int depth) {
         int low = Math.max(minY, chunk.getMinBuildHeight());

@@ -1,5 +1,11 @@
 # Skyforge Implementation lane state
 
+SF-IMP-1526 — retain dry provider components across each loaded island footprint.
+Remove the four-system and 16,384-cell limits. A 32-cell floor removes isolated
+noise. Accessibility is a review measurement except for the accepted shrubland
+route. Check larger connected systems, dry containment, persisted masks and geology.
+Carving still follows water resolution and precedes vegetation.
+
 SF-IMP-1526 — expand #1599 from a cave shell to the natural cluster's authored
 shallow interior and deep mass. Preserve the projected mantle, original cave host
 roles and physical admission. Check initial writes and compare mineral positions
