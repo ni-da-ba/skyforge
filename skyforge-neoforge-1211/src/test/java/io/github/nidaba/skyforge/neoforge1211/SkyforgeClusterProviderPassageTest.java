@@ -10,6 +10,15 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterProviderPassageTest {
     @Test
+    void geologyUsesTheSameTranslationAsNegativeSourceCaveLayers() {
+        int shift = 170 - 62;
+        assertEquals(255, SkyforgeClusterGeology.index(-17, 44, -1, shift, -64, 384 * 256));
+        assertEquals(64 * 256, SkyforgeClusterGeology.index(-16, 108, 0, shift, -64, 384 * 256));
+        assertEquals(-1, SkyforgeClusterGeology.index(0, 43, 0, shift, -64, 384 * 256));
+        assertEquals(-1, SkyforgeClusterGeology.index(0, 428, 0, shift, -64, 384 * 256));
+    }
+
+    @Test
     void daylightRequiresARealWalkBelowCover() {
         var tunnel = new LinkedHashSet<BlockPos>();
         for (int x = 0; x <= 32; x++) {

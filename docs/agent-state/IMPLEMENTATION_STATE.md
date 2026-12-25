@@ -1,5 +1,11 @@
 # Skyforge Implementation lane state
 
+SF-IMP-1526 — owner accepted the 732fe605e entrance. Preserve the five passage
+masks, mouth, beds and water. Test direct post-surface rock transfer in the
+existing three-block cave shell, using the same translation as the dry runs.
+Require real changes on write and stable shell fingerprints on reopen.
+Placed ore features and island-wide geological replacement remain separate.
+
 SF-IMP-1526 — owner saw convincing chambers at c8a8b41bc, with exploration
 and resources still limited. Test natural daylight intersections of the same
 provider runs with dry slopes. Require a reversible floor route below cover

@@ -103,6 +103,18 @@ verify_server_result() {
   grep -Fq 'selectedUpperBiome=biomesoplenty\:rocky_shrubland' "$result"
   if [[ "$ORG_GRADLE_PROJECT_sfNaturalCluster" == true ]]; then
     grep -Eq '^hubDrySpawn=' "$result"
+    # Preserve the approved entrance and all five cave masks while testing rock transfer.
+    grep -Fxq 'member1PassageMouth=-410, 276, 108' "$result"
+    grep -Fxq 'member1PassageEntryWalk=14' "$result"
+    grep -Fxq 'member0PassageHash=-906336462' "$result"
+    grep -Fxq 'member1PassageHash=2025647177' "$result"
+    grep -Fxq 'member2PassageHash=-1968198527' "$result"
+    grep -Fxq 'member3PassageHash=-1896362464' "$result"
+    grep -Fxq 'member4PassageHash=227473147' "$result"
+    test "$(grep -Ec '^member[0-4]GeologyHash=[0-9]+$' "$result")" -eq 5
+    if [[ "$result" == "$server_result" ]]; then
+      grep -Eq '^member[0-4]SourceChanges=[1-9][0-9]*$' "$result"
+    fi
     grep -Eq '^member[0-4]PassageEntryWalk=[1-9][0-9]+$' "$result"
     # Preserve the five accepted #1597 water masks, beds and central terrain profiles.
     # At least two islands must exceed the old single-pocket scale in both size and walking distance.
@@ -452,6 +464,7 @@ stable_fields="$stable_fields|^member[0-4](Digest|Logs|Biome|Height|Chunks|Water
 stable_fields="$stable_fields|^spineCascade[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Fish(Cells|Witness)="
 stable_fields="$stable_fields|^hubDrySpawn="
+stable_fields="$stable_fields|^member[0-4]Geology[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Passage[A-Za-z]+="
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)

@@ -1,5 +1,11 @@
 # SF-IMP-1526 Alpha Cluster Review
 
+For geology use a fresh natural cluster. The three-block shell may inherit
+provider rock and naturally present iron or copper vein material. Inspect
+memberNGeologyDeepAt or memberNGeologyOreAt when present in the hub result.
+These are adjacent air cells for spectator inspection. No placed ore features
+run in this pass. Earlier worlds keep their existing blocks.
+
 The owner accepted the #1597 starter cluster. For the next natural cluster
 review use a fresh world. After vegetation appears on the island, enter
 spectator mode, enable night vision and teleport to its memberNPassageStart
