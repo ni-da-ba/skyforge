@@ -10,6 +10,34 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterProviderPassageTest {
     @Test
+    void transferOnlyReplacesInteriorHostsAndKeepsOriginalCaveEligibility() {
+        var chunk = MinecraftTestChunkFactory.protoChunk(new ChunkPos(-1, 0));
+        var blocks = net.minecraft.world.level.block.Blocks.COPPER_ORE;
+        for (int x = -16; x < -11; x++)
+            chunk.setBlockState(new BlockPos(x, 64, 0), blocks.defaultBlockState(), false);
+        chunk.setBlockState(new BlockPos(-11, 64, 0),
+                net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), false);
+        var data = SkyforgeClusterGeology.capture(chunk, 64, 1);
+        var keys = new net.minecraft.resources.ResourceLocation[16 * 256];
+        java.util.Arrays.fill(keys, SkyforgeMinecraftBlockPalette.STONE);
+        keys[1] = SkyforgeMinecraftBlockPalette.DEEPSLATE;
+        keys[3] = SkyforgeMinecraftBlockPalette.AIR;
+        for (int y = 8; y < 16; y++) keys[y * 256 + 4] = SkyforgeMinecraftBlockPalette.AIR;
+        var terrain = new MinecraftChunkMaterialization(new ChunkPos(2, 0), 164, 16, keys, 1);
+        var interior = new java.util.BitSet();
+        interior.set(0, 6);
+        interior.clear(2);
+        var result = data.apply(terrain, interior, 100);
+        assertEquals(2, result.hosts().changes());
+        assertTrue(result.hosts().wasStone(0, blocks.defaultBlockState()));
+        assertTrue(!result.hosts().wasStone(1, blocks.defaultBlockState()));
+        for (int i = 0; i < 2; i++)
+            assertEquals("copper_ore", result.terrain().blockKeyAtLinearIndex(i).getPath());
+        for (int i = 2; i < keys.length; i++) assertEquals(keys[i], result.terrain().blockKeyAtLinearIndex(i));
+        assertEquals(SkyforgeMinecraftBlockPalette.STONE, terrain.blockKeyAtLinearIndex(0));
+    }
+
+    @Test
     void geologyUsesTheSameTranslationAsNegativeSourceCaveLayers() {
         int shift = 170 - 62;
         assertEquals(255, SkyforgeClusterGeology.index(-17, 44, -1, shift, -64, 384 * 256));

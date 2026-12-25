@@ -10,6 +10,13 @@ import net.minecraft.world.level.ChunkPos;
 /** Confirmed writes before decoration of a single-owner alpha review chunk. */
 final class SkyforgeClusterGround {
     SkyforgeSurfaceComparison comparison;
+    SkyforgeClusterGeology.Hosts geology;
+
+    boolean wasStone(BlockPos p, net.minecraft.world.level.block.state.BlockState state) {
+        if (geology == null || p.getY() < minimumY) return state.is(net.minecraft.world.level.block.Blocks.STONE);
+        int i = (p.getY() - minimumY) * 256 + (p.getZ() & 15) * 16 + (p.getX() & 15);
+        return geology.wasStone(i, state);
+    }
     final SkyforgeClusterProviderCaveSurvey.Sample caveSample;
     final int sourceWater;
     private final SkyIslandWorldVolumeId owner;

@@ -88,10 +88,12 @@ public final class SkyforgeNeoForge1211SurfaceStage {
         SkyforgeRuntimePerformanceMetrics.recordSample(
                 "terrain.realize.materializationVerticalSamples",
                 materializationRange.height());
+        var interior = binding.clusterGround() != null && SkyforgeClusterSummits.hub()
+                && nativeSurfaceSnapshot.map(s -> s.geology).isPresent() ? new java.util.BitSet() : null;
         MinecraftChunkMaterialization materialization = binding.adapter().materialize(
                 chunk.getPos(),
                 materializationRange.minimumY(),
-                materializationRange.height());
+                materializationRange.height(), interior);
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.realize.materialize", stageStart);
         Map<Long, SkyIslandWorldVolumeId> providerWriteClaims = Map.of();
         int[] referenceTops = binding.clusterGround() == null ? null : new int[256];
@@ -115,6 +117,14 @@ public final class SkyforgeNeoForge1211SurfaceStage {
             }
         }
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.realize.adaptSurface", stageStart);
+        SkyforgeClusterGeology.Transfer transfer = null;
+        if (interior != null) {
+            stageStart = SkyforgeRuntimePerformanceMetrics.start();
+            var snapshot = nativeSurfaceSnapshot.orElseThrow();
+            transfer = snapshot.geology.apply(materialization, interior, snapshot.geologyShift);
+            materialization = transfer.terrain();
+            SkyforgeRuntimePerformanceMetrics.recordSince("terrain.realize.geology", stageStart);
+        }
         stageStart = SkyforgeRuntimePerformanceMetrics.start();
         boolean exactAdmissionFastPath =
                 SkyforgePhysicalVolumeAdmissionStage.canUseExactDirectWriteFastPath(
@@ -151,6 +161,7 @@ public final class SkyforgeNeoForge1211SurfaceStage {
             var ground = new SkyforgeClusterGround(candidates.getFirst().id(), materialization, result, written,
                     nativeSurfaceSnapshot, referenceTops);
             ground.comparison = comparison;
+            if (transfer != null) ground.geology = transfer.confirm(chunk, written);
             binding.clusterGround().put(chunk.getPos().toLong(), ground);
         }
         applyHydrology(chunk, binding);

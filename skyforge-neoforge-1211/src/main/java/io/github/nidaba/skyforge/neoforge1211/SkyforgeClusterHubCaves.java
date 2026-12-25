@@ -57,7 +57,7 @@ final class SkyforgeClusterHubCaves {
         searches.remove(label);
         if (SkyforgeAutomatedAcceptanceHarness.serverMode())
             System.out.println("Native cave selection " + label + " cells=" + search.best.size());
-        if (!search.best.isEmpty() && search.commit(level, lake, label)) {
+        if (!search.best.isEmpty() && search.commit(level, lake)) {
             remember(label, search.best, search.exterior);
             lake.setDirty();
         }
@@ -111,7 +111,6 @@ final class SkyforgeClusterHubCaves {
         private final Set<BlockPos> approach = new LinkedHashSet<>();
         private int column;
         private int waits;
-        private int sampledMinerals;
 
         Search(SkyIslandWorldVolume volume) {
             this.volume = volume;
@@ -151,7 +150,8 @@ final class SkyforgeClusterHubCaves {
         private boolean terrain(ServerLevel level, SkyforgeClusterLake lake, BlockPos p) {
             if (!solid(level, lake, p)) return false;
             var state = level.getBlockState(p);
-            return state.is(Blocks.STONE) || state.is(Blocks.DIRT) || state.is(Blocks.GRASS_BLOCK)
+            return SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(p)).orElseThrow().wasStone(p, state)
+                    || state.is(Blocks.DIRT) || state.is(Blocks.GRASS_BLOCK)
                     || state.is(Blocks.COARSE_DIRT) || state.is(Blocks.ANDESITE);
         }
 
@@ -214,8 +214,6 @@ final class SkyforgeClusterHubCaves {
                     }
                     var chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
                     if (chunk == null) return false;
-                    if ((column & 255) == 0 && ground.caveSample.geology != null)
-                        sampledMinerals += ground.caveSample.geology.mineralSamples;
                     int until = column + 16;
                     for (; column < until; column++) {
                         int i = column & 255;
@@ -232,7 +230,7 @@ final class SkyforgeClusterHubCaves {
                         }
                         SkyforgeClusterProviderPassage.collect(ground.caveSample, pos, column & 255,
                                 water - ground.sourceWater, p -> ground.owns(volume.id(), p)
-                                        && chunk.getBlockState(p).is(Blocks.STONE)
+                                        && ground.wasStone(p, chunk.getBlockState(p))
                                         && SkyforgeClusterCave.buffered(p, q ->
                                                 checked.computeIfAbsent(q, key -> solid(level, lake, key))), remaining);
                     }
@@ -247,7 +245,7 @@ final class SkyforgeClusterHubCaves {
             return false;
         }
 
-        boolean commit(ServerLevel level, SkyforgeClusterLake lake, String label) {
+        boolean commit(ServerLevel level, SkyforgeClusterLake lake) {
             var checked = new HashMap<BlockPos, Boolean>();
             for (var p : best) {
                 if (!SkyforgeClusterCave.buffered(p, q -> checked.computeIfAbsent(q, key -> {
@@ -261,38 +259,6 @@ final class SkyforgeClusterHubCaves {
             }
             var written = new HashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
             try {
-                // Reuse the already validated three-block shell. Only exchange buried host
-                // rock, keeping the surface mantle, exposed island skin and beds untouched.
-                int changes = 0, matches = 0, minerals = 0;
-                for (var p : checked.keySet()) {
-                    if (best.contains(p) || exterior.contains(p)) continue;
-                    var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(p)).orElseThrow();
-                    var target = SkyforgeClusterGeology.source(ground, p, water);
-                    if (target == null) continue;
-                    var original = level.getBlockState(p);
-                    if (!original.is(Blocks.STONE) && !original.is(Blocks.DEEPSLATE)) continue;
-                    int top = ground.firstFree(volume.id(), p.getX(), p.getZ(),
-                            level.getMinBuildHeight(), level.getHeight()).orElse(Integer.MIN_VALUE);
-                    if (top <= p.getY() + MinecraftNativeSurfaceSnapshot.SURFACE_STRATA_DEPTH) continue;
-                    if (original.is(target)) { matches++; continue; }
-                    boolean buried = true;
-                    for (var d : net.minecraft.core.Direction.values()) {
-                        if (!solid(level, lake, p.relative(d))) { buried = false; break; }
-                    }
-                    if (!buried || SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
-                            volume.id(), p.getX(), p.getY(), p.getZ()).orElse(true)) continue;
-                    written.put(p, original);
-                    if (!level.setBlock(p, target.defaultBlockState(), FLAGS))
-                        throw new IllegalStateException("Native geology write failed at " + p);
-                    if (level.getBlockState(p).getBlock() != target)
-                        throw new IllegalStateException("Native geology mismatch at " + p);
-                    changes++;
-                    if (SkyforgeClusterGeology.mineral(target)) minerals++;
-                }
-                if (SkyforgeAutomatedAcceptanceHarness.serverMode())
-                    SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "SourceChanges", changes,
-                            label + "SourceMatches", matches, label + "SourceMinerals", minerals,
-                            label + "SampledMinerals", sampledMinerals));
                 for (var p : best) {
                     written.put(p, level.getBlockState(p));
                     if (!level.setBlock(p, Blocks.CAVE_AIR.defaultBlockState(), FLAGS))

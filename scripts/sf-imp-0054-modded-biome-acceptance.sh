@@ -112,8 +112,12 @@ verify_server_result() {
     grep -Fxq 'member3PassageHash=-1896362464' "$result"
     grep -Fxq 'member4PassageHash=227473147' "$result"
     test "$(grep -Ec '^member[0-4]GeologyHash=[0-9]+$' "$result")" -eq 5
+    test "$(grep -Ec '^member[0-4]VolumeHash=[0-9]+$' "$result")" -eq 5
+    awk -F= '/^member[0-4]VolumeMinerals=/ {volume+=$2}
+             /^member[0-4]GeologyMinerals=/ {shell+=$2}
+             END {exit (volume <= shell || volume <= 5)}' "$result"
     if [[ "$result" == "$server_result" ]]; then
-      grep -Eq '^member[0-4]SourceChanges=[1-9][0-9]*$' "$result"
+      test "$(grep -Ec '^member[0-4]SourceChanges=[1-9][0-9]*$' "$result")" -eq 5
     fi
     grep -Eq '^member[0-4]PassageEntryWalk=[1-9][0-9]+$' "$result"
     # Preserve the five accepted #1597 water masks, beds and central terrain profiles.
@@ -465,6 +469,7 @@ stable_fields="$stable_fields|^spineCascade[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Fish(Cells|Witness)="
 stable_fields="$stable_fields|^hubDrySpawn="
 stable_fields="$stable_fields|^member[0-4]Geology[A-Za-z]+="
+stable_fields="$stable_fields|^member[0-4]Volume[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Passage[A-Za-z]+="
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)

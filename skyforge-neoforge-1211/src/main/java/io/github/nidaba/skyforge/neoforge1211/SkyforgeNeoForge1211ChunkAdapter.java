@@ -172,12 +172,17 @@ public final class SkyforgeNeoForge1211ChunkAdapter {
 
     /** Materializes one Minecraft chunk's composite Skyforge contribution for the supplied span. */
     public MinecraftChunkMaterialization materialize(ChunkPos chunkPos, int minimumY, int height) {
+        return materialize(chunkPos, minimumY, height, null);
+    }
+
+    MinecraftChunkMaterialization materialize(ChunkPos chunkPos, int minimumY, int height,
+            java.util.BitSet interior) {
         MinecraftChunkBounds chunkBounds = new MinecraftChunkBounds(chunkPos, minimumY, height);
         var candidates = catalog.query(chunkBounds.worldBounds());
         // The comparison islands are disjoint. Reuse the exact-volume
         // classifier and its proven-air skips across the tall write span.
         if (SkyforgeClusterSummits.enabled() && candidates.size() == 1)
-            return materialize(candidates.getFirst().id(), chunkPos, minimumY, height);
+            return materialize(candidates.getFirst().id(), chunkPos, minimumY, height, interior);
         List<SkyIslandTerrainInterpreter> interpreters = candidates.stream()
                 .map(candidate -> requireInterpreter(candidate.id()))
                 .toList();
@@ -201,6 +206,11 @@ public final class SkyforgeNeoForge1211ChunkAdapter {
             ChunkPos chunkPos,
             int minimumY,
             int height) {
+        return materialize(volumeId, chunkPos, minimumY, height, null);
+    }
+
+    private MinecraftChunkMaterialization materialize(SkyIslandWorldVolumeId volumeId,
+            ChunkPos chunkPos, int minimumY, int height, java.util.BitSet interior) {
         Objects.requireNonNull(volumeId, "volumeId");
         Objects.requireNonNull(chunkPos, "chunkPos");
         if (height <= 0) {
@@ -217,7 +227,7 @@ public final class SkyforgeNeoForge1211ChunkAdapter {
                 height,
                 0,
                 CHUNK_AREA,
-                blockKeys);
+                blockKeys, interior);
         if (!advance.complete()) {
             throw new IllegalStateException("whole exact-volume materialization did not cover every chunk column");
         }
@@ -246,6 +256,13 @@ public final class SkyforgeNeoForge1211ChunkAdapter {
             int firstColumn,
             int maximumColumns,
             ResourceLocation[] blockKeys) {
+        return materializeExactColumns(volumeId, chunkPos, minimumY, height, firstColumn, maximumColumns,
+                blockKeys, null);
+    }
+
+    private ExactColumnAdvance materializeExactColumns(SkyIslandWorldVolumeId volumeId, ChunkPos chunkPos,
+            int minimumY, int height, int firstColumn, int maximumColumns, ResourceLocation[] blockKeys,
+            java.util.BitSet interior) {
         Objects.requireNonNull(volumeId, "volumeId");
         Objects.requireNonNull(chunkPos, "chunkPos");
         Objects.requireNonNull(blockKeys, "blockKeys");
@@ -309,6 +326,9 @@ public final class SkyforgeNeoForge1211ChunkAdapter {
                 }
                 int localY = worldY - minimumY;
                 blockKeys[linearIndex(localX, localY, localZ)] = blockKey;
+                if (interior != null && (semantic == SkyIslandTerrainSemantic.SHALLOW_INTERIOR
+                        || semantic == SkyIslandTerrainSemantic.DEEP_MASS))
+                    interior.set(linearIndex(localX, localY, localZ));
             }
         }
 
