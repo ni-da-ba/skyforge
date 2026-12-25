@@ -242,6 +242,7 @@ final class MinecraftNativeSurfaceSnapshot {
                     tile.blockKeys, tile.surfaceStrata, tile.providerHeightHalo,
                     Map.of(owner, generator.getSeaLevel() - 1), tile.waterDepths);
             result.waterBiomes = tile.waterBiomes;
+            result.caveSample = tile.caveSample;
             result.seaLevel = generator.getSeaLevel();
             result.summitRise = selection.site(owner.groupOrdinal()).height() - (result.seaLevel - 1);
             result.formationHalo = new int[PROVIDER_HEIGHT_HALO_SAMPLE_COUNT];
@@ -577,6 +578,18 @@ final class MinecraftNativeSurfaceSnapshot {
         generator.fillFromNoise(blender, randomState, structureManager, providerChunk).join();
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.fillFromNoise", stageStart);
         var sample = remote ? null : SkyforgeClusterProviderCaveSurvey.observe(providerChunk, generator);
+        if (SkyforgeClusterSummits.hub()) {
+            // The survey is cached per RandomState before any remote chunk is built.
+            var selection = SkyforgeClusterSummits.select(randomState, generator.getSeaLevel() - 1,
+                    (x, z) -> generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, randomState) - 1);
+            for (int i = 0; i < 5; i++) {
+                var site = selection.site(i);
+                if (SkyforgeClusterHubCaves.inWindow(chunkPos, site.x(), site.z())) {
+                    sample = SkyforgeClusterProviderCaveSurvey.capture(providerChunk, generator);
+                    break;
+                }
+            }
+        }
         var tile = Boolean.getBoolean(SkyforgeNeoForge1211DevRuntime.ALPHA_CLUSTER_REVIEW_PROPERTY)
                 ? captureProviderSurfaceHeights(providerChunk) : new int[SAMPLE_COUNT];
         stageStart = SkyforgeRuntimePerformanceMetrics.start();

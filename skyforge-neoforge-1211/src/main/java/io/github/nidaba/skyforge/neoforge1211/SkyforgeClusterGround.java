@@ -11,6 +11,7 @@ import net.minecraft.world.level.ChunkPos;
 final class SkyforgeClusterGround {
     SkyforgeSurfaceComparison comparison;
     final SkyforgeClusterProviderCaveSurvey.Sample caveSample;
+    final int sourceWater;
     private final SkyIslandWorldVolumeId owner;
     private final ChunkPos chunk;
     private final int minimumY;
@@ -57,6 +58,7 @@ final class SkyforgeClusterGround {
         }
         this.owner = owner;
         caveSample = provider.map(snapshot -> snapshot.caveSample).orElse(null);
+        sourceWater = provider.map(snapshot -> snapshot.seaLevel() - 1).orElse(0);
         chunk = terrain.chunkPos();
         java.util.Arrays.fill(nativeTops, Integer.MIN_VALUE);
         provider.ifPresent(snapshot -> {

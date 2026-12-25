@@ -10,6 +10,20 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterProviderPassageTest {
     @Test
+    void rigidTranslationPreservesDryRunAcrossNegativeCoordinates() {
+        var sample = new SkyforgeClusterProviderCaveSurvey.Sample(new ChunkPos(7, 3), -64);
+        sample.visit(255, 4, false, false, false);
+        for (int y = 3; y >= 1; y--) sample.visit(255, y, true, false, false);
+        sample.visit(255, 0, false, false, false);
+        var out = new LinkedHashSet<BlockPos>();
+        SkyforgeClusterProviderPassage.collect(sample, new ChunkPos(-2, -1), 255, 90, p -> true, out);
+        assertEquals(java.util.Set.of(new BlockPos(-17, 91, -1), new BlockPos(-17, 92, -1),
+                new BlockPos(-17, 93, -1)), out);
+        assertTrue(SkyforgeClusterHubCaves.inWindow(new ChunkPos(-4, -4), -1, -1));
+        assertTrue(!SkyforgeClusterHubCaves.inWindow(new ChunkPos(2, 2), -1, -1));
+    }
+
+    @Test
     void rejectsFluidFloorsAndPartialColumns() {
         var sample = new SkyforgeClusterProviderCaveSurvey.Sample(new ChunkPos(0, 0), -64);
         var out = new LinkedHashSet<BlockPos>();

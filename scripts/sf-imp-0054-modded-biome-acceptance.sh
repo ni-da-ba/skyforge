@@ -103,6 +103,25 @@ verify_server_result() {
   grep -Fq 'selectedUpperBiome=biomesoplenty\:rocky_shrubland' "$result"
   if [[ "$ORG_GRADLE_PROJECT_sfNaturalCluster" == true ]]; then
     grep -Eq '^hubDrySpawn=' "$result"
+    # Preserve the five accepted #1597 water masks, beds and central terrain profiles.
+    test "$(grep -Ec '^member[0-4]PassageSpan=[1-9][0-9]+$' "$result")" -ge 2
+    grep -Fxq 'member0BedDigest=7605614154595341206' "$result"
+    grep -Fxq 'member0WaterDigest=14057252965838393528' "$result"
+    grep -Fxq 'member1BedDigest=9423915665260595832' "$result"
+    grep -Fxq 'member1WaterDigest=8931505505398796139' "$result"
+    grep -Fxq 'member2BedDigest=10750049914694209202' "$result"
+    grep -Fxq 'member2WaterDigest=18433593810830480965' "$result"
+    grep -Fxq 'member3BedDigest=7538696902946094329' "$result"
+    grep -Fxq 'member3WaterDigest=8211007389389722374' "$result"
+    grep -Fxq 'member4BedDigest=12843156201983424863' "$result"
+    grep -Fxq 'member4WaterDigest=1829191284716532908' "$result"
+    if [[ "$result" == "$server_result" ]]; then
+      grep -Fxq 'member0CenterHash=1006989198' "$result"
+      grep -Fxq 'member1CenterHash=1613147714' "$result"
+      grep -Fxq 'member2CenterHash=-1269795440' "$result"
+      grep -Fxq 'member3CenterHash=1734457590' "$result"
+      grep -Fxq 'member4CenterHash=1659410691' "$result"
+    fi
     for island in forest shrubland member2 member3 member4; do
       grep -Eq "^${island}SurfaceBiomeMatches=[1-9][0-9]*$" "$result"
       grep -Fxq "${island}SurfaceBiomeMismatches=0" "$result"
@@ -429,6 +448,7 @@ stable_fields="$stable_fields|^member[0-4](Digest|Logs|Biome|Height|Chunks|Water
 stable_fields="$stable_fields|^spineCascade[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Fish(Cells|Witness)="
 stable_fields="$stable_fields|^hubDrySpawn="
+stable_fields="$stable_fields|^member[0-4]Passage[A-Za-z]+="
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)
 grep -Eq '^generationReapplied=false$' "$reopen_result"

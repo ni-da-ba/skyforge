@@ -43,6 +43,12 @@ final class SkyforgeClusterLake extends SavedData {
     }
     private final Map<String, SkyforgeClusterStream> feeders = new java.util.HashMap<>();
 
+    private final SkyforgeClusterHubCaves hubCaves = new SkyforgeClusterHubCaves();
+
+    boolean passageReady(ServerLevel level, String label) {
+        return hubCaves.ready(level, this, label);
+    }
+
     boolean resolved(String label) { return members.containsKey(label); }
 
     void installMember(ServerLevel level, io.github.nidaba.skyforge.world.SkyIslandWorldVolume volume,
@@ -76,6 +82,7 @@ final class SkyforgeClusterLake extends SavedData {
             }
             if (!mask.isEmpty()) SkyforgeClusterLakeBed.finish(level, mask, choice.y(), survey, label, landscape);
             members.put(label, Set.copyOf(mask));
+            if (SkyforgeClusterSummits.hub()) hubCaves.begin(label, volume);
             if (SkyforgeClusterSummits.enabled() && choice != null) {
                 for (var column : choice.columns()) {
                     if (survey.river(column.x(), column.z()))
@@ -101,6 +108,7 @@ final class SkyforgeClusterLake extends SavedData {
     }
 
     void verifyMember(ServerLevel level, String label) {
+        if (SkyforgeClusterSummits.hub()) hubCaves.verify(level, this, label);
         if (label.equals("member3") && cascade != null) cascade.verify(level, this);
         var stream = feeders.get(label);
         var mask = java.util.Objects.requireNonNull(members.get(label), label);
@@ -286,6 +294,7 @@ final class SkyforgeClusterLake extends SavedData {
             }
             lake.members.put(label, Set.copyOf(mask));
             lake.memberWater.addAll(mask);
+            lake.hubCaves.restore(tag, label, volume, mask);
             if (tag.contains(label + "Stream")) {
                 var descriptor = volume.compiledVolume().descriptor();
                 int cx = (int) Math.floor(descriptor.centerX()) >> 4;
@@ -331,6 +340,7 @@ final class SkyforgeClusterLake extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putLongArray("cells", cells.stream().mapToLong(Long::longValue).sorted().toArray());
+        hubCaves.save(tag);
         if (!riverSurfaces.isEmpty())
             tag.putLongArray("riverSurfaces", riverSurfaces.values().stream().mapToLong(Long::longValue).sorted().toArray());
         if (cascade != null) tag.putLong("spineCascadeLip", cascade.lip().asLong());
