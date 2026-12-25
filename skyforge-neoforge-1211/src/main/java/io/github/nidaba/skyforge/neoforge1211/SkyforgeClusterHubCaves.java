@@ -287,7 +287,7 @@ final class SkyforgeClusterHubCaves {
                 }
                 var cave = new HashSet<>(best);
                 cave.addAll(pool.head);
-                SkyforgeClusterBiomeField.compile(cave, pool.water, water);
+                var lush = SkyforgeClusterBiomeField.compile(cave, pool.water, water);
                 var plants = SkyforgeClusterCaveHabitat.plan(level, water, cave, "member" + volume.id().groupOrdinal());
                 for (var entry : plants.entrySet()) {
                     var p = entry.getKey();
@@ -296,7 +296,8 @@ final class SkyforgeClusterHubCaves {
                         throw new IllegalStateException("Invalid cave decoration at " + p);
                     decorated.add(p);
                 }
-                var patches = SkyforgeClusterLushPatch.plan(level, cave, p -> solid(level, lake, p)
+                long patchStart = SkyforgeRuntimePerformanceMetrics.start();
+                var patches = SkyforgeClusterLushPatch.plan(level, cave, lush, p -> solid(level, lake, p)
                         && !SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
                                 volume.id(), p.getX(), p.getY(), p.getZ()).orElse(true));
                 for (var entry : patches.entrySet()) {
@@ -306,6 +307,7 @@ final class SkyforgeClusterHubCaves {
                         throw new IllegalStateException("Failed lush patch write at " + p);
                     if (cave.contains(p)) decorated.add(p);
                 }
+                SkyforgeRuntimePerformanceMetrics.recordSince("cluster.lushPatches", patchStart);
                 return true;
             } catch (RuntimeException failure) {
                 written.forEach((p, state) -> level.setBlock(p, state, FLAGS));

@@ -13,7 +13,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.data.worldgen.placement.CavePlacements;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
@@ -65,13 +64,14 @@ final class SkyforgeClusterLushPatch {
         return best;
     }
 
-    static Map<BlockPos, BlockState> plan(ServerLevel level, Set<BlockPos> cave, Predicate<BlockPos> ownedRock) {
+    static Map<BlockPos, BlockState> plan(ServerLevel level, Set<BlockPos> cave, Set<BlockPos> lush,
+            Predicate<BlockPos> ownedRock) {
+        if (lush.isEmpty()) return Map.of();
         var result = new HashMap<BlockPos, BlockState>();
         var remaining = new LinkedHashSet<BlockPos>();
-        for (var p : cave) {
-            var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(p)).orElseThrow();
-            if (Biomes.LUSH_CAVES.equals(ground.field.at(p.getX() >> 2, p.getY() >> 2, p.getZ() >> 2, null))
-                    && level.getBlockState(p).isAir()) remaining.add(p);
+        for (var base : lush) for (int i = 0; i < 64; i++) {
+            var p = base.offset(i & 3, i >> 4, (i >> 2) & 3);
+            if (cave.contains(p) && level.getBlockState(p).isAir()) remaining.add(p);
         }
         var registry = level.registryAccess().registryOrThrow(Registries.PLACED_FEATURE);
         var biome = level.registryAccess().registryOrThrow(Registries.BIOME)
