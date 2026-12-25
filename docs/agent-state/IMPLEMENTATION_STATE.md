@@ -1,5 +1,11 @@
 # Skyforge Implementation lane state
 
+SF-IMP-1526 — expand #1599 from a cave shell to the natural cluster's authored
+shallow interior and deep mass. Preserve the projected mantle, original cave host
+roles and physical admission. Check initial writes and compare mineral positions
+and identities on reopen, alongside the approved passage and water baselines.
+Resource distribution from placed features remains outside this experiment.
+
 SF-IMP-1526 — owner accepted the 732fe605e entrance. Preserve the five passage
 masks, mouth, beds and water. Test direct post-surface rock transfer in the
 existing three-block cave shell, using the same translation as the dry runs.

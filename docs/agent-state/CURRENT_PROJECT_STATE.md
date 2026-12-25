@@ -1,8 +1,9 @@
 # Skyforge current project state
 
 Owner accepted the #1597 starter cluster and the shrubland daylight opening
-at 732fe605e. Next on the stacked alpha branch is post-surface provider rock
-transfer around those caves. Underground features and survival balance remain open.
+at 732fe605e. The shell-only trial at 538120812 transferred five mineral blocks.
+Next is direct provider rock transfer throughout eligible interior during initial
+projection. Underground features and survival balance remain open.
 
 ## Natural cluster
 

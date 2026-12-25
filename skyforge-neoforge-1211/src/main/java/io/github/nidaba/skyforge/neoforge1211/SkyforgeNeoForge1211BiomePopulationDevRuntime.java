@@ -596,6 +596,12 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     }
 
     private static void verifySatellites(ServerLevel level) {
+        if (SkyforgeClusterSummits.hub()) {
+            boolean reopen = REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId());
+            SkyforgeClusterGeology.audit(level, "member0", forestProofChunkKeys, reopen);
+            SkyforgeClusterGeology.audit(level, "member1", providerProofChunkKeys, reopen);
+            for (var s : satellites) SkyforgeClusterGeology.audit(level, s.label, s.keys, reopen);
+        }
         for (var s : satellites) {
             var audit = new SurfaceBiomeAudit(s.volume.id(), s.biome);
             int logs = 0;

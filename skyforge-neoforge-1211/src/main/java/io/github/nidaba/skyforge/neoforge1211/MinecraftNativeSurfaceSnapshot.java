@@ -40,6 +40,8 @@ import net.minecraft.world.level.levelgen.blending.Blender;
 final class MinecraftNativeSurfaceSnapshot {
     // Assigned before cache publication, carried with the exact provider snapshot.
     SkyforgeClusterProviderCaveSurvey.Sample caveSample;
+    SkyforgeClusterGeology geology;
+    int geologyShift;
     private static final int CHUNK_WIDTH = 16;
     private static final int SAMPLE_COUNT = CHUNK_WIDTH * CHUNK_WIDTH;
     static final int SURFACE_STRATA_DEPTH = 8;
@@ -243,6 +245,9 @@ final class MinecraftNativeSurfaceSnapshot {
                     Map.of(owner, generator.getSeaLevel() - 1), tile.waterDepths);
             result.waterBiomes = tile.waterBiomes;
             result.caveSample = tile.caveSample;
+            result.geology = tile.geology;
+            if (tile.geology != null)
+                result.geologyShift = SkyforgeClusterSummits.water(owner.groupOrdinal()) - (generator.getSeaLevel() - 1);
             result.seaLevel = generator.getSeaLevel();
             result.summitRise = selection.site(owner.groupOrdinal()).height() - (result.seaLevel - 1);
             result.formationHalo = new int[PROVIDER_HEIGHT_HALO_SAMPLE_COUNT];
@@ -610,12 +615,13 @@ final class MinecraftNativeSurfaceSnapshot {
         }
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.buildSurface", stageStart);
         // Noise supplies the accepted cavities. Surface rules can still replace the host rock.
-        if (remote && sample != null) sample.geology = SkyforgeClusterGeology.capture(providerChunk, sample);
         stageStart = SkyforgeRuntimePerformanceMetrics.start();
         MinecraftNativeSurfaceSnapshot captured = capture(
                 providerChunk,
                 providerTerrainDatumY(generator, level, randomState));
         captured.caveSample = sample;
+        if (SkyforgeClusterSummits.hub())
+            captured.geology = SkyforgeClusterGeology.capture(providerChunk, generator.getMinY(), generator.getGenDepth());
         if (tile.length > SAMPLE_COUNT && (remote || SkyforgeAutomatedAcceptanceHarness.serverMode())) {
             captured.waterBiomes = new byte[SAMPLE_COUNT];
             for (int i = 0; i < SAMPLE_COUNT; i++) {

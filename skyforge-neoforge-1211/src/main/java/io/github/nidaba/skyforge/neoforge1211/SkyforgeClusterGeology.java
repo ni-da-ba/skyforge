@@ -1,6 +1,12 @@
 package io.github.nidaba.skyforge.neoforge1211;
 
 import java.util.HashSet;
+import java.util.BitSet;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.block.state.BlockState;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -20,7 +26,8 @@ final class SkyforgeClusterGeology {
     private static final int MINERAL = 7;
     private final int bottom;
     private final byte[] samples;
-    int mineralSamples;
+    private static final ResourceLocation[] KEYS = java.util.Arrays.stream(PALETTE)
+            .map(b -> b == null ? null : BuiltInRegistries.BLOCK.getKey(b)).toArray(ResourceLocation[]::new);
 
     private SkyforgeClusterGeology(int bottom, int height) {
         this.bottom = bottom;
@@ -39,25 +46,123 @@ final class SkyforgeClusterGeology {
 
     static boolean mineral(Block b) { return code(b) >= MINERAL; }
 
-    static SkyforgeClusterGeology capture(ProtoChunk chunk, SkyforgeClusterProviderCaveSurvey.Sample cave) {
-        var result = new SkyforgeClusterGeology(cave.bottom, (cave.rock.length() + 255) / 256);
-        for (int i = cave.rock.nextSetBit(0); i >= 0; i = cave.rock.nextSetBit(i + 1)) {
-            int y = cave.bottom + (i >> 8);
-            var state = chunk.getSection(chunk.getSectionIndex(y)).getBlockState(i & 15, y & 15, (i >> 4) & 15);
-            result.samples[i] = code(state.getBlock());
-            if (result.samples[i] >= MINERAL) result.mineralSamples++;
+    static SkyforgeClusterGeology capture(ProtoChunk chunk, int minY, int depth) {
+        int low = Math.max(minY, chunk.getMinBuildHeight());
+        int high = Math.min(minY + depth, chunk.getMaxBuildHeight());
+        var result = new SkyforgeClusterGeology(low, high - low);
+        for (int y = low; y < high; y++) {
+            var section = chunk.getSection(chunk.getSectionIndex(y));
+            if (section.hasOnlyAir()) continue;
+            int offset = (y - low) * 256;
+            for (int i = 0; i < 256; i++)
+                result.samples[offset + i] = code(section.getBlockState(i & 15, y & 15, i >> 4).getBlock());
         }
         return result;
     }
 
-    static Block source(SkyforgeClusterGround ground, BlockPos p, int water) {
-        if (ground == null || ground.caveSample == null) return null;
-        var data = ground.caveSample.geology;
-        if (data == null) return null;
-        int i = index(p.getX(), p.getY(), p.getZ(), water - ground.sourceWater,
-                data.bottom, data.samples.length);
-        return i < 0 ? null : PALETTE[data.samples[i]];
+    // The cave search must see the host role before material substitution.
+    record Hosts(BitSet fromStone, BitSet fromDeep, int eligible, int sampled) {
+        boolean wasStone(int i, BlockState state) {
+            if (fromDeep.get(i)) return false;
+            return state.is(Blocks.STONE) || (fromStone.get(i) && code(state.getBlock()) != 0);
+        }
+        int changes() { return fromStone.cardinality() + fromDeep.cardinality(); }
     }
+
+    record Transfer(MinecraftChunkMaterialization terrain, Hosts hosts) {
+        Hosts confirm(ChunkAccess chunk, BitSet written) {
+            hosts.fromStone.and(written);
+            hosts.fromDeep.and(written);
+            if (SkyforgeAutomatedAcceptanceHarness.serverMode()) {
+                for (var mask : new BitSet[]{hosts.fromStone, hosts.fromDeep}) {
+                    for (int i = mask.nextSetBit(0); i >= 0; i = mask.nextSetBit(i + 1)) {
+                        int y = terrain.minimumY() + (i >> 8);
+                        var block = chunk.getSection(chunk.getSectionIndex(y))
+                                .getBlockState(i & 15, y & 15, (i >> 4) & 15).getBlock();
+                        if (!terrain.blockKeyAtLinearIndex(i).equals(BuiltInRegistries.BLOCK.getKey(block)))
+                            throw new IllegalStateException("Geology write mismatch " + chunk.getPos() + " index " + i);
+                    }
+                }
+            }
+            return hosts;
+        }
+    }
+
+    Transfer apply(MinecraftChunkMaterialization terrain, BitSet interior, int shift) {
+        var stone = new BitSet();
+        var deep = new BitSet();
+        var keys = terrain.blockKeys();
+        int eligible = 0, sampled = 0;
+        for (int column = 0; column < 256; column++) {
+            int top = keys.length - 256 + column;
+            while (top >= 0 && SkyforgeMinecraftBlockPalette.AIR.equals(keys[top])) top -= 256;
+            // The actual projected top can lie below the original mantle.
+            for (int i = top - 256 * MinecraftNativeSurfaceSnapshot.SURFACE_STRATA_DEPTH; i >= 0; i -= 256) {
+                if (!interior.get(i)) continue;
+                boolean wasStone = SkyforgeMinecraftBlockPalette.STONE.equals(keys[i]);
+                if (!wasStone && !SkyforgeMinecraftBlockPalette.DEEPSLATE.equals(keys[i])) continue;
+                eligible++;
+                int source = index(column & 15, terrain.minimumY() + (i >> 8), column >> 4,
+                        shift, bottom, samples.length);
+                if (source < 0 || samples[source] == 0) continue;
+                sampled++;
+                var target = KEYS[samples[source]];
+                if (target.equals(keys[i])) continue;
+                (wasStone ? stone : deep).set(i);
+                keys[i] = target;
+            }
+        }
+        var hosts = new Hosts(stone, deep, eligible, sampled);
+        return new Transfer(hosts.changes() == 0 ? terrain : new MinecraftChunkMaterialization(
+                terrain.chunkPos(), terrain.minimumY(), terrain.height(), keys, terrain.candidateVolumeReferences()), hosts);
+    }
+
+    static void audit(ServerLevel level, String label, Set<Long> keys, boolean reopen) {
+        int changes = 0, eligible = 0, sampled = 0, count = 0, chunks = 0;
+        long hash = 0xcbf29ce484222325L;
+        String witness = "none";
+        var offsets = new HashSet<Long>();
+        for (long key : keys.stream().sorted().toList()) {
+            var pos = new ChunkPos(key);
+            var chunk = java.util.Objects.requireNonNull(level.getChunkSource().getChunkNow(pos.x, pos.z));
+            if (!reopen) {
+                var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(pos).orElseThrow();
+                if (ground.geology != null) {
+                    changes += ground.geology.changes();
+                    eligible += ground.geology.eligible();
+                    sampled += ground.geology.sampled();
+                }
+            }
+            int before = count;
+            for (int s = 0; s < chunk.getSections().length; s++) {
+                var section = chunk.getSection(s);
+                if (section.hasOnlyAir() || !section.maybeHas(state -> mineral(state.getBlock()))) continue;
+                for (int i = 0; i < 4096; i++) {
+                    var block = section.getBlockState(i & 15, i >> 8, (i >> 4) & 15).getBlock();
+                    if (!mineral(block)) continue;
+                    var p = new BlockPos(pos.getMinBlockX() + (i & 15),
+                            chunk.getSectionYFromSectionIndex(s) * 16 + (i >> 8), pos.getMinBlockZ() + ((i >> 4) & 15));
+                    count++;
+                    offsets.add(p.asLong());
+                    hash = ((hash ^ p.asLong()) * 0x100000001b3L ^ code(block)) * 0x100000001b3L;
+                    if (count == 1) witness = p.toShortString() + " " + BuiltInRegistries.BLOCK.getKey(block).getPath();
+                }
+            }
+            if (before != count) chunks++;
+        }
+        if (!reopen) SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "SourceChanges", changes,
+                label + "SourceEligible", eligible, label + "SourceSampled", sampled));
+        String prefix = label + "Volume";
+        int joins = 0;
+        for (long key : offsets) {
+            var p = BlockPos.of(key);
+            if ((p.getX() & 15) == 15 && offsets.contains(p.east().asLong())) joins++;
+            if ((p.getZ() & 15) == 15 && offsets.contains(p.south().asLong())) joins++;
+        }
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "Minerals", count, prefix + "Chunks", chunks,
+                prefix + "Witness", witness, prefix + "Joins", joins, prefix + "Hash", Long.toUnsignedString(hash)));
+    }
+
 
     static void verify(ServerLevel level, String label, Set<BlockPos> air) {
         // Reconstruct the same shell from persisted air. No extra generation on reopen.
