@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+Starter cluster trial after #1603 — owner saw little geological change. Defer mineral tuning and evaluate dry native carvers against the existing five islands. Visual acceptance remains open.
+
 Owner accepted the #1597 starter cluster and the shrubland daylight opening
 at 732fe605e. The volumetric geology trial at 3ceae9316 retained 1,654 mineral
 blocks. Owner saw substantial caves in the full-footprint 6c152c5dc review.

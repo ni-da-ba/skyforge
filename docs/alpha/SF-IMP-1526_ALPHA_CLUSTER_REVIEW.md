@@ -1,5 +1,7 @@
 # SF-IMP-1526 Alpha Cluster Review
 
+Native carver trial — use a fresh hub world. Inspect the largest new cuts at the server report's member CarverAt coordinates in spectator mode. Follow their branches into older chambers and watch for abrupt stops at chunk edges, water breaches or openings to the void. Some systems can remain inaccessible. Ore visibility is deferred.
+
 Use fresh seed 592850352 for the rock exposure pass. Inspect cave walls and
 the outside of islands for continuous formations and mineral outcrops.
 VolumeRock and VolumeOre counts distinguish cave air from other adjacent

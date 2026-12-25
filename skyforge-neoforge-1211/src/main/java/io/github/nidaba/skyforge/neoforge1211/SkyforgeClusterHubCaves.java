@@ -85,6 +85,7 @@ final class SkyforgeClusterHubCaves {
         private final Networks networks = new Networks();
         private final Set<BlockPos> exterior = new HashSet<>();
         private final Set<BlockPos> approach = new LinkedHashSet<>();
+        private final Set<BlockPos> cuts = new LinkedHashSet<>();
         private int column;
         private int waits;
 
@@ -185,6 +186,12 @@ final class SkyforgeClusterHubCaves {
                     }
                     var chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
                     if (chunk == null) return false;
+                    if ((column & 255) == 0)
+                        SkyforgeClusterSourceCarvers.collect(ground.caveSample, pos, water - ground.sourceWater,
+                                p -> (Math.abs(p.getX()) > 12 || Math.abs(p.getZ()) > 12)
+                                        && ground.owns(volume.id(), p) && SkyforgeClusterGeology.host(chunk.getBlockState(p))
+                                        && SkyforgeClusterCave.buffered(p, q -> checked.computeIfAbsent(q,
+                                                key -> solid(level, lake, key))), cuts);
                     int until = column + 16;
                     for (; column < until; column++) {
                         int i = column & 255;
@@ -210,6 +217,7 @@ final class SkyforgeClusterHubCaves {
                 } else {
                     best = networks.select();
                     extend(level, lake);
+                    SkyforgeClusterSourceCarvers.integrate(best, cuts, "member" + volume.id().groupOrdinal());
                     return true;
                 }
             } while (System.nanoTime() - started < 3_000_000L);

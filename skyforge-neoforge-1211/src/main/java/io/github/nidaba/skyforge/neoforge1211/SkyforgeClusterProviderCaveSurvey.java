@@ -70,6 +70,7 @@ final class SkyforgeClusterProviderCaveSurvey {
         final int[] roof = new int[256];
         final BitSet dry = new BitSet();
         final BitSet rock = new BitSet();
+        final BitSet carved = new BitSet();
         int shallow, middle, deep, wet, lava;
 
         Sample(ChunkPos pos, int bottom) {
