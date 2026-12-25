@@ -103,6 +103,7 @@ verify_server_result() {
   grep -Fq 'selectedUpperBiome=biomesoplenty\:rocky_shrubland' "$result"
   if [[ "$ORG_GRADLE_PROJECT_sfNaturalCluster" == true ]]; then
     grep -Eq '^hubDrySpawn=' "$result"
+    grep -Eq '^member[0-4]PassageEntryWalk=[1-9][0-9]+$' "$result"
     # Preserve the five accepted #1597 water masks, beds and central terrain profiles.
     # At least two islands must exceed the old single-pocket scale in both size and walking distance.
     awk -F= '/^member[0-4]PassageCells=/ {n[substr($1,1,7)]=$2}

@@ -1,8 +1,8 @@
 # Skyforge current project state
 
-Owner accepted the #1597 starter cluster as sensible at this scale. Next on the stacked
-alpha branch is dry provider cave transfer under the same five islands. Surface
-access, full cave networks and server readiness remain open.
+Owner accepted the #1597 starter cluster and found convincing individual chambers
+at c8a8b41bc. Next on the stacked alpha branch is native cave continuity into
+daylight. Resource gameplay, full networks and server readiness remain open.
 
 ## Natural cluster
 
