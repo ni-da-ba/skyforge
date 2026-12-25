@@ -52,6 +52,7 @@ final class SkyforgeClusterProviderCaveSurvey {
         int bottom = Math.max(chunk.getMinBuildHeight(), generator.getMinY());
         int limit = Math.min(chunk.getMaxBuildHeight(), generator.getMinY() + generator.getGenDepth());
         var sample = new Sample(pos, bottom);
+        if (SkyforgeClusterSummits.hub()) sample.habitats = SkyforgeClusterCaveHabitat.capture(chunk, bottom, limit);
         var cursor = new BlockPos.MutableBlockPos();
         for (int i = 0; i < 256; i++) {
             for (int y = limit - 1; y >= bottom; y--) {
@@ -74,6 +75,7 @@ final class SkyforgeClusterProviderCaveSurvey {
         final BitSet rock = new BitSet();
         final BitSet carved = new BitSet();
         final BitSet waterSources = new BitSet();
+        byte[] habitats = new byte[0];
         int shallow, middle, deep, wet, lava;
 
         Sample(ChunkPos pos, int bottom) {

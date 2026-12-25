@@ -22,6 +22,7 @@ final class SkyforgeClusterHubCaves {
     private final Map<String, Set<BlockPos>> passages = new HashMap<>();
     private final Map<String, Set<BlockPos>> openings = new HashMap<>();
     private final Map<String, SkyforgeClusterAquifer> pools = new HashMap<>();
+    private final Map<String, Set<BlockPos>> decorations = new HashMap<>();
 
     private void rememberPool(String label, SkyforgeClusterAquifer pool) {
         pools.put(label, pool);
@@ -65,6 +66,8 @@ final class SkyforgeClusterHubCaves {
         if (!search.best.isEmpty() && search.commit(level, lake)) {
             remember(label, search.best, search.exterior);
             rememberPool(label, search.pool);
+            decorations.put(label, search.decorated);
+            protectedCells.addAll(search.decorated);
             lake.setDirty();
         }
         return true;
@@ -95,6 +98,7 @@ final class SkyforgeClusterHubCaves {
         private final Set<BlockPos> approach = new LinkedHashSet<>();
         private final Set<BlockPos> cuts = new LinkedHashSet<>();
         private final SkyforgeClusterAquifer pool = new SkyforgeClusterAquifer();
+        private final Set<BlockPos> decorated = new HashSet<>();
         private int column;
         private int waits;
 
@@ -278,6 +282,16 @@ final class SkyforgeClusterHubCaves {
                     if (!level.setBlock(p, Blocks.CAVE_AIR.defaultBlockState(), FLAGS))
                         throw new IllegalStateException("Failed native passage write at " + p);
                 }
+                var cave = new HashSet<>(best);
+                cave.addAll(pool.head);
+                var plants = SkyforgeClusterCaveHabitat.plan(level, water, cave, "member" + volume.id().groupOrdinal());
+                for (var entry : plants.entrySet()) {
+                    var p = entry.getKey();
+                    if (!cave.contains(p) || !level.getBlockState(p).isAir()
+                            || !level.setBlock(p, entry.getValue(), FLAGS))
+                        throw new IllegalStateException("Invalid cave decoration at " + p);
+                    decorated.add(p);
+                }
                 return true;
             } catch (RuntimeException failure) {
                 written.forEach((p, state) -> level.setBlock(p, state, FLAGS));
@@ -287,6 +301,7 @@ final class SkyforgeClusterHubCaves {
     }
 
     void save(CompoundTag tag) {
+        decorations.forEach((label, cells) -> tag.putLongArray(label + "CaveDecor", packed(cells)));
         pools.forEach((label, pool) -> {
             tag.putLongArray(label + "AquiferWater", packed(pool.water));
             tag.putLongArray(label + "AquiferHead", packed(pool.head));
@@ -331,6 +346,14 @@ final class SkyforgeClusterHubCaves {
         pool.seal(air);
         if (pool.water.size() + pool.head.size() != size) throw new IllegalStateException("Invalid aquifer shell");
         rememberPool(label, pool);
+        var decor = new HashSet<BlockPos>();
+        for (long key : tag.getLongArray(label + "CaveDecor")) {
+            var p = BlockPos.of(key);
+            if ((!air.contains(p) && !pool.head.contains(p)) || !decor.add(p))
+                throw new IllegalStateException("Invalid saved cave decoration at " + p);
+        }
+        decorations.put(label, decor);
+        protectedCells.addAll(decor);
     }
 
     private static long[] packed(Set<BlockPos> cells) {
@@ -368,6 +391,7 @@ final class SkyforgeClusterHubCaves {
         if (air.isEmpty()) return;
         var checked = new HashSet<BlockPos>();
         var pool = pools.get(label);
+        var decor = decorations.get(label);
         var cells = new HashSet<>(air);
         cells.addAll(pool.water);
         cells.addAll(pool.head);
@@ -378,11 +402,28 @@ final class SkyforgeClusterHubCaves {
                 if (chunk == null || lake.contains(q)) return false;
                 var state = chunk.getBlockState(q);
                 if (pool.water.contains(q)) return state.is(Blocks.WATER) && state.getFluidState().isSource();
+                if (decor.contains(q)) return SkyforgeClusterCaveHabitat.decoration(state)
+                        && state.getFluidState().isEmpty() && state.canSurvive(level, q);
                 return air.contains(q) || sky.contains(q) || pool.head.contains(q) ? state.isAir()
                         : state.getFluidState().isEmpty() && state.isCollisionShapeFullBlock(chunk, q);
             })) throw new IllegalStateException("Lost native passage shell at " + p);
         }
         checked.removeAll(cells);
+        int lichen = 0, tips = 0, flowers = 0, hash = 1;
+        var witnesses = new HashMap<String, String>();
+        for (var p : decor.stream().sorted().toList()) {
+            var state = level.getBlockState(p);
+            hash = 31 * hash + Long.hashCode(p.asLong());
+            hash = 31 * hash + state.toString().hashCode();
+            String type;
+            if (state.is(Blocks.GLOW_LICHEN)) { lichen++; type = "Lichen"; }
+            else if (state.is(Blocks.POINTED_DRIPSTONE)) { tips++; type = "Dripstone"; }
+            else { flowers++; type = "Blossom"; }
+            witnesses.putIfAbsent(label + "Decor" + type + "At", p.toShortString());
+        }
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "DecorLichen", lichen, label + "DecorDripstone",
+                tips, label + "DecorBlossom", flowers, label + "DecorHash", hash));
+        if (!witnesses.isEmpty()) SkyforgeAutomatedAcceptanceHarness.record(witnesses);
         var at = pool.water.stream().map(p -> p.above()).filter(p -> pool.head.contains(p) || air.contains(p))
                 .min(BlockPos::compareTo);
         SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "AquiferCells", pool.water.size(),
