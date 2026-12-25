@@ -22,7 +22,10 @@ final class SkyforgeClusterGeology {
     private static final Block[] PALETTE = {null, Blocks.STONE, Blocks.DEEPSLATE,
             Blocks.TUFF, Blocks.GRANITE, Blocks.DIORITE, Blocks.ANDESITE,
             Blocks.IRON_ORE, Blocks.DEEPSLATE_IRON_ORE, Blocks.COPPER_ORE, Blocks.DEEPSLATE_COPPER_ORE,
-            Blocks.RAW_IRON_BLOCK, Blocks.RAW_COPPER_BLOCK};
+            Blocks.RAW_IRON_BLOCK, Blocks.RAW_COPPER_BLOCK,
+            Blocks.COAL_ORE, Blocks.DEEPSLATE_COAL_ORE, Blocks.GOLD_ORE, Blocks.DEEPSLATE_GOLD_ORE,
+            Blocks.REDSTONE_ORE, Blocks.DEEPSLATE_REDSTONE_ORE, Blocks.LAPIS_ORE, Blocks.DEEPSLATE_LAPIS_ORE,
+            Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE, Blocks.EMERALD_ORE, Blocks.DEEPSLATE_EMERALD_ORE};
     private static final int MINERAL = 7;
     private final int bottom;
     private final byte[] samples;
@@ -65,7 +68,7 @@ final class SkyforgeClusterGeology {
     }
 
     // The cave search must see the host role before material substitution.
-    record Hosts(BitSet fromStone, BitSet fromDeep, int eligible, int sampled) {
+    record Hosts(BitSet fromStone, BitSet fromDeep, int eligible, int sampled, BitSet oreHosts) {
         boolean wasStone(int i, BlockState state) {
             if (fromDeep.get(i)) return false;
             return state.is(Blocks.STONE) || (fromStone.get(i) && code(state.getBlock()) != 0);
@@ -77,6 +80,7 @@ final class SkyforgeClusterGeology {
         Hosts confirm(ChunkAccess chunk, BitSet written) {
             hosts.fromStone.and(written);
             hosts.fromDeep.and(written);
+            hosts.oreHosts.and(written);
             if (SkyforgeAutomatedAcceptanceHarness.serverMode()) {
                 for (var mask : new BitSet[]{hosts.fromStone, hosts.fromDeep}) {
                     for (int i = mask.nextSetBit(0); i >= 0; i = mask.nextSetBit(i + 1)) {
@@ -92,7 +96,17 @@ final class SkyforgeClusterGeology {
         }
     }
 
+    // Missing provider rock (a sealed void, fluid or below the source build span)
+    // must not expose the old island-relative deep mass at arbitrary elevations.
+    static boolean deepFallback(int sourceY, int x, int z) {
+        if (sourceY <= 0) return true;
+        if (sourceY >= 8) return false;
+        long hash = it.unimi.dsi.fastutil.HashCommon.mix(BlockPos.asLong(x, sourceY, z));
+        return (hash & 7) >= sourceY;
+    }
+
     Transfer apply(MinecraftChunkMaterialization terrain, BitSet interior, int shift) {
+        var oreHosts = new BitSet();
         var stone = new BitSet();
         var deep = new BitSet();
         var keys = terrain.blockKeys();
@@ -106,23 +120,35 @@ final class SkyforgeClusterGeology {
                 boolean wasStone = SkyforgeMinecraftBlockPalette.STONE.equals(keys[i]);
                 if (!wasStone && !SkyforgeMinecraftBlockPalette.DEEPSLATE.equals(keys[i])) continue;
                 eligible++;
+                oreHosts.set(i);
                 int source = index(column & 15, terrain.minimumY() + (i >> 8), column >> 4,
                         shift, bottom, samples.length);
-                if (source < 0 || samples[source] == 0) continue;
-                sampled++;
-                var target = KEYS[samples[source]];
+                ResourceLocation target;
+                if (source < 0 || samples[source] == 0) {
+                    if (bottom > 0 || bottom + samples.length / 256 < 8) continue;
+                    target = deepFallback(terrain.minimumY() + (i >> 8) - shift,
+                            terrain.chunkPos().getMinBlockX() + (column & 15),
+                            terrain.chunkPos().getMinBlockZ() + (column >> 4))
+                            ? SkyforgeMinecraftBlockPalette.DEEPSLATE : SkyforgeMinecraftBlockPalette.STONE;
+                } else {
+                    sampled++;
+                    target = KEYS[samples[source]];
+                    if (samples[source] >= MINERAL) oreHosts.clear(i);
+                }
                 if (target.equals(keys[i])) continue;
                 (wasStone ? stone : deep).set(i);
                 keys[i] = target;
             }
         }
-        var hosts = new Hosts(stone, deep, eligible, sampled);
+        var hosts = new Hosts(stone, deep, eligible, sampled, oreHosts);
         return new Transfer(hosts.changes() == 0 ? terrain : new MinecraftChunkMaterialization(
                 terrain.chunkPos(), terrain.minimumY(), terrain.height(), keys, terrain.candidateVolumeReferences()), hosts);
     }
 
     static void audit(ServerLevel level, String label, Set<Long> keys, boolean reopen) {
         int changes = 0, eligible = 0, sampled = 0, count = 0, chunks = 0;
+        var kinds = new java.util.TreeMap<String, Integer>();
+        int deepOres = 0;
         long hash = 0xcbf29ce484222325L;
         String witness = "none";
         var offsets = new HashSet<Long>();
@@ -144,6 +170,9 @@ final class SkyforgeClusterGeology {
                 for (int i = 0; i < 4096; i++) {
                     var block = section.getBlockState(i & 15, i >> 8, (i >> 4) & 15).getBlock();
                     if (!mineral(block)) continue;
+                    String material = BuiltInRegistries.BLOCK.getKey(block).getPath();
+                    kinds.merge(material, 1, Integer::sum);
+                    if (material.startsWith("deepslate_")) deepOres++;
                     var p = new BlockPos(pos.getMinBlockX() + (i & 15),
                             chunk.getSectionYFromSectionIndex(s) * 16 + (i >> 8), pos.getMinBlockZ() + ((i >> 4) & 15));
                     count++;
@@ -157,6 +186,8 @@ final class SkyforgeClusterGeology {
         if (!reopen) SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "SourceChanges", changes,
                 label + "SourceEligible", eligible, label + "SourceSampled", sampled));
         String prefix = label + "Volume";
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "Kinds", kinds.toString(),
+                prefix + "DeepOres", deepOres, prefix + "Coal", kinds.getOrDefault("coal_ore", 0)));
         int joins = 0;
         for (long key : offsets) {
             var p = BlockPos.of(key);

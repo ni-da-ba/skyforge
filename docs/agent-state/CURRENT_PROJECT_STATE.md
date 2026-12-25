@@ -2,8 +2,9 @@
 
 Owner accepted the #1597 starter cluster and the shrubland daylight opening
 at 732fe605e. The volumetric geology trial at 3ceae9316 retained 1,654 mineral
-blocks. Next is full-footprint dry cave transfer with connected components
-independent of walkability. Underground features and survival balance remain open.
+blocks. Owner saw substantial caves in the full-footprint 6c152c5dc review.
+Next is registry ore placement in the geology frame and coherent fallback
+rock at missing provider samples. Survival balance remains open.
 
 ## Natural cluster
 

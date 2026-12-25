@@ -90,6 +90,9 @@ final class SkyforgePopulationExecutionStage {
                     .orElseThrow(() -> new IllegalStateException("Skyforge runtime binding disappeared during population"));
         };
         Predicate<BlockPos> foreignSolid = position -> {
+            if (SkyforgeClusterOres.active(operation) && !SkyforgeNeoForge1211SurfaceStage
+                    .clusterGround(new net.minecraft.world.level.ChunkPos(position))
+                    .map(g -> g.oreHost(operation.volumeId(), position)).orElse(false)) return true;
             if (lake != null && (lake.contains(position) || lake.cave().protects(position)
                     || lake.protectsPassage(position))) return true;
             if (ground.isPresent() && !originChunkContains(operation, position)) {

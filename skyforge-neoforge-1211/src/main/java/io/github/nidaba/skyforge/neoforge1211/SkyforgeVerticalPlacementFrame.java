@@ -77,7 +77,10 @@ public final class SkyforgeVerticalPlacementFrame {
                 sourceMaximumY,
                 targetMinimumY,
                 targetMaximumY,
-                usesExactSolidColumnFrame(operation.generationStep()));
+                usesExactSolidColumnFrame(operation.generationStep()),
+                SkyforgeClusterOres.active(operation) ? SkyforgeClusterSummits.water(operation.volumeId().groupOrdinal())
+                        - SkyforgeNeoForge1211SurfaceStage.clusterGround(operation.originChunk()).orElseThrow().sourceWater
+                        : null);
         ACTIVE.set(frame);
         return new Scope(frame);
     }
@@ -252,7 +255,8 @@ public final class SkyforgeVerticalPlacementFrame {
             int sourceMaximumY,
             int targetMinimumY,
             int targetMaximumY,
-            boolean exactSolidColumnFrame) {
+            boolean exactSolidColumnFrame,
+            Integer geologyShift) {
         private Frame {
             Objects.requireNonNull(volumeId, "volumeId");
             Objects.requireNonNull(volumePath, "volumePath");
@@ -265,6 +269,7 @@ public final class SkyforgeVerticalPlacementFrame {
         }
 
         private int mapY(BlockPos position) {
+            if (geologyShift != null) return Math.addExact(position.getY(), geologyShift);
             TargetSpan target = exactSolidColumnFrame
                     ? exactSolidTarget(position.getX(), position.getZ())
                             .orElse(new TargetSpan(targetMinimumY, targetMaximumY))
