@@ -1,6 +1,6 @@
 # Skyforge current project state
 
-Owner accepted #1604 native dry caves at c5eb9bc8d as vastly improved. Next evaluate enclosed provider aquifers while preserving the approved dry layouts. Defer mineral tuning after limited visible change in #1603.
+Owner accepted #1604 native dry caves at c5eb9bc8d and #1605 provider aquifers at 51b8aa482. Next evaluate cave decoration from translated provider biome features while preserving both masks. Defer mineral tuning after limited visible change in #1603.
 
 Owner accepted the #1597 starter cluster and the shrubland daylight opening
 at 732fe605e. The volumetric geology trial at 3ceae9316 retained 1,654 mineral

@@ -1,5 +1,7 @@
 # SF-IMP-1526 Alpha Cluster Review
 
+Owner accepted the #1605 aquifers. Use a fresh natural cluster for cave habitat review. Inspect Decor witnesses in spectator mode, initially with night vision off to see glow lichen. Check attachment, density, clearance and waterlines. Feature availability follows the original provider biome quart, independent of the player-facing biome label.
+
 The owner accepted dry carvers at c5eb9bc8d. For aquifers use a fresh natural cluster and inspect member AquiferAt witnesses with spectator and night vision. Look at the waterline, space above it, and whether the chambers fit nearby dry caves. These pools can be sealed.
 
 Native carver trial — use a fresh hub world. Inspect the largest new cuts at the server report's member CarverAt coordinates in spectator mode. Follow their branches into older chambers and watch for abrupt stops at chunk edges, water breaches or openings to the void. Some systems can remain inaccessible. Ore visibility is deferred.

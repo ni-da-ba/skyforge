@@ -113,6 +113,12 @@ verify_server_result() {
     grep -Fxq 'member3PassageHash=-858253428' "$result"
     grep -Fxq 'member4PassageHash=-342764991' "$result"
     grep -Eq '^member[0-4]AquiferCells=[1-9][0-9]+$' "$result"
+    grep -Fxq 'member0AquiferHash=-1732671251' "$result"
+    grep -Fxq 'member0AquiferHeadHash=-1588343727' "$result"
+    grep -Fxq 'member4AquiferHash=-563522831' "$result"
+    grep -Fxq 'member4AquiferHeadHash=-1394332852' "$result"
+    test "$(grep -Ec '^member[1-3]AquiferCells=0$' "$result")" -eq 3
+    test "$(grep -Ec '^member[0-4]DecorLichen=[1-9][0-9]+$' "$result")" -ge 2
     # Native carvers change topology. Compare all five new passage hashes on reopen.
     if [[ "$result" == "$server_result" ]]; then
       test "$(grep -Ec '^member[0-4]CarverAdded=[1-9][0-9]*$' "$result")" -ge 2
@@ -488,6 +494,7 @@ stable_fields="$stable_fields|^member[0-4]Geology[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Volume[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Passage[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Aquifer[A-Za-z]+="
+stable_fields="$stable_fields|^member[0-4]Decor[A-Za-z]+="
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)
 grep -Eq '^generationReapplied=false$' "$reopen_result"

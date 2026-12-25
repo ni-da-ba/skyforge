@@ -10,6 +10,16 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterProviderPassageTest {
     @Test
+    void caveHabitatFollowsTranslatedSourceQuartAcrossNegativeCoordinates() {
+        var sample = new SkyforgeClusterProviderCaveSurvey.Sample(new ChunkPos(2, -8), -64);
+        sample.habitats = new byte[32];
+        sample.habitats[31] = 5;
+        assertEquals(5, SkyforgeClusterCaveHabitat.lookup(sample, new BlockPos(-1, 141, -4), 201));
+        assertEquals(0, SkyforgeClusterCaveHabitat.lookup(sample, new BlockPos(-1, 140, -4), 201));
+        assertEquals(0, SkyforgeClusterCaveHabitat.lookup(sample, new BlockPos(-1, 145, -4), 201));
+        assertEquals(0, SkyforgeClusterCaveHabitat.lookup(sample, new BlockPos(-5, 141, -4), 201));
+    }
+    @Test
     void providerWaterAndHeadroomTravelTogetherUnlessTheyDrainIntoDryPassages() {
         var sample = new SkyforgeClusterProviderCaveSurvey.Sample(new ChunkPos(2, 3), -64);
         var pool = new SkyforgeClusterAquifer();
