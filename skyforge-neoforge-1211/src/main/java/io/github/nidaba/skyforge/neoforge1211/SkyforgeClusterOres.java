@@ -44,6 +44,15 @@ final class SkyforgeClusterOres {
             }
         } finally {
             scope.close();
+            // OreFeature edits section palettes directly, including across chunk
+            // boundaries. Mark the loaded feature margin for the next save.
+            for (int x = pos.x - 2; x <= pos.x + 2; x++) {
+                for (int z = pos.z - 2; z <= pos.z + 2; z++) {
+                    var target = level.getChunkSource().getChunkNow(x, z);
+                    if (target != null && SkyforgeNeoForge1211SurfaceStage.clusterGround(target.getPos()).isPresent())
+                        target.setUnsaved(true);
+                }
+            }
         }
         ground.oresFinished = true;
     }
