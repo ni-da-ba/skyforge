@@ -10,6 +10,14 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterProviderPassageTest {
     @Test
+    void nativeRockFeaturesExcludeSoilAndLooseSediment() {
+        for (var path : java.util.List.of("ore_granite_upper", "ore_diorite_lower", "ore_andesite_upper",
+                "ore_tuff", "ore_iron_small")) assertTrue(SkyforgeClusterOres.admits(path));
+        for (var path : java.util.List.of("ore_dirt", "ore_gravel", "ore_granitefake"))
+            assertTrue(!SkyforgeClusterOres.admits(path));
+    }
+
+    @Test
     void fallbackTracksSourceElevationAcrossIslandAltitudes() {
         int mixed = 0;
         for (int x = -32; x < 32; x++) {
@@ -39,6 +47,9 @@ final class SkyforgeClusterProviderPassageTest {
         interior.set(0, 6);
         interior.clear(2);
         var result = data.apply(terrain, interior, 100);
+        assertTrue(result.hosts().oreHosts().get(2));
+        assertTrue(!result.hosts().oreHosts().get(3));
+        assertTrue(!result.hosts().oreHosts().get(0));
         assertEquals(2, result.hosts().changes());
         assertTrue(result.hosts().wasStone(0, blocks.defaultBlockState()));
         assertTrue(!result.hosts().wasStone(1, blocks.defaultBlockState()));

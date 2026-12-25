@@ -74,7 +74,8 @@ final class SkyforgePopulationExecutionStage {
         }
 
         var ground = vegetationGround(operation);
-        var lake = ground.isPresent() && level.orElse(null) instanceof net.minecraft.server.level.ServerLevel server
+        boolean clusterOres = SkyforgeClusterOres.active(operation);
+        var lake = (ground.isPresent() || clusterOres) && level.orElse(null) instanceof net.minecraft.server.level.ServerLevel server
                 && SkyforgeClusterLake.enabled(server) ? SkyforgeClusterLake.data(server) : null;
         Predicate<BlockPos> ownerSolid = position -> {
             if (ground.isPresent()) {
@@ -90,9 +91,13 @@ final class SkyforgePopulationExecutionStage {
                     .orElseThrow(() -> new IllegalStateException("Skyforge runtime binding disappeared during population"));
         };
         Predicate<BlockPos> foreignSolid = position -> {
-            if (SkyforgeClusterOres.active(operation) && !SkyforgeNeoForge1211SurfaceStage
-                    .clusterGround(new net.minecraft.world.level.ChunkPos(position))
-                    .map(g -> g.oreHost(operation.volumeId(), position)).orElse(false)) return true;
+            if (clusterOres) {
+                if (lake == null || !SkyforgeNeoForge1211SurfaceStage
+                        .clusterGround(new net.minecraft.world.level.ChunkPos(position))
+                        .map(g -> g.oreHost(operation.volumeId(), position)).orElse(false)) return true;
+                for (var direction : net.minecraft.core.Direction.values())
+                    if (lake.contains(position.relative(direction))) return true;
+            }
             if (lake != null && (lake.contains(position) || lake.cave().protects(position)
                     || lake.protectsPassage(position))) return true;
             if (ground.isPresent() && !originChunkContains(operation, position)) {

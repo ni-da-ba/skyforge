@@ -7,9 +7,13 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.feature.Feature;
 
-/** Fresh hub interiors only, after cave commit and before vegetation. */
+/** Fresh hub rock only, after cave commit and before vegetation. */
 final class SkyforgeClusterOres {
     private static final GenerationStep.Decoration STEP = GenerationStep.Decoration.UNDERGROUND_ORES;
+    private static final java.util.regex.Pattern FEATURES = java.util.regex.Pattern.compile(
+            "ore_(coal|iron|copper|gold|lapis|redstone|diamond|emerald|granite|andesite|diorite|tuff)(_.+)?");
+
+    static boolean admits(String path) { return FEATURES.matcher(path).matches(); }
 
     static boolean active(SkyforgePopulationOperation operation) {
         return operation.generationStep() == STEP.ordinal() && SkyforgeClusterSummits.hub();
@@ -36,7 +40,7 @@ final class SkyforgeClusterOres {
                 if (!SkyforgeCreateUndergroundResourceAuthority.admits(name, STEP)
                         || !name.getNamespace().equals("minecraft")
                         || placed.value().feature().value().feature() != Feature.ORE
-                        || !name.getPath().matches("ore_(coal|iron|copper|gold|lapis|redstone|diamond|emerald)(_.+)?"))
+                        || !admits(name.getPath()))
                     continue;
                 var op = SkyforgePopulationOperation.create(plan.volumeId(), pos, name, STEP.ordinal(), ordinal);
                 SkyforgeNativePlacedFeatureRunner.place(level, level.getChunkSource().getGenerator(), placed,

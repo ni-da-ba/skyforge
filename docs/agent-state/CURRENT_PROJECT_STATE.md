@@ -3,8 +3,9 @@
 Owner accepted the #1597 starter cluster and the shrubland daylight opening
 at 732fe605e. The volumetric geology trial at 3ceae9316 retained 1,654 mineral
 blocks. Owner saw substantial caves in the full-footprint 6c152c5dc review.
-Next is registry ore placement in the geology frame and coherent fallback
-rock at missing provider samples. Survival balance remains open.
+The #1602 ore pass had little visible variety in owner review. Next is
+native rock formation and exposed mineral checks across cave and exterior
+faces. Survival balance and regional enrichment remain open.
 
 ## Natural cluster
 
