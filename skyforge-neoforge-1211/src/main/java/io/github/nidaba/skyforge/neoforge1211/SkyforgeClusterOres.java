@@ -27,7 +27,8 @@ final class SkyforgeClusterOres {
         if (steps.size() <= STEP.ordinal()) return;
         var origin = new BlockPos(pos.getMinBlockX(), level.getMinBuildHeight(), pos.getMinBlockZ());
         int index = 0;
-        try (var scope = SkyforgeDeferredPopulationPostProcessingBridge.open(level)) {
+        var scope = SkyforgeDeferredPopulationPostProcessingBridge.open(level);
+        try {
             for (var placed : steps.get(STEP.ordinal())) {
                 int ordinal = index++;
                 if (placed.unwrapKey().isEmpty()) continue;
@@ -41,6 +42,8 @@ final class SkyforgeClusterOres {
                 SkyforgeNativePlacedFeatureRunner.place(level, level.getChunkSource().getGenerator(), placed,
                         biome, op, origin, 0);
             }
+        } finally {
+            scope.close();
         }
         ground.oresFinished = true;
     }

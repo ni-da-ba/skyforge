@@ -101,7 +101,7 @@ final class SkyforgeClusterGeology {
     static boolean deepFallback(int sourceY, int x, int z) {
         if (sourceY <= 0) return true;
         if (sourceY >= 8) return false;
-        long hash = net.minecraft.util.Mth.getSeed(x, sourceY, z);
+        long hash = it.unimi.dsi.fastutil.HashCommon.mix(BlockPos.asLong(x, sourceY, z));
         return (hash & 7) >= sourceY;
     }
 

@@ -1520,7 +1520,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         var sample = surface.orElseThrow();
         var plan = SkyforgeNativeSurfacePopulationPlan.surfaceEcology(
                 volumeId, resolver, MAXIMUM_ATTACHMENT_DEPTH);
-        SkyforgeClusterOres.populate(level, plan, chunkPos);
+        if (level instanceof ServerLevel server) SkyforgeClusterOres.populate(server, plan, chunkPos);
         var population = surfaceEcologyCoordinator.populate(level, generator, plan, chunkPos);
         if (!population.terrainPresent() || population.phases().isEmpty()) {
             throw new IllegalStateException("SF-IMP-0054 surface-ecology coordinator did not process "
