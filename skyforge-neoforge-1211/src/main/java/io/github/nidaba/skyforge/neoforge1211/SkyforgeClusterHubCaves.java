@@ -32,6 +32,9 @@ final class SkyforgeClusterHubCaves {
     private final Set<BlockPos> protectedCells = new HashSet<>();
 
     boolean protects(BlockPos p) { return protectedCells.contains(p); }
+    void auditField(ServerLevel level, String label, Set<Long> water) {
+        SkyforgeClusterBiomeField.audit(level, label, passages.getOrDefault(label, Set.of()), water);
+    }
     boolean air(String label, BlockPos p) { return passages.getOrDefault(label, Set.of()).contains(p); }
 
     private void remember(String label, Set<BlockPos> air, Set<BlockPos> exterior) {
@@ -284,6 +287,7 @@ final class SkyforgeClusterHubCaves {
                 }
                 var cave = new HashSet<>(best);
                 cave.addAll(pool.head);
+                SkyforgeClusterBiomeField.compile(cave, pool.water, water);
                 var plants = SkyforgeClusterCaveHabitat.plan(level, water, cave, "member" + volume.id().groupOrdinal());
                 for (var entry : plants.entrySet()) {
                     var p = entry.getKey();

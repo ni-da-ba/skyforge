@@ -93,6 +93,7 @@ final class SkyforgeClusterLake extends SavedData {
                         riverSurfaces.put(BlockPos.asLong(column.x(), 0, column.z()),
                                 BlockPos.asLong(column.x(), choice.y(), column.z()));
                 }
+                if (SkyforgeClusterSummits.hub()) SkyforgeClusterBiomeField.rivers(mask, riverSurfaces);
             }
             setDirty();
         } catch (RuntimeException failure) {
@@ -116,6 +117,8 @@ final class SkyforgeClusterLake extends SavedData {
         if (label.equals("member3") && cascade != null) cascade.verify(level, this);
         var stream = feeders.get(label);
         var mask = java.util.Objects.requireNonNull(members.get(label), label);
+        if (SkyforgeClusterSummits.hub() && SkyforgeAutomatedAcceptanceHarness.serverMode())
+            hubCaves.auditField(level, label, mask);
         long digest = 0xcbf29ce484222325L;
         BlockPos anchor = null;
         for (long key : mask.stream().mapToLong(Long::longValue).sorted().toArray()) {

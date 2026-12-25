@@ -20,8 +20,7 @@ import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.configurations.MultifaceGrowthConfiguration;
 import net.minecraft.world.level.levelgen.feature.configurations.SimpleRandomFeatureConfiguration;
 
-/** Source quart feature membership follows the same translation as the cave.
- * This does not change the island's published biome palette. */
+/** Resolve native placement candidates against the same quarts sent to clients. */
 final class SkyforgeClusterCaveHabitat {
     private static final int LICHEN = 1, DRIP = 2, BLOSSOM = 4;
 
@@ -41,8 +40,12 @@ final class SkyforgeClusterCaveHabitat {
         for (int y = bottom; y < limit; y += 4) {
             var section = chunk.getSection(chunk.getSectionIndex(y));
             for (int i = 0; i < 16; i++) {
-                var biome = section.getNoiseBiome(i & 3, (y >> 2) & 3, i >> 2).value();
-                data[(y - bottom) * 4 + i] = masks.computeIfAbsent(biome, SkyforgeClusterCaveHabitat::mask);
+                var biome = section.getNoiseBiome(i & 3, (y >> 2) & 3, i >> 2);
+                int identity = biome.is(net.minecraft.world.level.biome.Biomes.LUSH_CAVES)
+                        ? SkyforgeClusterBiomeField.LUSH : biome.is(net.minecraft.world.level.biome.Biomes.DRIPSTONE_CAVES)
+                        ? SkyforgeClusterBiomeField.DRIPSTONE : 0;
+                data[(y - bottom) * 4 + i] = (byte) (identity
+                        | masks.computeIfAbsent(biome.value(), SkyforgeClusterCaveHabitat::mask));
             }
         }
         return data;
@@ -58,6 +61,62 @@ final class SkyforgeClusterCaveHabitat {
         return state.is(Blocks.GLOW_LICHEN) || state.is(Blocks.SPORE_BLOSSOM) || state.is(Blocks.POINTED_DRIPSTONE);
     }
 
+    // Run count, spread, source height and offset modifiers in source space.
+    // Scan and depth filters require the final island, and BiomeFilter would
+    // see the old palette until the completed chunk is published.
+    private static Map<BlockPos, Integer> sites(ServerLevel level, int datum, Set<BlockPos> cave) {
+        var chunks = new java.util.TreeSet<Long>();
+        for (var p : cave) chunks.add(ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4));
+        var registry = level.registryAccess().registryOrThrow(Registries.PLACED_FEATURE);
+        var generator = level.getChunkSource().getGenerator();
+        var sites = new HashMap<BlockPos, Integer>();
+        for (var key : java.util.List.of(CavePlacements.GLOW_LICHEN, CavePlacements.POINTED_DRIPSTONE,
+                CavePlacements.SPORE_BLOSSOM)) {
+            var placed = registry.getHolderOrThrow(key).value();
+            int type = key.equals(CavePlacements.GLOW_LICHEN) ? LICHEN
+                    : key.equals(CavePlacements.POINTED_DRIPSTONE) ? DRIP : BLOSSOM;
+            var context = new net.minecraft.world.level.levelgen.placement.PlacementContext(
+                    level, generator, java.util.Optional.of(placed));
+            for (long packed : chunks) {
+                var target = new ChunkPos(packed);
+                var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(target).orElseThrow();
+                var sample = ground.caveSample;
+                if (sample == null) continue;
+                var origin = new BlockPos(sample.pos.getMinBlockX(), sample.bottom, sample.pos.getMinBlockZ());
+                var delta = new BlockPos(target.getMinBlockX() - origin.getX(), datum - ground.sourceWater,
+                        target.getMinBlockZ() - origin.getZ());
+                var random = RandomSource.create(level.getSeed() ^ key.location().toString().hashCode())
+                        .forkPositional().at(origin);
+                var stream = java.util.stream.Stream.of(origin);
+                for (var modifier : placed.placement()) {
+                    if (modifier instanceof net.minecraft.world.level.levelgen.placement.BiomeFilter
+                            || modifier instanceof net.minecraft.world.level.levelgen.placement.EnvironmentScanPlacement
+                            || modifier instanceof net.minecraft.world.level.levelgen.placement.SurfaceRelativeThresholdFilter)
+                        break;
+                    stream = stream.flatMap(p -> modifier.getPositions(context, random, p));
+                }
+                stream.forEach(source -> {
+                    var p = source.offset(delta).immutable();
+                    if (!cave.contains(p)) return;
+                    if (type == DRIP || type == BLOSSOM) {
+                        int scan = 0;
+                        while (scan++ < 12 && cave.contains(p.above())) p = p.above();
+                        if (cave.contains(p.above())) return;
+                    }
+                    var local = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(p)).orElseThrow();
+                    if (type == LICHEN && !local.covered(p, 13)) return;
+                    var biome = local.field.at(p.getX() >> 2, p.getY() >> 2, p.getZ() >> 2, null);
+                    if (type == DRIP && !net.minecraft.world.level.biome.Biomes.DRIPSTONE_CAVES.equals(biome)) return;
+                    if (type == BLOSSOM && !net.minecraft.world.level.biome.Biomes.LUSH_CAVES.equals(biome)) return;
+                    if (local.caveSample == null || (lookup(local.caveSample, p, datum - local.sourceWater) & type) == 0)
+                        return;
+                    sites.merge(p, type, (a, b) -> a | b);
+                });
+            }
+        }
+        return sites;
+    }
+
     static Map<BlockPos, BlockState> plan(ServerLevel level, int water, Set<BlockPos> cave, String label) {
         var registry = level.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE);
         var lichen = registry.getHolderOrThrow(CaveFeatures.GLOW_LICHEN).value();
@@ -66,17 +125,14 @@ final class SkyforgeClusterCaveHabitat {
         var result = new HashMap<BlockPos, BlockState>();
         var positions = RandomSource.create(level.getSeed()).forkPositional();
         int common = 0, mineral = 0, lush = 0;
-        for (var p : cave.stream().sorted().toList()) {
-            var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(p)).orElse(null);
-            if (ground == null || ground.caveSample == null) continue;
-            int flags = lookup(ground.caveSample, p, water - ground.sourceWater);
+        var sites = sites(level, water, cave);
+        for (var p : sites.keySet().stream().sorted().toList()) {
+            int flags = sites.get(p);
             if ((flags & LICHEN) != 0) common++;
             if ((flags & DRIP) != 0) mineral++;
             if ((flags & BLOSSOM) != 0) lush++;
             if (flags == 0 || result.containsKey(p)) continue;
             var random = positions.at(p);
-            int roll = random.nextInt(100);
-            if (roll >= 18) continue;
             var ceiling = p.above();
             if (!cave.contains(ceiling) && cave.contains(p.below()) && cave.contains(p.below(2))
                     && cave.contains(p.below(3)) && SkyforgeClusterGeology.host(level.getBlockState(ceiling))) {
@@ -86,7 +142,7 @@ final class SkyforgeClusterCaveHabitat {
                             && tip.place(ceilingView(level, p, result), level.getChunkSource().getGenerator(), random, p))
                         continue;
                 }
-                if ((flags & BLOSSOM) != 0 && roll < 6 && blossom.config() instanceof
+                if ((flags & BLOSSOM) != 0 && blossom.config() instanceof
                         net.minecraft.world.level.levelgen.feature.configurations.SimpleBlockConfiguration config) {
                     var state = config.toPlace().getState(random, p);
                     if (state.is(Blocks.SPORE_BLOSSOM) && state.canSurvive(level, p)) {
@@ -95,7 +151,7 @@ final class SkyforgeClusterCaveHabitat {
                     }
                 }
             }
-            if (roll >= 4 || (flags & LICHEN) == 0 || !(lichen.config() instanceof MultifaceGrowthConfiguration config)
+            if ((flags & LICHEN) == 0 || !(lichen.config() instanceof MultifaceGrowthConfiguration config)
                     || config.placeBlock != Blocks.GLOW_LICHEN) continue;
             for (var d : config.getShuffledDirections(random)) {
                 if (!level.getBlockState(p.relative(d)).is(config.canBePlacedOn)) continue;
