@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+SF-IMP-1526 after #1603 — run biome-configured AIR carvers on detached provider terrain after snapshot capture. Transfer dry rock cuts through the island datum and buffered shell. Count additions, crossing components, contacts and net joins on write. Compare passage hashes on reopen and retain the previous water, terrain and reviewed entrance checks. Wet cavities and ore balance remain deferred.
+
 SF-IMP-1526 — owner found sparse visible ores and little granite at 10c615d95.
 Exercise native granite, diorite, andesite and tuff alongside registered ores.
 Admit solid rock hosts on owned outer layers while protecting water contacts.

@@ -633,6 +633,11 @@ final class MinecraftNativeSurfaceSnapshot {
         System.arraycopy(captured.worldYs, 0, tile, 0, SAMPLE_COUNT);
         captured.formationTile = tile;
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.captureSurface", stageStart);
+        if (SkyforgeClusterSummits.hub() && sample != null) {
+            long started = SkyforgeRuntimePerformanceMetrics.start();
+            SkyforgeClusterSourceCarvers.capture(level, generator, randomState, providerChunk, sample);
+            SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.carvers", started);
+        }
         return captured;
     }
 

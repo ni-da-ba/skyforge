@@ -106,12 +106,12 @@ verify_server_result() {
     # Retain the reviewed mouth even if another route is now longer.
     grep -Eq '^member1PassageReviewedWalk=[1-9][0-9]*$' "$result"
     test "$(grep -Ec '^member[0-4]PassageHash=-?[0-9]+$' "$result")" -eq 5
-    # Same topology as c505e9fe9 after changing shell lookup and deduplication.
-    grep -Fxq 'member0PassageHash=398612050' "$result"
-    grep -Fxq 'member1PassageHash=-502750176' "$result"
-    grep -Fxq 'member2PassageHash=493619400' "$result"
-    grep -Fxq 'member3PassageHash=-767395296' "$result"
-    grep -Fxq 'member4PassageHash=-1934423368' "$result"
+    # Native carvers change topology. Compare all five new passage hashes on reopen.
+    if [[ "$result" == "$server_result" ]]; then
+      test "$(grep -Ec '^member[0-4]CarverAdded=[1-9][0-9]*$' "$result")" -ge 2
+      grep -Eq '^member[0-4]CarverCrossings=[1-9][0-9]*$' "$result"
+      grep -Eq '^member[0-4]CarverContacts=[1-9][0-9]*$' "$result"
+    fi
     awk -F= '/^member[0-4]PassageLargest=/ && $2>16384 {large++}
              /^member[0-4]PassageSystems=/ && $2>4 {many++}
              END {exit !(large && many)}' "$result"

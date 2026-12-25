@@ -10,6 +10,27 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterProviderPassageTest {
     @Test
+    void sourceCarversUseLocalColumnsAndIslandDatumAndRespectVeto() {
+        var sample = new SkyforgeClusterProviderCaveSurvey.Sample(new ChunkPos(3, 4), -64);
+        sample.carved.set(255 + 256 * 3);
+        sample.carved.set(255 + 256 * 4);
+        var cuts = new LinkedHashSet<BlockPos>();
+        SkyforgeClusterSourceCarvers.collect(sample, new ChunkPos(-2, -1), 200, p -> p.getY() < 140, cuts);
+        assertEquals(java.util.Set.of(new BlockPos(-17, 139, -1)), cuts);
+    }
+
+    @Test
+    void shortLinkJoinsChambersAcrossChunkBoundaryButSolitaryCutIsRejected() {
+        var air = new LinkedHashSet<BlockPos>();
+        for (int x = -16; x <= 48; x++) if (x != 16) air.add(new BlockPos(x, 8, 0));
+        var cuts = new LinkedHashSet<>(java.util.List.of(new BlockPos(16, 8, 0), new BlockPos(90, 8, 0)));
+        assertEquals(2, SkyforgeClusterHubCaves.systems(air));
+        SkyforgeClusterSourceCarvers.integrate(air, cuts, null);
+        assertEquals(65, air.size());
+        assertEquals(1, SkyforgeClusterHubCaves.systems(air));
+    }
+
+    @Test
     void nativeRockFeaturesExcludeSoilAndLooseSediment() {
         for (var path : java.util.List.of("ore_granite_upper", "ore_diorite_lower", "ore_andesite_upper",
                 "ore_tuff", "ore_iron_small")) assertTrue(SkyforgeClusterOres.admits(path));
