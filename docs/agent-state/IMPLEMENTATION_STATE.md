@@ -1,5 +1,17 @@
 # Skyforge Implementation lane state
 
+SF-IMP-1526 — owner saw convincing chambers at c8a8b41bc, with exploration
+and resources still limited. Test natural daylight intersections of the same
+provider runs with dry slopes. Require a reversible floor route below cover
+on write and reopen. No forced entrance on every island.
+
+SF-IMP-1526 — owner accepted #1597 for starter cluster coherence. The next
+review isolates dry noise cavities from each member's own source. Require
+at least two members with connected floors, intact shells on write and reopen,
+and unchanged #1597 water, bed and central terrain fingerprints. No retrofit.
+Owner found the 44aecc776 single pockets too small. Require two members with
+at least 2,000 air cells each and a connected walk of 50 steps or more each.
+
 ## Natural cluster
 
 For #1514 use the existing Hub planner with a tableland anchor and four

@@ -1,5 +1,17 @@
 # SF-IMP-1526 Alpha Cluster Review
 
+The owner accepted the #1597 starter cluster. For the next natural cluster
+review use a fresh world. After vegetation appears on the island, enter
+spectator mode, enable night vision and teleport to its memberNPassageStart
+from the hub server result. Inspect the floor route to memberNPassageEnd,
+dry shell, abrupt cuts and relationship to the terrain above. This retains
+up to four dry systems per eligible island, with a shared 16,384-cell cap.
+The prior 768-cell single pocket was too small for meaningful review.
+The daylight pass allows extra connected provider cells near dry slopes.
+Inspect memberNPassageMouth from above and follow the floor toward
+memberNPassageInside. Check for sheer cutoffs, water and suspended vegetation.
+The test does not require entrances on every island.
+
 ## Natural cluster
 
 Run `runAlphaClusterBiomePopulationReviewClient` with `-PsfNaturalCluster=true`.

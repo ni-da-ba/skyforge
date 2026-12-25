@@ -42,6 +42,13 @@ final class SkyforgeClusterProviderCaveSurvey {
             default -> false;
         };
         if (!wanted && !basin) return null;
+        var sample = capture(chunk, generator);
+        if (wanted) SAMPLES.put(pos, sample);
+        return basin ? sample : null;
+    }
+
+    static Sample capture(ProtoChunk chunk, NoiseBasedChunkGenerator generator) {
+        var pos = chunk.getPos();
         int bottom = Math.max(chunk.getMinBuildHeight(), generator.getMinY());
         int limit = Math.min(chunk.getMaxBuildHeight(), generator.getMinY() + generator.getGenDepth());
         var sample = new Sample(pos, bottom);
@@ -54,8 +61,7 @@ final class SkyforgeClusterProviderCaveSurvey {
                 sample.visit(i, y, state.isAir(), !fluid.isEmpty(), fluid.is(FluidTags.LAVA));
             }
         }
-        if (wanted) SAMPLES.put(pos, sample);
-        return basin ? sample : null;
+        return sample;
     }
 
     static final class Sample {

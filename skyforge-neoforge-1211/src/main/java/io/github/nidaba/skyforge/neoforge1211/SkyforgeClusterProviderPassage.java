@@ -83,13 +83,18 @@ final class SkyforgeClusterProviderPassage {
 
     static void collect(SkyforgeClusterProviderCaveSurvey.Sample sample, int i, int shift,
             Predicate<BlockPos> allowed, Set<BlockPos> out) {
+        collect(sample, sample.pos, i, shift, allowed, out);
+    }
+
+    static void collect(SkyforgeClusterProviderCaveSurvey.Sample sample, ChunkPos destination, int i, int shift,
+            Predicate<BlockPos> allowed, Set<BlockPos> out) {
         for (int k = i; k < sample.dry.length(); k += 256) {
             if (!sample.dry.get(k)) continue;
             int first = k;
             while (sample.dry.get(k + 256)) k += 256;
             if (first == k || first < 256 || !sample.rock.get(first - 256) || !sample.rock.get(k + 256)) continue;
-            var base = new BlockPos(sample.pos.getMinBlockX() + (i & 15), sample.bottom + (first >> 8) + shift,
-                    sample.pos.getMinBlockZ() + (i >> 4));
+            var base = new BlockPos(destination.getMinBlockX() + (i & 15), sample.bottom + (first >> 8) + shift,
+                    destination.getMinBlockZ() + (i >> 4));
             int height = 1 + ((k - first) >> 8);
             int n = 0;
             while (n < height && allowed.test(base.above(n))) n++;
@@ -99,6 +104,10 @@ final class SkyforgeClusterProviderPassage {
 
     // Expand laterally through touching runs. A large cavern can supply multiple bounded patches.
     static Set<BlockPos> take(Set<BlockPos> remaining) {
+        return take(remaining, SkyforgeClusterCave.MAX_COMPONENT);
+    }
+
+    static Set<BlockPos> take(Set<BlockPos> remaining, int limit) {
         var patch = new LinkedHashSet<BlockPos>();
         var queue = new ArrayDeque<BlockPos>();
         queue.add(remaining.iterator().next());
@@ -108,7 +117,7 @@ final class SkyforgeClusterProviderPassage {
             while (remaining.contains(p.below())) p = p.below();
             int height = 1;
             while (remaining.contains(p.above(height))) height++;
-            if (patch.size() + height > SkyforgeClusterCave.MAX_COMPONENT) {
+            if (patch.size() + height > limit) {
                 if (patch.isEmpty()) for (int y = 0; y < height; y++) remaining.remove(p.above(y));
                 break;
             }

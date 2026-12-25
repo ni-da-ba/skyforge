@@ -90,7 +90,8 @@ final class SkyforgePopulationExecutionStage {
                     .orElseThrow(() -> new IllegalStateException("Skyforge runtime binding disappeared during population"));
         };
         Predicate<BlockPos> foreignSolid = position -> {
-            if (lake != null && (lake.contains(position) || lake.cave().protects(position))) return true;
+            if (lake != null && (lake.contains(position) || lake.cave().protects(position)
+                    || lake.protectsPassage(position))) return true;
             if (ground.isPresent() && !originChunkContains(operation, position)) {
                 var target = new net.minecraft.world.level.ChunkPos(position);
                 if (Math.abs(target.x - operation.originChunk().x) > 2
