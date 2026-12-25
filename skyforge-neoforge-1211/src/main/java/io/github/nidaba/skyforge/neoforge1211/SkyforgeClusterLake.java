@@ -25,6 +25,13 @@ final class SkyforgeClusterLake extends SavedData {
     private Set<Long> forest = Set.of();
     private final Map<String, Set<Long>> members = new java.util.HashMap<>();
     private final Set<Long> memberWater = new HashSet<>();
+    private final Set<Long> riverSurfaces = new HashSet<>();
+
+    boolean riverHabitat(BlockPos p) {
+        return riverSurfaces.contains(BlockPos.asLong(p.getX(), SkyforgeClusterSummits.WATER, p.getZ()))
+                && memberWater.contains(p.asLong()) && memberWater.contains(p.above().asLong())
+                && memberWater.contains(p.below().asLong());
+    }
     private SkyforgeSpineCascade cascade;
 
     private void registerCascade(SkyforgeSpineCascade value) {
@@ -66,6 +73,12 @@ final class SkyforgeClusterLake extends SavedData {
             }
             if (!mask.isEmpty()) SkyforgeClusterLakeBed.finish(level, mask, choice.y(), survey, label, landscape);
             members.put(label, Set.copyOf(mask));
+            if (SkyforgeClusterSummits.enabled() && choice != null) {
+                for (var column : choice.columns()) {
+                    if (survey.river(column.x(), column.z()))
+                        riverSurfaces.add(BlockPos.asLong(column.x(), choice.y(), column.z()));
+                }
+            }
             setDirty();
         } catch (RuntimeException failure) {
             memberWater.removeAll(mask);
@@ -109,6 +122,8 @@ final class SkyforgeClusterLake extends SavedData {
             verifyPoolTick(level, anchor);
             if (stream != null && stream.size() > 0) stream.verify(level, this, mask, anchor.getY(), label);
             SkyforgeClusterLakeBed.verify(level, mask, anchor.getY(), label + "Bed");
+            if (SkyforgeClusterSummits.enabled() && SkyforgeAutomatedAcceptanceHarness.serverMode())
+                SkyforgeClusterRiverHabitat.verify(level, mask, label);
         }
         SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "StreamCells", stream == null ? 0 : stream.size(),
                 label + "Water", mask.size(),
@@ -283,6 +298,10 @@ final class SkyforgeClusterLake extends SavedData {
                 lake.feeders.put(label, stream);
             }
         }
+        for (long key : tag.getLongArray("riverSurfaces")) {
+            if (!lake.memberWater.contains(key) || BlockPos.of(key).getY() != SkyforgeClusterSummits.WATER
+                    || !lake.riverSurfaces.add(key)) throw new IllegalStateException("Invalid island river surface");
+        }
         if (tag.contains("spineCascadeLip")) {
             if (!Set.of().equals(lake.members.get("member3")) || lake.feeders.containsKey("member3"))
                 throw new IllegalStateException("Conflicting Spine water");
@@ -306,6 +325,8 @@ final class SkyforgeClusterLake extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putLongArray("cells", cells.stream().mapToLong(Long::longValue).sorted().toArray());
+        if (!riverSurfaces.isEmpty())
+            tag.putLongArray("riverSurfaces", riverSurfaces.stream().mapToLong(Long::longValue).sorted().toArray());
         if (cascade != null) tag.putLong("spineCascadeLip", cascade.lip().asLong());
         members.forEach((label, mask) -> tag.putLongArray(label, mask.stream().mapToLong(Long::longValue).sorted().toArray()));
         tag.putLongArray("westStream", west.save());

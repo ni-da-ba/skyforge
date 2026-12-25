@@ -174,6 +174,10 @@ public final class SkyforgeNeoForge1211ChunkAdapter {
     public MinecraftChunkMaterialization materialize(ChunkPos chunkPos, int minimumY, int height) {
         MinecraftChunkBounds chunkBounds = new MinecraftChunkBounds(chunkPos, minimumY, height);
         var candidates = catalog.query(chunkBounds.worldBounds());
+        // The comparison islands are disjoint. Reuse the exact-volume
+        // classifier and its proven-air skips across the tall write span.
+        if (SkyforgeClusterSummits.enabled() && candidates.size() == 1)
+            return materialize(candidates.getFirst().id(), chunkPos, minimumY, height);
         List<SkyIslandTerrainInterpreter> interpreters = candidates.stream()
                 .map(candidate -> requireInterpreter(candidate.id()))
                 .toList();

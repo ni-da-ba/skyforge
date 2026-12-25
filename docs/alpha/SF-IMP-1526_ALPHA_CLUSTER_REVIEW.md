@@ -2,6 +2,11 @@
 
 ## Summit and scale comparison
 
+Use a new save for river habitat. Check submerged patches of clay and sand,
+especially around the river at X 512. Observe natural salmon from a distance
+with mob spawning enabled. The server checks verify eligibility, not timing.
+The surrounding biome may still appear in F3 over water.
+
 For the landscape profiles use a fresh world. The river at X 512 retains the
 accepted valley treatment. Compare hills, highlands and alpine terrain from
 east of each summit. Check that increasing height leaves recognizable slopes

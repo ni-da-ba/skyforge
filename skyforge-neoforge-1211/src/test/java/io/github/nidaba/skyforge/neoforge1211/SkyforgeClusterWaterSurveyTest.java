@@ -11,6 +11,18 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterWaterSurveyTest {
     @Test
+    void riverHabitatRequiresBothWaterAndProviderRiverIdentity() {
+        var survey = new SkyforgeClusterWaterSurvey();
+        survey.add(-1, 16, 230, 6, null, 56, true);
+        survey.add(0, 16, 236, 0, null, 62, true);
+        survey.add(-1, 15, 230, 6, null, 56, false);
+        assertTrue(survey.river(-1, 16));
+        assertFalse(survey.river(0, 16));
+        assertFalse(survey.river(-1, 15));
+        assertFalse(survey.river(0, 15));
+    }
+
+    @Test
     void reliefCannotMoveTheBlendedWaterline() {
         for (int edge = 1; edge <= 32; edge++) {
             for (int source = 160; source < 470; source++) {

@@ -221,6 +221,16 @@ final class MinecraftNativeSurfaceSnapshot {
 
         if (SkyforgeClusterSummits.enabled() && candidateVolumes.size() == 1) {
             var owner = candidateVolumes.getFirst().id();
+            // Bounds include large empty corners. No solid column means the
+            // top adapter has nowhere to place a provider sample. Preserve
+            // the normal snapshot lifecycle for fresh and resumed chunks.
+            if (!hasIslandColumn(owner, targetChunk.getPos())) {
+                SkyforgeRuntimePerformanceMetrics.recordSample("terrain.providerSnapshot.emptyFootprint", 1);
+                int[] absent = new int[SAMPLE_COUNT];
+                Arrays.fill(absent, Integer.MIN_VALUE);
+                return new MinecraftNativeSurfaceSnapshot(targetChunk.getPos(), generator.getSeaLevel() - 1,
+                        absent, new ResourceLocation[SAMPLE_COUNT], emptySurfaceStrata());
+            }
             var selection = SkyforgeClusterSummits.select(randomState, generator.getSeaLevel() - 1,
                     (x, z) -> generator.getBaseHeight(x, z,
                             net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, level, randomState) - 1);
@@ -506,6 +516,13 @@ final class MinecraftNativeSurfaceSnapshot {
         return originChunkSurfaceYs[0];
     }
 
+    private static boolean hasIslandColumn(SkyIslandWorldVolumeId owner, ChunkPos chunk) {
+        for (int z = chunk.getMinBlockZ(); z <= chunk.getMaxBlockZ(); z++)
+            for (int x = chunk.getMinBlockX(); x <= chunk.getMaxBlockX(); x++)
+                if (SkyforgeNeoForge1211SurfaceStage.integerSolidRange(owner, x, z).isPresent()) return true;
+        return false;
+    }
+
     private static MinecraftNativeSurfaceSnapshot cachedProviderSurfaceChunk(
             WorldGenRegion level,
             StructureManager structureManager,
@@ -564,10 +581,17 @@ final class MinecraftNativeSurfaceSnapshot {
                 ? captureProviderSurfaceHeights(providerChunk) : new int[SAMPLE_COUNT];
         stageStart = SkyforgeRuntimePerformanceMetrics.start();
         if (remote) {
-            var sourceBiomes = level.getBiomeManager().withDifferentSource(
-                    (x, y, z) -> generator.getBiomeSource().getNoiseBiome(x, y, z, randomState.sampler()));
+            // Surface rules revisit the same quart many times. Keep the exact
+            // provider sampler (including the halo), scoped to this one build.
+            var biomes = new HashMap<Long, net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>>();
+            var sampler = randomState.sampler();
+            var source = generator.getBiomeSource();
+            var sourceBiomes = level.getBiomeManager().withDifferentSource((x, y, z) ->
+                    biomes.computeIfAbsent(BlockPos.asLong(x, y, z),
+                            ignored -> source.getNoiseBiome(x, y, z, sampler)));
             generator.buildSurface(providerChunk, new net.minecraft.world.level.levelgen.WorldGenerationContext(generator, level),
                     randomState, structureManager, sourceBiomes, level.registryAccess().registryOrThrow(Registries.BIOME), blender);
+            SkyforgeRuntimePerformanceMetrics.recordSample("terrain.providerSnapshot.surfaceQuartSamples", biomes.size());
         } else {
             generator.buildSurface(level, structureManager, randomState, providerChunk);
         }
@@ -577,7 +601,7 @@ final class MinecraftNativeSurfaceSnapshot {
                 providerChunk,
                 providerTerrainDatumY(generator, level, randomState));
         captured.caveSample = sample;
-        if (tile.length > SAMPLE_COUNT && SkyforgeAutomatedAcceptanceHarness.serverMode()) {
+        if (tile.length > SAMPLE_COUNT && (remote || SkyforgeAutomatedAcceptanceHarness.serverMode())) {
             captured.waterBiomes = new byte[SAMPLE_COUNT];
             for (int i = 0; i < SAMPLE_COUNT; i++) {
                 if (tile[i] == Integer.MIN_VALUE) {

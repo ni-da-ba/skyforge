@@ -27,6 +27,19 @@ final class SkyforgeNeoForge1211ChunkAdapterTest {
     private static final int HEIGHT = 248;
 
     @Test
+    void exactProjectionMatchesCompositeAtSummitCenterRimAndEmptyCorner() {
+        var catalog = SkyforgeAlphaClusterCatalog.summitComparison(592850352L);
+        var adapter = new SkyforgeNeoForge1211ChunkAdapter(catalog, SkyIslandTerrainProfile.reference(),
+                new SkyforgeMinecraftBlockPalette());
+        var id = catalog.volumes().get(2).id();
+        for (ChunkPos pos : List.of(new ChunkPos(64, 0), new ChunkPos(67, -1), new ChunkPos(69, 5))) {
+            var composite = adapter.materialize(pos, 96, 441);
+            assertEquals(1, composite.candidateVolumeReferences());
+            assertArrayEquals(composite.blockKeys(), adapter.materialize(id, pos, 96, 441).blockKeys());
+        }
+    }
+
+    @Test
     void adjacentChunksCrossingAnIslandSeamAreOrderIndependentAndContinuous() {
         SkyforgeNeoForge1211ChunkAdapter adapter = new SkyforgeNeoForge1211ChunkAdapter(
                 catalog(),

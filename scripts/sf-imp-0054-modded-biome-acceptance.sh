@@ -105,13 +105,22 @@ verify_server_result() {
       grep -Fxq "${island}SurfaceBiomeMismatches=0" "$result"
     done
     grep -Eq '^member1Water=[1-9][0-9]+$' "$result"
-    # Only the plain and river retain their previous source coordinates.
-    local summit_water=(13001614194153406061 17413905655049758127)
-    for i in 0 1; do
+    # Same native sites and water layout as the accepted #1595 comparison.
+    local summit_water=(13001614194153406061 17413905655049758127 9867642214430652832 1901573659804438499 12099208221982708336)
+    local centers=(1006989198 1962845732 -1860964382 1808764313 -632661605)
+    for i in 0 1 2 3 4; do
       grep -Fxq "member${i}WaterDigest=${summit_water[i]}" "$result"
+      grep -Eq "^member${i}FishCells=[1-9][0-9]*$" "$result"
+      if [[ "$result" == "$server_result" ]]; then
+        grep -Fxq "member${i}CenterHash=${centers[i]}" "$result"
+      fi
     done
+    grep -Eq '^member1BedClay=[1-9][0-9]*$' "$result"
+    grep -Eq '^member1BedSand=[1-9][0-9]*$' "$result"
     if [[ "$result" == "$server_result" ]]; then
       grep -Fxq 'valleyProtectedChanges=0' "$result"
+      grep -Eq '^perf\.terrain\.providerSnapshot\.emptyFootprint\.samples=[1-9][0-9]*$' "$result"
+      grep -Eq '^perf\.terrain\.exactMaterialization\.provenAirSkippedVoxels\.total=[1-9][0-9]*$' "$result"
       grep -Fxq 'valleyOldPeakBefore=473' "$result"
       grep -Fxq 'member1FullDepth=3376' "$result"
       local before after
@@ -395,6 +404,7 @@ fi
 stable_fields='^(protectedTrunkCells|lowerIslandVolume|upperIslandVolume|forestSurfaceChunks|providerSurfaceChunks|clusterBiomeDigest|lakeDigest|forestLake[A-Za-z]+|shore[A-Za-z]+|(forest|shrubland)(Feeder|Valley)[A-Za-z]+|cave[A-Za-z]+)='
 stable_fields="$stable_fields|^member[0-4](Digest|Logs|Biome|Height|Chunks|Water|WaterDigest|Anchor|Bed[A-Za-z]+|StreamCells|Feeder[A-Za-z]+|Valley[A-Za-z]+)="
 stable_fields="$stable_fields|^spineCascade[A-Za-z]+="
+stable_fields="$stable_fields|^member[0-4]Fish(Cells|Witness)="
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)
 grep -Eq '^generationReapplied=false$' "$reopen_result"
