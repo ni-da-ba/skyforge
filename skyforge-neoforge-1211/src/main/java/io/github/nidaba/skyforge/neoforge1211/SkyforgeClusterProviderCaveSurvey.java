@@ -58,6 +58,8 @@ final class SkyforgeClusterProviderCaveSurvey {
                 var state = chunk.getBlockState(cursor.set(pos.getMinBlockX() + (i & 15), y,
                         pos.getMinBlockZ() + (i >> 4)));
                 var fluid = state.getFluidState();
+                if (sample.roof[i] != Integer.MIN_VALUE && state.is(Blocks.WATER) && fluid.isSource())
+                    sample.waterSources.set(i + 256 * (y - bottom));
                 sample.visit(i, y, state.isAir(), !fluid.isEmpty(), fluid.is(FluidTags.LAVA));
             }
         }
@@ -71,6 +73,7 @@ final class SkyforgeClusterProviderCaveSurvey {
         final BitSet dry = new BitSet();
         final BitSet rock = new BitSet();
         final BitSet carved = new BitSet();
+        final BitSet waterSources = new BitSet();
         int shallow, middle, deep, wet, lava;
 
         Sample(ChunkPos pos, int bottom) {

@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+SF-IMP-1526 — owner accepted #1604 dry carvers after five server configurations passed. The next trial transfers roofed provider source water and headroom within solid island shells. Reject pools draining into accepted air, compare wet masks on reopen and preserve the five reviewed dry hashes. No lava or retrofits.
+
 SF-IMP-1526 after #1603 — run biome-configured AIR carvers on detached provider terrain after snapshot capture. Transfer dry rock cuts through the island datum and buffered shell. Count additions, crossing components, contacts and net joins on write. Compare passage hashes on reopen and retain the previous water, terrain and reviewed entrance checks. Wet cavities and ore balance remain deferred.
 
 SF-IMP-1526 — owner found sparse visible ores and little granite at 10c615d95.

@@ -106,6 +106,13 @@ verify_server_result() {
     # Retain the reviewed mouth even if another route is now longer.
     grep -Eq '^member1PassageReviewedWalk=[1-9][0-9]*$' "$result"
     test "$(grep -Ec '^member[0-4]PassageHash=-?[0-9]+$' "$result")" -eq 5
+    # Preserve the owner-reviewed #1604 dry caves independently of the wet extension.
+    grep -Fxq 'member0PassageHash=469422516' "$result"
+    grep -Fxq 'member1PassageHash=744337596' "$result"
+    grep -Fxq 'member2PassageHash=-219664565' "$result"
+    grep -Fxq 'member3PassageHash=-858253428' "$result"
+    grep -Fxq 'member4PassageHash=-342764991' "$result"
+    grep -Eq '^member[0-4]AquiferCells=[1-9][0-9]+$' "$result"
     # Native carvers change topology. Compare all five new passage hashes on reopen.
     if [[ "$result" == "$server_result" ]]; then
       test "$(grep -Ec '^member[0-4]CarverAdded=[1-9][0-9]*$' "$result")" -ge 2
@@ -480,6 +487,7 @@ stable_fields="$stable_fields|^hubDrySpawn="
 stable_fields="$stable_fields|^member[0-4]Geology[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Volume[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Passage[A-Za-z]+="
+stable_fields="$stable_fields|^member[0-4]Aquifer[A-Za-z]+="
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)
 grep -Eq '^generationReapplied=false$' "$reopen_result"

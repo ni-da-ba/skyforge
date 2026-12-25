@@ -1,13 +1,12 @@
 # Skyforge current project state
 
-Starter cluster trial after #1603 — owner saw little geological change. Defer mineral tuning and evaluate dry native carvers against the existing five islands. Visual acceptance remains open.
+Owner accepted #1604 native dry caves at c5eb9bc8d as vastly improved. Next evaluate enclosed provider aquifers while preserving the approved dry layouts. Defer mineral tuning after limited visible change in #1603.
 
 Owner accepted the #1597 starter cluster and the shrubland daylight opening
 at 732fe605e. The volumetric geology trial at 3ceae9316 retained 1,654 mineral
 blocks. Owner saw substantial caves in the full-footprint 6c152c5dc review.
-The #1602 ore pass had little visible variety in owner review. Next is
-native rock formation and exposed mineral checks across cave and exterior
-faces. Survival balance and regional enrichment remain open.
+The #1602 ore pass had little visible variety in owner review.
+Survival balance and regional enrichment remain open.
 
 ## Natural cluster
 
