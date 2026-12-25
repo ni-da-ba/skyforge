@@ -16,7 +16,9 @@ import net.minecraft.world.level.block.FallingBlock;
 
 /** Fresh hub members only. A single rigid translation keeps native vertical runs intact. */
 final class SkyforgeClusterHubCaves {
-    private static final int WIDTH = 6;
+    private static final int WIDTH = 10;
+    private static final int MEMBER_LIMIT = 16384;
+    private static final int MAX_SYSTEMS = 4;
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     private final Map<String, Search> searches = new HashMap<>();
     private final Map<String, Set<BlockPos>> passages = new HashMap<>();
@@ -44,12 +46,48 @@ final class SkyforgeClusterHubCaves {
         return true;
     }
 
+    // Rank entire connected components before spending the island budget.
+    // Keep smaller native neighbours without requiring artificial links between them.
+    static final class Networks {
+        private record SystemPatch(Set<BlockPos> air, SkyforgeClusterCaveRoute route) {}
+        private final java.util.List<SystemPatch> ranked = new java.util.ArrayList<>();
+
+        void consider(Set<BlockPos> patch) {
+            if (patch.size() < 96) return;
+            var route = SkyforgeClusterCaveRoute.best(patch);
+            if (route.span() < 12 || route.floorCells() < 24) return;
+            int i = 0;
+            while (i < ranked.size() && !route.betterThan(ranked.get(i).route())) i++;
+            ranked.add(i, new SystemPatch(patch, route));
+        }
+
+        Set<BlockPos> select() {
+            var selected = new LinkedHashSet<BlockPos>();
+            int count = 0;
+            for (var patch : ranked) {
+                if (selected.isEmpty() && patch.air().size() > MEMBER_LIMIT) {
+                    var frontier = new LinkedHashSet<BlockPos>();
+                    frontier.add(patch.route().start());
+                    frontier.addAll(patch.air());
+                    var bounded = SkyforgeClusterProviderPassage.take(frontier, MEMBER_LIMIT);
+                    var route = SkyforgeClusterCaveRoute.best(bounded);
+                    if (route.span() >= 12 && route.floorCells() >= 24) return bounded;
+                    continue;
+                }
+                if (patch.air().size() + selected.size() > MEMBER_LIMIT) continue;
+                selected.addAll(patch.air());
+                if (++count == MAX_SYSTEMS) break;
+            }
+            return selected;
+        }
+    }
+
     private static final class Search {
         private final SkyIslandWorldVolume volume;
         private final int x0, z0, water;
         private final Set<BlockPos> remaining = new LinkedHashSet<>();
         private Set<BlockPos> best = Set.of();
-        private SkyforgeClusterCaveRoute route = SkyforgeClusterCaveRoute.EMPTY;
+        private final Networks networks = new Networks();
         private int column;
 
         Search(SkyIslandWorldVolume volume) {
@@ -101,13 +139,11 @@ final class SkyforgeClusterHubCaves {
                                                 checked.computeIfAbsent(q, key -> solid(level, lake, key))), remaining);
                     }
                 } else if (!remaining.isEmpty()) {
-                    var patch = SkyforgeClusterProviderPassage.take(remaining);
-                    var candidate = SkyforgeClusterCaveRoute.best(patch);
-                    if (candidate.span() >= 12 && candidate.floorCells() >= 24 && candidate.betterThan(route)) {
-                        best = patch;
-                        route = candidate;
-                    }
-                } else return true;
+                    networks.consider(SkyforgeClusterProviderPassage.take(remaining, Integer.MAX_VALUE));
+                } else {
+                    best = networks.select();
+                    return true;
+                }
             } while (System.nanoTime() - started < 3_000_000L);
             return false;
         }
@@ -143,7 +179,7 @@ final class SkyforgeClusterHubCaves {
     void restore(CompoundTag tag, String label, SkyIslandWorldVolume volume, Set<Long> water) {
         long[] keys = tag.getLongArray(label + "NativePassage");
         if (keys.length == 0) return;
-        if (!SkyforgeClusterSummits.hub() || keys.length > SkyforgeClusterCave.MAX_COMPONENT)
+        if (!SkyforgeClusterSummits.hub() || keys.length > MEMBER_LIMIT)
             throw new IllegalStateException("Invalid native passage size");
         var air = new HashSet<BlockPos>();
         for (long key : keys) {
@@ -151,9 +187,20 @@ final class SkyforgeClusterHubCaves {
             if (!volume.bounds().contains(p.getX(), p.getY(), p.getZ()) || water.contains(key) || !air.add(p))
                 throw new IllegalStateException("Invalid native passage cell " + p);
         }
-        if (SkyforgeClusterProviderPassage.take(new LinkedHashSet<>(air)).size() != air.size())
-            throw new IllegalStateException("Disconnected native passage");
+        systems(air);
         passages.put(label, Set.copyOf(air));
+    }
+
+    static int systems(Set<BlockPos> air) {
+        var remaining = new LinkedHashSet<>(air);
+        int count = 0;
+        while (!remaining.isEmpty()) {
+            var patch = SkyforgeClusterProviderPassage.take(remaining, MEMBER_LIMIT);
+            var route = SkyforgeClusterCaveRoute.best(patch);
+            if (++count > MAX_SYSTEMS || route.span() < 12 || route.floorCells() < 24)
+                throw new IllegalStateException("Invalid native passage network");
+        }
+        return count;
     }
 
     void verify(ServerLevel level, SkyforgeClusterLake lake, String label) {
@@ -172,6 +219,8 @@ final class SkyforgeClusterHubCaves {
         if (route.span() < 12 || route.floorCells() < 24) throw new IllegalStateException("Lost native floor route");
         String prefix = label + "Passage";
         SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "Cells", air.size(),
+                prefix + "Systems", systems(air),
+                prefix + "Walk", SkyforgeClusterCaveRoute.distance(air, route.start(), route.end()),
                 prefix + "Start", route.start().toShortString(), prefix + "End", route.end().toShortString(),
                 prefix + "Span", route.span(), prefix + "Floors", route.floorCells(),
                 prefix + "Hash", java.util.Arrays.hashCode(air.stream().mapToLong(BlockPos::asLong).sorted().toArray())));

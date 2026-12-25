@@ -104,6 +104,10 @@ final class SkyforgeClusterProviderPassage {
 
     // Expand laterally through touching runs. A large cavern can supply multiple bounded patches.
     static Set<BlockPos> take(Set<BlockPos> remaining) {
+        return take(remaining, SkyforgeClusterCave.MAX_COMPONENT);
+    }
+
+    static Set<BlockPos> take(Set<BlockPos> remaining, int limit) {
         var patch = new LinkedHashSet<BlockPos>();
         var queue = new ArrayDeque<BlockPos>();
         queue.add(remaining.iterator().next());
@@ -113,7 +117,7 @@ final class SkyforgeClusterProviderPassage {
             while (remaining.contains(p.below())) p = p.below();
             int height = 1;
             while (remaining.contains(p.above(height))) height++;
-            if (patch.size() + height > SkyforgeClusterCave.MAX_COMPONENT) {
+            if (patch.size() + height > limit) {
                 if (patch.isEmpty()) for (int y = 0; y < height; y++) remaining.remove(p.above(y));
                 break;
             }

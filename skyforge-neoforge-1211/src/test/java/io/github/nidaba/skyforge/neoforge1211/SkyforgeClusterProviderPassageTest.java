@@ -20,7 +20,24 @@ final class SkyforgeClusterProviderPassageTest {
         assertEquals(java.util.Set.of(new BlockPos(-17, 91, -1), new BlockPos(-17, 92, -1),
                 new BlockPos(-17, 93, -1)), out);
         assertTrue(SkyforgeClusterHubCaves.inWindow(new ChunkPos(-4, -4), -1, -1));
-        assertTrue(!SkyforgeClusterHubCaves.inWindow(new ChunkPos(2, 2), -1, -1));
+        assertTrue(!SkyforgeClusterHubCaves.inWindow(new ChunkPos(4, 4), -1, -1));
+    }
+
+    @Test
+    void keepsLongNativePassagesAndSeparateNeighboursWithoutInventingLinks() {
+        var networks = new SkyforgeClusterHubCaves.Networks();
+        var expected = new LinkedHashSet<BlockPos>();
+        for (int z : new int[]{0, 24}) {
+            var air = new LinkedHashSet<BlockPos>();
+            for (int x = 0; x < 100; x++)
+                for (int y = 0; y < 10; y++) air.add(new BlockPos(x, y, z));
+            networks.consider(air);
+            expected.addAll(air);
+        }
+        var selected = networks.select();
+        assertEquals(expected, selected);
+        assertEquals(2, SkyforgeClusterHubCaves.systems(selected));
+        assertEquals(99, SkyforgeClusterCaveRoute.best(selected).span());
     }
 
     @Test

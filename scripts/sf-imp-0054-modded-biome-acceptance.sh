@@ -104,7 +104,10 @@ verify_server_result() {
   if [[ "$ORG_GRADLE_PROJECT_sfNaturalCluster" == true ]]; then
     grep -Eq '^hubDrySpawn=' "$result"
     # Preserve the five accepted #1597 water masks, beds and central terrain profiles.
-    test "$(grep -Ec '^member[0-4]PassageSpan=[1-9][0-9]+$' "$result")" -ge 2
+    # At least two islands must exceed the old single-pocket scale in both size and walking distance.
+    awk -F= '/^member[0-4]PassageCells=/ {n[substr($1,1,7)]=$2}
+             /^member[0-4]PassageWalk=/ {walk[substr($1,1,7)]=$2}
+             END {for (i in n) if (n[i]>=2000 && walk[i]>=50) good++; exit (good<2)}' "$result"
     grep -Fxq 'member0BedDigest=7605614154595341206' "$result"
     grep -Fxq 'member0WaterDigest=14057252965838393528' "$result"
     grep -Fxq 'member1BedDigest=9423915665260595832' "$result"
