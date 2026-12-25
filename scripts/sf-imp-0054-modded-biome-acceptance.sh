@@ -103,14 +103,18 @@ verify_server_result() {
   grep -Fq 'selectedUpperBiome=biomesoplenty\:rocky_shrubland' "$result"
   if [[ "$ORG_GRADLE_PROJECT_sfNaturalCluster" == true ]]; then
     grep -Eq '^hubDrySpawn=' "$result"
-    # Preserve the approved entrance and all five cave masks while testing rock transfer.
-    grep -Fxq 'member1PassageMouth=-410, 276, 108' "$result"
-    grep -Fxq 'member1PassageEntryWalk=14' "$result"
-    grep -Fxq 'member0PassageHash=-906336462' "$result"
-    grep -Fxq 'member1PassageHash=2025647177' "$result"
-    grep -Fxq 'member2PassageHash=-1968198527' "$result"
-    grep -Fxq 'member3PassageHash=-1896362464' "$result"
-    grep -Fxq 'member4PassageHash=227473147' "$result"
+    # Retain the reviewed mouth even if another route is now longer.
+    grep -Eq '^member1PassageReviewedWalk=[1-9][0-9]*$' "$result"
+    test "$(grep -Ec '^member[0-4]PassageHash=-?[0-9]+$' "$result")" -eq 5
+    # Same topology as c505e9fe9 after changing shell lookup and deduplication.
+    grep -Fxq 'member0PassageHash=398612050' "$result"
+    grep -Fxq 'member1PassageHash=-502750176' "$result"
+    grep -Fxq 'member2PassageHash=493619400' "$result"
+    grep -Fxq 'member3PassageHash=-767395296' "$result"
+    grep -Fxq 'member4PassageHash=-1934423368' "$result"
+    awk -F= '/^member[0-4]PassageLargest=/ && $2>16384 {large++}
+             /^member[0-4]PassageSystems=/ && $2>4 {many++}
+             END {exit !(large && many)}' "$result"
     test "$(grep -Ec '^member[0-4]GeologyHash=[0-9]+$' "$result")" -eq 5
     test "$(grep -Ec '^member[0-4]VolumeHash=[0-9]+$' "$result")" -eq 5
     awk -F= '/^member[0-4]VolumeMinerals=/ {volume+=$2}

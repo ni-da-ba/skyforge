@@ -45,6 +45,10 @@ final class SkyforgeClusterGeology {
     }
 
     static boolean mineral(Block b) { return code(b) >= MINERAL; }
+    static boolean host(BlockState state) {
+        int id = code(state.getBlock());
+        return id > 0 && id < MINERAL;
+    }
 
     static SkyforgeClusterGeology capture(ProtoChunk chunk, int minY, int depth) {
         int low = Math.max(minY, chunk.getMinBuildHeight());
@@ -164,13 +168,7 @@ final class SkyforgeClusterGeology {
     }
 
 
-    static void verify(ServerLevel level, String label, Set<BlockPos> air) {
-        // Reconstruct the same shell from persisted air. No extra generation on reopen.
-        var shell = new HashSet<BlockPos>();
-        for (var p : air) SkyforgeClusterCave.buffered(p, q -> {
-            if (!air.contains(q)) shell.add(q);
-            return true;
-        });
+    static void verify(ServerLevel level, String label, Set<BlockPos> air, Set<BlockPos> shell) {
         int deep = 0, ore = 0, exposed = 0;
         long digest = 0xcbf29ce484222325L;
         String deepAt = "none", oreAt = "none";

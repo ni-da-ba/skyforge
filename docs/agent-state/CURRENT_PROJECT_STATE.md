@@ -1,9 +1,9 @@
 # Skyforge current project state
 
 Owner accepted the #1597 starter cluster and the shrubland daylight opening
-at 732fe605e. The shell-only trial at 538120812 transferred five mineral blocks.
-Next is direct provider rock transfer throughout eligible interior during initial
-projection. Underground features and survival balance remain open.
+at 732fe605e. The volumetric geology trial at 3ceae9316 retained 1,654 mineral
+blocks. Next is full-footprint dry cave transfer with connected components
+independent of walkability. Underground features and survival balance remain open.
 
 ## Natural cluster
 
