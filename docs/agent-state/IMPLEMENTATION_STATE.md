@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1622 — independent hub runs varied on members 3 and 6. Vanilla BeehiveDecorator shuffles nest candidates using global randomness during seeded cherry placement. Scope deterministic ordering to active hub vegetation. Compare fresh log and nest positions, roots, climate samples, stored biomes and cave-facing geology across independent processes before attributing the variation to this source.
+
 After #1621 — compare exact column classification with direct scalar evaluation. Reuse only nodes independent of Y on the same thread and bit-identical X/Z. Retain per-height occupancy decisions. Measure terrain.realize.materialize and check all eight passage hashes. Audit falling sediment stacks on wet faces during hub acceptance only. Do not change placement without a failing specimen.
 
 After #1620 — reuse provider carver starts within one random state, generator and seed. Preserve order and replay successful predicates before carving each detached target. Require all 289 visits per target to be accounted for, with more hits than misses, alongside existing passage, water and geology checks. Compare stage timings against #1620 before drawing speed conclusions.

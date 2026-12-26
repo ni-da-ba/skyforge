@@ -135,6 +135,10 @@ verify_server_result() {
     done
     grep -Eq '^member6InventoryGroveRoots=[1-9][0-9]*$' "$result"
     grep -Fxq 'member6InventoryMeadowRoots=0' "$result"
+    test "$(grep -Ec '^member[36]InventoryCherryHash=[0-9]+$' "$result")" -eq 2
+    if [[ "$result" == "$server_result" ]]; then
+      grep -Eq '^perf\.cluster\.nestCandidates\.samples=[1-9][0-9]*$' "$result"
+    fi
     # Retain the reviewed mouth even if another route is now longer.
     grep -Eq '^member1PassageReviewedWalk=[1-9][0-9]*$' "$result"
     test "$(grep -Ec '^member[0-4]PassageHash=-?[0-9]+$' "$result")" -eq 5

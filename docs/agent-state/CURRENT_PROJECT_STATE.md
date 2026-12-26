@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1621 and #1622 passed all five server scenarios. The hub classified 13,745,552 voxels in 4.59 aggregate seconds after column reuse (20.27 before). All eight sediment audits passed. Same-seed cherry counts varied between fresh worlds despite stable reopen. Check independent fresh grove replay before live travel.
+
 #1620 passed eight-island server generation and reopen with zero qualifying buried dirt faces. Shared snapshots reduced rebuilds from 1,015 to 814. Measure fresh generation next, starting with repeated provider cave origin decisions. Live travel and unloading remain unproved.
 
 #1619 passed staged cold arrivals. Owner reported improvement, slow loading and exposed dirt in the eastern meadow cave. Measure buried mantle exposure and repeated terrain work without moving the reviewed passage or water.

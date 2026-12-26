@@ -71,6 +71,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
 
       - name: Set up Java and Gradle
         uses: ./.github/actions/setup-java-gradle
@@ -78,6 +79,22 @@ jobs:
       - name: Run dedicated-server, surface, and reopen acceptance
         shell: bash
         run: bash scripts/sf-imp-0054-modded-biome-acceptance.sh
+
+      - name: Compare independent fresh groves when the nest adapter changes
+        if: matrix.fixture == 'hub' && github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          adapter=skyforge-neoforge-1211/src/main/java/io/github/nidaba/skyforge/neoforge1211/mixin/SkyforgeBeehiveDecoratorDomainMixin.java
+          if git diff --quiet HEAD^1 HEAD -- "$adapter"; then exit 0; fi
+          replay=$(mktemp -d "$RUNNER_TEMP/grove.XXXXXXXX")
+          git archive HEAD | tar -x -C "$replay"
+          (cd "$replay" && bash scripts/sf-imp-0054-modded-biome-acceptance.sh)
+          evidence=skyforge-neoforge-1211/build/acceptance/sf-imp-0054-modded-biome
+          cp "$replay/$evidence/server.properties" "$evidence/grove-replay.properties"
+          fields='^member[36](InventoryCherryHash|InventoryGroveRoots|Logs|Digest|GeologyHash|InventoryClimateHash)='
+          diff <(grep -E "$fields" "$evidence/server.properties" | sort) \
+               <(grep -E "$fields" "$evidence/grove-replay.properties" | sort)
 
       - name: Preserve paired-island server and acceptance evidence
         if: always()

@@ -21,6 +21,7 @@
     "SkyforgeWorldGenTickAccessFluidProvenanceMixin",
     "SkyforgeLakeFeatureAdmissionMixin",
     "SkyforgeCocoaDecoratorDomainMixin",
+    "SkyforgeBeehiveDecoratorDomainMixin",
     "SkyforgePortableEngineBlockEntityMixin",
     "SkyforgePortableEngineBlockMixin",
     "SkyforgeDieselPumpjackOilAuthorityMixin",

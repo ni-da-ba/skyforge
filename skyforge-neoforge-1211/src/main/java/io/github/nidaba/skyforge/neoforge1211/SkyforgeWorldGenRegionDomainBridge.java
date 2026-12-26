@@ -23,6 +23,18 @@ public final class SkyforgeWorldGenRegionDomainBridge {
         return SkyforgePopulationExecutionStage.activeExecution().isPresent();
     }
 
+    /** Independent stream so nest ordering consumes no draws from the native tree. */
+    public static void shuffleNestSites(java.util.List<BlockPos> sites) {
+        if (!populationHeightVirtualizationActive() || !SkyforgeClusterSummits.hub() || sites.isEmpty()) {
+            java.util.Collections.shuffle(sites);
+            return;
+        }
+        long seed = SkyforgePopulationExecutionStage.activeExecution().orElseThrow().operation().seed();
+        sites.sort(BlockPos::compareTo);
+        java.util.Collections.shuffle(sites, new java.util.Random(seed ^ sites.getFirst().asLong()));
+        SkyforgeRuntimePerformanceMetrics.recordSample("cluster.nestCandidates", sites.size());
+    }
+
     /**
      * True only while the vegetal-decoration phase needs a deterministic direct-chunk height view.
      *
