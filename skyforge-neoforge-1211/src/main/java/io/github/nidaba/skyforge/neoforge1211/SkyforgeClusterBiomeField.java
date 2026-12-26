@@ -23,16 +23,24 @@ final class SkyforgeClusterBiomeField {
         return base.equals(Biomes.MEADOW) && top >= datum + 15 ? Biomes.CHERRY_GROVE : base;
     }
 
-    static SkyforgeExactVolumeBiomeResolver uplands(SkyforgeClusterGround ground,
+    static SkyforgeExactVolumeBiomeResolver uplands(SkyforgeClusterGround ground, net.minecraft.world.level.chunk.LevelChunk chunk,
             ResourceKey<Biome> base, int datum) {
-        var columns = new java.util.ArrayList<ResourceKey<Biome>>(16);
+        int[] tops = new int[16];
         for (int i = 0; i < 16; i++) {
-            columns.add(land(base, ground.quartCenterTop(i), datum));
+            int x = chunk.getPos().getMinBlockX() + 4 * (i & 3) + 2;
+            int z = chunk.getPos().getMinBlockZ() + 4 * (i >> 2) + 2;
+            // Passage mouths can remove the original shell after the write mask
+            // was captured. Ignore branches from previously populated neighbors.
+            int top = ground.quartCenterTop(i);
+            while (top >= chunk.getMinBuildHeight() && chunk.getBlockState(new BlockPos(x, top, z)).isAir()) top--;
+            tops[i] = top;
         }
         return (owner, x, y, z) -> {
             if (!ground.contains(owner, x, z)) throw new IllegalArgumentException("Outside land field");
             int qx = x >> 2, qz = z >> 2;
-            return ground.field.servesWater(qx, y >> 2, qz) ? base : columns.get((qx & 3) + 4 * (qz & 3));
+            int top = tops[(qx & 3) + 4 * (qz & 3)];
+            return ground.field.servesWater(qx, y >> 2, qz) || (long) y < (long) top - 7
+                    ? base : land(base, top, datum);
         };
     }
 

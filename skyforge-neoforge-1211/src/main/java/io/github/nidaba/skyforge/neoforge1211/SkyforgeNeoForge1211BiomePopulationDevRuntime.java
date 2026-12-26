@@ -584,7 +584,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                             s.volume.id(), base, MAXIMUM_ATTACHMENT_DEPTH), pos);
                     var resolver = SkyforgeClusterSummits.hub() && s.biome.equals(Biomes.MEADOW)
                             ? SkyforgeClusterBiomeField.uplands(
-                                    SkyforgeNeoForge1211SurfaceStage.clusterGround(pos).orElseThrow(),
+                                    SkyforgeNeoForge1211SurfaceStage.clusterGround(pos).orElseThrow(), chunk,
                                     s.biome, SkyforgeClusterSummits.water(s.volume.id().groupOrdinal()))
                             : base;
                     var plan = SkyforgeNativeSurfacePopulationPlan.surfaceEcology(s.volume.id(), resolver,
@@ -1067,6 +1067,13 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                             QuartPos.fromBlock(z));
                     if (SkyforgeClusterSummits.hub()) land.observe(stored);
                     boolean matches = stored.is(upland ? SkyforgeClusterBiomeField.land(expected, ground, datum) : expected);
+                    if (!matches && upland) {
+                        var mask = SkyforgeNeoForge1211SurfaceStage.clusterGround(chunk.getPos());
+                        LOGGER.log(System.Logger.Level.WARNING, "Upland mismatch " + pos.toShortString()
+                                + " stored=" + stored.unwrapKey().orElseThrow().location()
+                                + " mask=" + mask.map(g -> g.quartCenterTop(((pos.getX() & 15) >> 2)
+                                        + (pos.getZ() & 12))).orElse(Integer.MIN_VALUE));
+                    }
                     var claim = SkyforgeNeoForge1211SurfaceStage.queryBaseHeightClaim(
                             owner, x, z, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                             chunk.getMinBuildHeight(), chunk.getHeight());
