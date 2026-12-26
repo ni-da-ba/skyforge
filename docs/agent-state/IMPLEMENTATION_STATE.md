@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1618 the regional fixture derives eastern geometry and placement from the catalog seed. Keep profiles and provider windows 2–4. Translate climate controls between corresponding member centers. Initially warm only western terrain. Verify each eastern destination is absent, request at most eight chunks per tick for one destination and finish it before requesting the next. No interactive tickets. Reopen repeats staged loads with generation disabled.
+
 SF-IMP-1526 after #1617 — opt-in regional pair. Replan the same hub 4096 blocks east, publish its three mixed members under unique volume identities 5–7, and reuse profiles 2–4. Keep source windows and geometry seeds matched. Compare each eastern land sample against western temperature and humidity at fixed local relief, exposure and river distance. The server hub fixture covers both clusters on generation and reopen. This is bounded development evidence.
 
 SF-IMP-1526 after #1616 — development-only climate trial. Sample destination Minecraft climate at the island water datum per quart column. Combine humidity and warmth with relative height, normalized rim exposure and nearest retained river distance. The sampler and site cache are transient per member. Rebuild from the saved mask on reopen and compare climate fingerprints and neutral-climate differences. No change to authored ecology meaning or live atmosphere.

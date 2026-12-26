@@ -104,6 +104,9 @@ verify_server_result() {
   if [[ "$ORG_GRADLE_PROJECT_sfNaturalCluster" == true ]]; then
     grep -Eq '^hubDrySpawn=' "$result"
     for member in member5 member6 member7; do
+      grep -Fxq "${member}ArrivalCold=true" "$result"
+      grep -Eq "^${member}ArrivalTickets=[1-9][0-9]+$" "$result"
+      grep -Eq "^${member}ArrivalTicks=[1-9][0-9]*$" "$result"
       for field in Water Logs InventoryLandSamples FieldSurfaceReads PassageCells VolumeMinerals; do
         grep -Eq "^${member}${field}=[1-9][0-9]*$" "$result"
       done
@@ -599,7 +602,7 @@ stable_fields="$stable_fields|^member[0-4]Aquifer[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Decor[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Field[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Inventory|^clusterRegistry\."
-stable_fields="$stable_fields|^member[5-7](Digest=|Logs=|WaterDigest=|Bed|Volume|Passage|Aquifer|Decor|Field|Inventory|Geology)"
+stable_fields="$stable_fields|^member[5-7](ArrivalTickets=|Digest=|Logs=|WaterDigest=|Bed|Volume|Passage|Aquifer|Decor|Field|Inventory|Geology)"
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)
 grep -Eq '^generationReapplied=false$' "$reopen_result"

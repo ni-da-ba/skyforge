@@ -242,7 +242,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             Set<Long> islandChunkKeys = allProofChunkKeys();
             for (var s : satellites) {
                 s.pending.addAll(s.keys);
-                islandChunkKeys.addAll(s.keys);
+                if (!s.staged()) islandChunkKeys.addAll(s.keys);
             }
             if (SkyforgeAutomatedAcceptanceHarness.serverMode()) {
                 Set<Long> warmupChunkKeys = new LinkedHashSet<>(islandChunkKeys);
@@ -523,6 +523,46 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         final String label;
         SkyforgeClusterWaterSurvey.Search search;
         boolean resolved;
+        private List<Long> arrival;
+        private int requested;
+        private long startTick;
+        private boolean arrived;
+
+        boolean staged() {
+            return SkyforgeAutomatedAcceptanceHarness.serverMode() && SkyforgeAlphaClusterCatalog.regionalPairEnabled()
+                    && volume.id().groupOrdinal() >= 5;
+        }
+
+        boolean approach(ServerLevel level, boolean reopen) {
+            if (!staged() || arrived) return true;
+            int ordinal = volume.id().groupOrdinal();
+            if (!reopen) {
+                for (int i = 0; i < ordinal; i++) if (!finishedSurfaceFields.contains(i)) return false;
+            }
+            var source = level.getChunkSource();
+            if (arrival == null) {
+                if (keys.isEmpty()) throw new IllegalStateException("Empty arrival " + label);
+                for (long k : keys) {
+                    if (source.getChunkNow(ChunkPos.getX(k), ChunkPos.getZ(k)) != null)
+                        throw new IllegalStateException("Destination already loaded " + label);
+                }
+                var footprint = new LinkedHashSet<>(keys);
+                addWarmupMargin(footprint, keys, 2);
+                // Sweep from the western edge. All requests are harness-only.
+                arrival = footprint.stream().sorted(java.util.Comparator.comparingInt((Long k) -> ChunkPos.getX(k))
+                        .thenComparingInt(k -> ChunkPos.getZ(k))).toList();
+                startTick = level.getGameTime();
+            }
+            int end = Math.min(requested + 8, arrival.size());
+            while (requested < end)
+                SkyforgeAutomatedAcceptanceHarness.requestArrival(level, new ChunkPos(arrival.get(requested++)));
+            if (requested < arrival.size()) return false;
+            for (long k : arrival)
+                if (source.getChunkNow(ChunkPos.getX(k), ChunkPos.getZ(k)) == null) return false;
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "ArrivalCold", true,
+                    label + "ArrivalTickets", requested, label + "ArrivalTicks", level.getGameTime() - startTick));
+            return arrived = true;
+        }
 
         Satellite(SkyIslandWorldVolume volume, ResourceKey<Biome> biome) {
             this.volume = volume;
@@ -571,7 +611,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     private static boolean serviceSatellites(ServerLevel level) {
         int budget = REVIEW_CHUNKS_PER_TICK;
         for (var s : satellites) {
-            if (s.pending.isEmpty() || !s.waterReady(level)) continue;
+            if (s.pending.isEmpty() || !s.approach(level, false) || !s.waterReady(level)) continue;
             var it = s.pending.iterator();
             while (it.hasNext()) {
                 var pos = new ChunkPos(it.next());
@@ -719,6 +759,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 return;
             }
             if (alphaClusterReview()) {
+                for (var s : satellites) if (!s.approach(event.getServer().overworld(), true)) return;
                 verifyProtectedTrunks(event.getServer().overworld());
                 SkyforgeClusterLake.data(event.getServer().overworld()).verify(event.getServer().overworld());
                 verifySatellites(event.getServer().overworld());
