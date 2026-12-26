@@ -705,6 +705,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     s.label + "InventoryClimateHash", Long.toUnsignedString(audit.climateHash)));
             if (audit.upland && s.biome.equals(Biomes.MEADOW)) SkyforgeAutomatedAcceptanceHarness.record(Map.of(
                     s.label + "InventoryGroveRoots", audit.groveRoots,
+                    s.label + "InventoryCherryHash", Long.toUnsignedString(audit.cherryHash),
                     s.label + "InventoryMeadowRoots", audit.meadowRoots));
             if (audit.upland && !s.biome.equals(Biomes.MEADOW)) SkyforgeAutomatedAcceptanceHarness.record(Map.of(
                     s.label + "InventoryRegionalRoots", audit.regionalRoots,
@@ -1068,6 +1069,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         private int regionalChanges;
         private long climateHash = 0xcbf29ce484222325L;
         private int groveRoots, meadowRoots;
+        private long cherryHash = 0xcbf29ce484222325L;
         private int regionalRoots, outsideRoots;
         private final SkyforgeSurfaceHeightAudit heights = new SkyforgeSurfaceHeightAudit();
         private final SkyforgeClusterWaterSurvey water = new SkyforgeClusterWaterSurvey();
@@ -1102,11 +1104,20 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 var witness = expected.equals(Biomes.TAIGA) ? net.minecraft.world.level.block.Blocks.BIRCH_LOG
                         : expected.equals(Biomes.BIRCH_FOREST) ? net.minecraft.world.level.block.Blocks.OAK_LOG
                         : net.minecraft.world.level.block.Blocks.CHERRY_LOG;
-                if (!section.maybeHas(state -> state.is(grass) || (upland && state.is(witness)))) continue;
+                boolean grove = upland && expected.equals(Biomes.MEADOW);
+                var nest = net.minecraft.world.level.block.Blocks.BEE_NEST;
+                if (!section.maybeHas(state -> state.is(grass) || (upland && state.is(witness))
+                        || (grove && state.is(nest)))) continue;
                 for (int y = 0; y < 16; y++) {
                     for (int column = 0; column < 256; column++) {
                         int x = column & 15, z = column >> 4;
                         var block = section.getBlockState(x, y, z);
+                        if (grove && (block.is(witness) || block.is(nest))) {
+                            long key = BlockPos.asLong(chunk.getPos().getMinBlockX() + x,
+                                    chunk.getMinBuildHeight() + i * 16 + y, chunk.getPos().getMinBlockZ() + z);
+                            cherryHash = ((cherryHash ^ key) * 0x100000001b3L ^ (block.is(nest) ? 2 : 1))
+                                    * 0x100000001b3L;
+                        }
                         if (upland && block.is(witness)) {
                             cursor.set(chunk.getPos().getMinBlockX() + x, chunk.getMinBuildHeight() + i * 16 + y,
                                     chunk.getPos().getMinBlockZ() + z);
