@@ -1,5 +1,7 @@
 # SF-IMP-1526 Alpha Cluster Review
 
+For the independently planned east use /tp @s 4480 280 -64 for birch hills, /tp @s 3648 280 176 for meadow and /tp @s 4128 315 -496 for taiga. Allow the terrain and vegetation pass to finish after each jump.
+
 Regional pair — use -PsfRegionalPair=true with the alpha cluster review client. Create a fresh Skyforge Development world with seed 592850352 and commands. The previous fixed-offset saves are incompatible. Compare western birch, meadow and taiga centers at (224, -352), (-48, 464), (432, 240) with member5–7 CenterX and CenterZ from server evidence. The eastern plan has independent shapes and elevations but shares terrain source windows with the west. The staged ticket sweep runs only in the server test.
 
 Climate trial — the same mixed palettes now respond to local warmth, humidity, relief, rim exposure and distance from the retained river. Compare the three mixed members at walking height. Terrain and rivers should retain their previous shapes. Rim distance approximates exposure for this trial.

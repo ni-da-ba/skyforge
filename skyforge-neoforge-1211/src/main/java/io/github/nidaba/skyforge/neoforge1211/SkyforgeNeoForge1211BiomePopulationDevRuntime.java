@@ -1115,7 +1115,12 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                                 if (!expected.equals(Biomes.MEADOW)) {
                                     if (local.is(expected.equals(Biomes.TAIGA) ? Biomes.BIRCH_FOREST : Biomes.FLOWER_FOREST))
                                         regionalRoots++;
-                                    else outsideRoots++;
+                                    else {
+                                        outsideRoots++;
+                                        SkyforgeAutomatedAcceptanceHarness.record(Map.of(
+                                                "member" + owner.groupOrdinal() + "InventoryOutsideAt",
+                                                cursor.toShortString() + " " + local.unwrapKey().orElseThrow().location()));
+                                    }
                                 } else if (local.is(Biomes.CHERRY_GROVE)) groveRoots++;
                                 else meadowRoots++;
                             }
