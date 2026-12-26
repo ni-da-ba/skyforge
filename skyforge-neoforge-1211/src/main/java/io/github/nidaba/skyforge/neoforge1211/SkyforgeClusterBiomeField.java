@@ -23,9 +23,34 @@ final class SkyforgeClusterBiomeField {
         return base.equals(Biomes.MEADOW) && top >= datum + 15 ? Biomes.CHERRY_GROVE : base;
     }
 
+    static Set<Long> terraces(Set<Long> wet) {
+        var nearby = new java.util.HashSet<Long>();
+        for (long key : wet) {
+            var q = BlockPos.of(key);
+            for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++)
+                if (dx * dx + dz * dz <= 36) nearby.add(q.offset(dx, 0, dz).asLong());
+        }
+        return Set.copyOf(nearby);
+    }
+
+    static boolean varied(ResourceKey<Biome> base) {
+        return base.equals(Biomes.MEADOW) || base.equals(Biomes.BIRCH_FOREST) || base.equals(Biomes.TAIGA);
+    }
+
+    static ResourceKey<Biome> region(ResourceKey<Biome> base, int top, int datum, boolean nearby) {
+        if (base.equals(Biomes.TAIGA)) {
+            if (top >= datum + 36) return Biomes.MEADOW;
+            if (nearby && top >= datum + 6 && top <= datum + 24) return Biomes.BIRCH_FOREST;
+        }
+        if (base.equals(Biomes.BIRCH_FOREST) && !nearby && top >= datum + 10) return Biomes.FLOWER_FOREST;
+        return land(base, top, datum);
+    }
+
     static SkyforgeExactVolumeBiomeResolver uplands(SkyforgeClusterGround ground, net.minecraft.world.level.chunk.LevelChunk chunk,
-            ResourceKey<Biome> base, int datum) {
+            ResourceKey<Biome> base, int datum, Set<Long> terraces) {
         int[] tops = new int[16];
+        var columns = new java.util.ArrayList<ResourceKey<Biome>>(16);
+        var keys = new java.util.LinkedHashSet<ResourceKey<Biome>>();
         for (int i = 0; i < 16; i++) {
             int x = chunk.getPos().getMinBlockX() + 4 * (i & 3) + 2;
             int z = chunk.getPos().getMinBlockZ() + 4 * (i >> 2) + 2;
@@ -34,9 +59,10 @@ final class SkyforgeClusterBiomeField {
             int top = ground.quartCenterTop(i);
             while (top >= chunk.getMinBuildHeight() && chunk.getBlockState(new BlockPos(x, top, z)).isAir()) top--;
             tops[i] = top;
+            var selected = region(base, top, datum, terraces.contains(BlockPos.asLong(x >> 2, 0, z >> 2)));
+            columns.add(selected);
+            if (top >= chunk.getMinBuildHeight()) keys.add(selected);
         }
-        var keys = new java.util.LinkedHashSet<ResourceKey<Biome>>();
-        for (int top : tops) if (top >= chunk.getMinBuildHeight()) keys.add(land(base, top, datum));
         return new SkyforgeSurfaceBiomePalette() {
             public Set<ResourceKey<Biome>> surfaceKeys() {
                 return java.util.Collections.unmodifiableSet(keys);
@@ -46,9 +72,10 @@ final class SkyforgeClusterBiomeField {
                     int x, int y, int z) {
                 if (!ground.contains(owner, x, z)) throw new IllegalArgumentException("Outside land field");
                 int qx = x >> 2, qz = z >> 2;
-                int top = tops[(qx & 3) + 4 * (qz & 3)];
+                int index = (qx & 3) + 4 * (qz & 3);
+                int top = tops[index];
                 return ground.field.servesWater(qx, y >> 2, qz) || (long) y < (long) top - 7
-                        ? base : land(base, top, datum);
+                        ? base : columns.get(index);
             }
         };
     }

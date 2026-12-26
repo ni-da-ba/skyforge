@@ -10,6 +10,23 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterProviderPassageTest {
     @Test
+    void terracesCrossNegativeChunkEdgesAndRespectVerticalLimits() {
+        var wet = new BlockPos(-4, 0, -1);
+        var nearby = SkyforgeClusterBiomeField.terraces(java.util.Set.of(wet.asLong()));
+        assertTrue(nearby.contains(wet.east(6).asLong()));
+        org.junit.jupiter.api.Assertions.assertFalse(nearby.contains(wet.east(6).north().asLong()));
+        var taiga = net.minecraft.world.level.biome.Biomes.TAIGA;
+        for (int datum : new int[] {-32, 170, 294}) {
+            assertEquals(taiga, SkyforgeClusterBiomeField.region(taiga, datum + 5, datum, true));
+            assertEquals(taiga, SkyforgeClusterBiomeField.region(taiga, datum + 10, datum, false));
+            assertEquals(net.minecraft.world.level.biome.Biomes.BIRCH_FOREST,
+                    SkyforgeClusterBiomeField.region(taiga, datum + 10, datum, true));
+            assertEquals(net.minecraft.world.level.biome.Biomes.MEADOW,
+                    SkyforgeClusterBiomeField.region(taiga, datum + 36, datum, true));
+        }
+    }
+
+    @Test
     void mixedChunkPreservesOrderAndMultiplicityWithoutDoublingSharedGrass() {
         var meadow = java.util.List.of("grass", "flowers", "grass", "tree");
         var grove = java.util.List.of("grass", "petals", "grass", "grass", "cherry");

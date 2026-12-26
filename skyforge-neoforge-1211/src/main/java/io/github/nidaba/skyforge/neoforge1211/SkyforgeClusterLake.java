@@ -26,6 +26,22 @@ final class SkyforgeClusterLake extends SavedData {
     private final Map<String, Set<Long>> members = new java.util.HashMap<>();
     private final Set<Long> memberWater = new HashSet<>();
     private final Map<Long, Long> riverSurfaces = new java.util.HashMap<>();
+    private final Map<Integer, Set<Long>> riverTerraces = new java.util.HashMap<>();
+
+    // Build once per resolved member from retained provider river columns.
+    // Rebuild from the saved water mask on reopen. Stacked islands do not share a mask.
+    Set<Long> terraces(int ordinal) {
+        var mask = members.get("member" + ordinal);
+        if (mask == null) return Set.of();
+        return riverTerraces.computeIfAbsent(ordinal, ignored -> {
+            var wet = new HashSet<Long>();
+            for (long key : riverSurfaces.values()) if (mask.contains(key)) {
+                var p = BlockPos.of(key);
+                wet.add(BlockPos.asLong(p.getX() >> 2, 0, p.getZ() >> 2));
+            }
+            return SkyforgeClusterBiomeField.terraces(wet);
+        });
+    }
 
     boolean riverHabitat(BlockPos p) {
         Long surface = riverSurfaces.get(BlockPos.asLong(p.getX(), 0, p.getZ()));

@@ -1,5 +1,7 @@
 # SF-IMP-1526 Alpha Cluster Review
 
+Habitat trial — compare the taiga member around /tp @s 432 250 240 with the birch hills around /tp @s 224 335 -352. Look for birch terraces near the river below the high meadow on taiga, and flower forest on raised ground farther from water on the birch member. Check at walking height after vegetation loads.
+
 Mixed meadow and grove chunks now use local candidate checks for native vegetation. Machine checks cover cherry trunks rooted on dirt, saved quart identity and zoomed surface cave leakage. No separate client review requested for this correction.
 
 Use a fresh natural cluster for the surface correction. Once trees have loaded, check F3 on foot and up to eight blocks above the meadow and grove, then in an underground chamber. The surface should stop reporting dripstone caves. Higher flight is outside this trial.
