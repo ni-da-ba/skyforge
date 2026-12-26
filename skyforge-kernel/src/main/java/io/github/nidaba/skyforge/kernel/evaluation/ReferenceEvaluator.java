@@ -55,6 +55,15 @@ public final class ReferenceEvaluator {
         return coordinate -> plan.sample3(Objects.requireNonNull(coordinate, "coordinate"));
     }
 
+    /** Exact field for vertical walks. Each thread retains only its most recent X/Z column. */
+    public ScalarField3 field3ForColumns(ProceduralGraph graph) {
+        requireOutputType(graph, GraphValueType.SCALAR_FIELD_3);
+        EvaluationPlan plan = EvaluationPlan.compile(graph);
+        boolean[] horizontal = new boolean[plan.nodes.length];
+        plan.markHorizontal(plan.output, horizontal, new boolean[horizontal.length]);
+        return coordinate -> plan.sampleColumn(Objects.requireNonNull(coordinate, "coordinate"), horizontal);
+    }
+
     private static void requireOutputType(ProceduralGraph graph, GraphValueType expected) {
         Objects.requireNonNull(graph, "graph");
         if (graph.outputType() != expected) {
@@ -143,6 +152,30 @@ public final class ReferenceEvaluator {
             return evaluate3(output, coordinate, local, generation);
         }
 
+        private boolean markHorizontal(int index, boolean[] horizontal, boolean[] visited) {
+            if (visited[index]) return horizontal[index];
+            GraphNode node = nodes[index];
+            boolean fixed = node instanceof ConstantNode || node instanceof PlanarValueSignalNode
+                    || (node instanceof CoordinateNode axis && axis.axis() != CoordinateAxis.Y)
+                    || node instanceof ArithmeticNode || node instanceof IntersectionNode;
+            for (int input : inputs[index]) fixed &= markHorizontal(input, horizontal, visited);
+            visited[index] = true;
+            return horizontal[index] = fixed;
+        }
+
+        private double sampleColumn(Coordinate3 coordinate, boolean[] horizontal) {
+            Scratch local = scratch.get();
+            long x = Double.doubleToRawLongBits(coordinate.x());
+            long z = Double.doubleToRawLongBits(coordinate.z());
+            if (local.xBits != x || local.zBits != z) {
+                Arrays.fill(local.stamps, 0);
+                local.xBits = x;
+                local.zBits = z;
+            }
+            local.horizontal = horizontal;
+            return evaluate3(output, coordinate, local, local.beginSample());
+        }
+
         private double evaluate2(
                 int index,
                 Coordinate2 coordinate,
@@ -180,7 +213,9 @@ public final class ReferenceEvaluator {
                 Coordinate3 coordinate,
                 Scratch local,
                 int generation) {
-            if (local.stamps[index] == generation) {
+            // Positive stamps expire on every sample. -1 survives until X or Z changes.
+            int stamp = local.horizontal != null && local.horizontal[index] ? -1 : generation;
+            if (local.stamps[index] == stamp) {
                 return local.values[index];
             }
 
@@ -205,7 +240,7 @@ public final class ReferenceEvaluator {
                 throw new IllegalStateException("unsupported node kind: " + node.kind());
             }
             local.values[index] = value;
-            local.stamps[index] = generation;
+            local.stamps[index] = stamp;
             return value;
         }
     }
@@ -214,6 +249,9 @@ public final class ReferenceEvaluator {
         private final double[] values;
         private final int[] stamps;
         private int generation;
+        private boolean[] horizontal;
+        private long xBits;
+        private long zBits;
 
         private Scratch(int size) {
             values = new double[size];

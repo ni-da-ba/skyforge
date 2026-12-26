@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1621 — compare exact column classification with direct scalar evaluation. Reuse only nodes independent of Y on the same thread and bit-identical X/Z. Retain per-height occupancy decisions. Measure terrain.realize.materialize and check all eight passage hashes. Audit falling sediment stacks on wet faces during hub acceptance only. Do not change placement without a failing specimen.
+
 After #1620 — reuse provider carver starts within one random state, generator and seed. Preserve order and replay successful predicates before carving each detached target. Require all 289 visits per target to be accounted for, with more hits than misses, alongside existing passage, water and geology checks. Compare stage timings against #1620 before drawing speed conclusions.
 
 After #1619 — measure shared provider cache reuse in regional review with the same 512-entry limit. Collect soil touching newly carved passages, then repair buried dirt after decoration. Early replacement changed the forest moss layout. Preserve the shallow soil layer, protected banks and non-dirt blocks. Verify all eight dry cave shells and pin eastern meadow passage, water and mineral/rock layouts.
