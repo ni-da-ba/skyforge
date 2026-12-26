@@ -141,6 +141,7 @@ verify_server_result() {
     done
     grep -Eq '^member3InventoryLandBiomes=.*cherry_grove.*meadow' "$result"
     grep -Eq '^member3InventoryGroveRoots=[1-9][0-9]*$' "$result"
+    grep -Fxq 'member3InventoryMeadowRoots=0' "$result"
     for metric in Cave Foreign; do
       test "$(grep -Ec "^member[0-4]FieldSurface${metric}=0$" "$result")" -eq 5
     done

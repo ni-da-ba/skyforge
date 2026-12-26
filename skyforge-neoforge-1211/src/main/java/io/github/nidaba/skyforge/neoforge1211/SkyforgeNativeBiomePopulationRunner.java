@@ -115,7 +115,24 @@ final class SkyforgeNativeBiomePopulationRunner {
 
         var featureSteps = biome.value().getGenerationSettings().features();
         int stepIndex = generationStep.ordinal();
-        if (stepIndex >= featureSteps.size()) {
+        List<Holder<PlacedFeature>> features = stepIndex < featureSteps.size()
+                ? featureSteps.get(stepIndex).stream().toList() : List.of();
+        java.util.function.Function<BlockPos, Holder<Biome>> local = null;
+        if (route == SkyforgeNativeVegetalFeatureRoute.SURFACE_ECOLOGY
+                && biomeResolver instanceof SkyforgeSurfaceBiomePalette palette) {
+            var registry = level.registryAccess().registryOrThrow(Registries.BIOME);
+            for (var key : palette.surfaceKeys()) {
+                if (key.equals(biomeKey)) continue;
+                var steps = registry.getHolderOrThrow(key).value().getGenerationSettings().features();
+                if (stepIndex >= steps.size()) continue;
+                // Only add features that participate in Minecraft's candidate biome check.
+                var additions = steps.get(stepIndex).stream().filter(h -> h.value().placement().stream()
+                        .anyMatch(net.minecraft.world.level.levelgen.placement.BiomeFilter.class::isInstance)).toList();
+                features = SkyforgeSurfaceBiomePalette.union(features, additions);
+            }
+            local = p -> registry.getHolderOrThrow(palette.resolve(volumeId, p.getX(), p.getY(), p.getZ()));
+        }
+        if (features.isEmpty()) {
             return new Result(
                     biomeKey,
                     generationStep,
@@ -148,7 +165,7 @@ final class SkyforgeNativeBiomePopulationRunner {
         boolean treeHeadroomAdmitted = true;
 
         int featureOrdinal = 0;
-        for (Holder<PlacedFeature> placedFeature : featureSteps.get(stepIndex)) {
+        for (Holder<PlacedFeature> placedFeature : features) {
             int occurrenceIndex = featureOrdinal++;
             if (!route.accepts(generationStep, placedFeature.value())) {
                 continue;
@@ -216,10 +233,10 @@ final class SkyforgeNativeBiomePopulationRunner {
                     level,
                     generator,
                     placedFeature,
-                    biome,
+                    java.util.Optional.of(biome),
                     operation,
                     nativeChunkOrigin,
-                    featureAttachmentDepth);
+                    featureAttachmentDepth, local);
             if (performanceMetricsEnabled) {
                 long elapsedNanos = SkyforgeRuntimePerformanceMetrics.elapsedSince(featurePerformanceStart);
                 String performanceStage = featurePerformanceStage(

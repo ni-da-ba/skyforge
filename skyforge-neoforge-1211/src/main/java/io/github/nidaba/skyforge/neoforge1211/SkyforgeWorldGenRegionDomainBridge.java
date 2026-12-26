@@ -170,16 +170,15 @@ public final class SkyforgeWorldGenRegionDomainBridge {
     /**
      * Returns the biome assigned to the active exact-volume population domain.
      *
-     * <p>The quart coordinates are accepted deliberately even though the first implementation uses
-     * one biome per proof volume. A later environment-field resolver may vary biome identity inside
-     * one island without changing the mixin boundary.
+     * <p>Use the center of the requested quart for position-aware surface fields.
      */
     public static Optional<Holder<Biome>> exactBiome(
             int quartX,
             int quartY,
             int quartZ) {
         return SkyforgePopulationExecutionStage.activeExecution()
-                .flatMap(SkyforgePopulationExecutionStage.Execution::domainBiome);
+                .flatMap(execution -> execution.domainBiome(
+                        new BlockPos(quartX * 4 + 2, quartY * 4 + 2, quartZ * 4 + 2)));
     }
 
     /**
@@ -195,6 +194,6 @@ public final class SkyforgeWorldGenRegionDomainBridge {
     public static Optional<Holder<Biome>> exactBiome(BlockPos position) {
         Objects.requireNonNull(position, "position");
         return SkyforgePopulationExecutionStage.activeExecution()
-                .flatMap(SkyforgePopulationExecutionStage.Execution::domainBiome);
+                .flatMap(execution -> execution.domainBiome(position));
     }
 }

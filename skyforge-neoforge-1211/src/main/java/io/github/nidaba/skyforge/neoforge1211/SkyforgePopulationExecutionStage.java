@@ -226,7 +226,14 @@ final class SkyforgePopulationExecutionStage {
             return operation;
         }
 
-        Optional<Holder<Biome>> domainBiome() {
+        private java.util.function.Function<BlockPos, Holder<Biome>> surfaceBiome;
+
+        void useSurfaceField(java.util.function.Function<BlockPos, Holder<Biome>> field) {
+            surfaceBiome = Objects.requireNonNull(field);
+        }
+
+        Optional<Holder<Biome>> domainBiome(BlockPos position) {
+            if (surfaceBiome != null && originChunkContains(position)) return Optional.of(surfaceBiome.apply(position));
             return domainBiome;
         }
 

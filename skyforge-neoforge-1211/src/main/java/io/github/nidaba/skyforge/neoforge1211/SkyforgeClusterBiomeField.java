@@ -35,12 +35,21 @@ final class SkyforgeClusterBiomeField {
             while (top >= chunk.getMinBuildHeight() && chunk.getBlockState(new BlockPos(x, top, z)).isAir()) top--;
             tops[i] = top;
         }
-        return (owner, x, y, z) -> {
-            if (!ground.contains(owner, x, z)) throw new IllegalArgumentException("Outside land field");
-            int qx = x >> 2, qz = z >> 2;
-            int top = tops[(qx & 3) + 4 * (qz & 3)];
-            return ground.field.servesWater(qx, y >> 2, qz) || (long) y < (long) top - 7
-                    ? base : land(base, top, datum);
+        var keys = new java.util.LinkedHashSet<ResourceKey<Biome>>();
+        for (int top : tops) if (top >= chunk.getMinBuildHeight()) keys.add(land(base, top, datum));
+        return new SkyforgeSurfaceBiomePalette() {
+            public Set<ResourceKey<Biome>> surfaceKeys() {
+                return java.util.Collections.unmodifiableSet(keys);
+            }
+
+            public ResourceKey<Biome> resolve(io.github.nidaba.skyforge.world.SkyIslandWorldVolumeId owner,
+                    int x, int y, int z) {
+                if (!ground.contains(owner, x, z)) throw new IllegalArgumentException("Outside land field");
+                int qx = x >> 2, qz = z >> 2;
+                int top = tops[(qx & 3) + 4 * (qz & 3)];
+                return ground.field.servesWater(qx, y >> 2, qz) || (long) y < (long) top - 7
+                        ? base : land(base, top, datum);
+            }
         };
     }
 

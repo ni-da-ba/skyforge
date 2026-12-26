@@ -33,7 +33,7 @@ final class SkyforgeNativePlacedFeatureRunner {
                 Optional.empty(),
                 operation,
                 origin,
-                maximumAttachmentDepth);
+                maximumAttachmentDepth, null);
     }
 
     static Result place(
@@ -51,7 +51,7 @@ final class SkyforgeNativePlacedFeatureRunner {
                 Optional.of(Objects.requireNonNull(domainBiome, "domainBiome")),
                 operation,
                 origin,
-                maximumAttachmentDepth);
+                maximumAttachmentDepth, null);
     }
 
     /**
@@ -144,14 +144,15 @@ final class SkyforgeNativePlacedFeatureRunner {
         return best;
     }
 
-    private static Result place(
+    static Result place(
             WorldGenLevel level,
             ChunkGenerator generator,
             Holder<PlacedFeature> placedFeature,
             Optional<Holder<Biome>> domainBiome,
             SkyforgePopulationOperation operation,
             BlockPos origin,
-            int maximumAttachmentDepth) {
+            int maximumAttachmentDepth,
+            java.util.function.Function<BlockPos, Holder<Biome>> surfaceField) {
         Objects.requireNonNull(level, "level");
         Objects.requireNonNull(generator, "generator");
         Objects.requireNonNull(placedFeature, "placedFeature");
@@ -191,6 +192,7 @@ final class SkyforgeNativePlacedFeatureRunner {
             verticalFrame.requireActive();
             generatedFluid.requireActive();
             lakeAdmission.requireActive();
+            if (surfaceField != null) execution.execution().useSurfaceField(surfaceField);
             RandomSource random = RandomSource.create(operation.seed());
             boolean placed = domainBiome.isPresent()
                     // Biome-owned generation must preserve Minecraft's top-feature provenance so
