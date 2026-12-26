@@ -97,7 +97,10 @@ final class SkyforgeNeoForge1211DevRuntime {
     // These two development fixtures have fixed inputs. Keep the lazy holders separate so
     // selecting one never compiles the other or caches a catalog for a live world seed.
     private static final class AlphaSpecimen {
-        static final SkyIslandWorldCatalog CATALOG = SkyforgeAlphaClusterCatalog.expanded(ROOT_SEED);
+        static final SkyIslandWorldCatalog CATALOG = SkyforgeAlphaClusterCatalog.regionalPairEnabled()
+                && SkyforgeAutomatedAcceptanceHarness.serverMode() && "east".equals(System.getenv("SF_BIOME_FIXTURE"))
+                ? SkyforgeAlphaClusterCatalog.regionalPair(ROOT_SEED, ROOT_SEED + 1)
+                : SkyforgeAlphaClusterCatalog.expanded(ROOT_SEED);
     }
 
     private static final class PairedSpecimen {

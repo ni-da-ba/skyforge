@@ -552,6 +552,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 arrival = footprint.stream().sorted(java.util.Comparator.comparingInt((Long k) -> ChunkPos.getX(k))
                         .thenComparingInt(k -> ChunkPos.getZ(k))).toList();
                 startTick = level.getGameTime();
+                if (!reopen) MinecraftNativeSurfaceSnapshot.auditCaches(label + "Before");
             }
             int end = Math.min(requested + 8, arrival.size());
             while (requested < end)
@@ -561,6 +562,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 if (source.getChunkNow(ChunkPos.getX(k), ChunkPos.getZ(k)) == null) return false;
             SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "ArrivalCold", true,
                     label + "ArrivalTickets", requested, label + "ArrivalTicks", level.getGameTime() - startTick));
+            if (!reopen) MinecraftNativeSurfaceSnapshot.auditCaches(label + "After");
             return arrived = true;
         }
 
@@ -709,6 +711,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     s.label + "InventoryMeadowRoots", audit.meadowRoots));
             if (audit.upland && !s.biome.equals(Biomes.MEADOW)) SkyforgeAutomatedAcceptanceHarness.record(Map.of(
                     s.label + "InventoryRegionalRoots", audit.regionalRoots,
+                    s.label + "InventoryMeadowBirch", audit.meadowBirch,
                     s.label + "InventoryOutsideRoots", audit.outsideRoots));
             if (!REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId())) {
                 SkyforgeAutomatedAcceptanceHarness.record(audit.water.evidence(s.label));
@@ -1070,7 +1073,24 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         private long climateHash = 0xcbf29ce484222325L;
         private int groveRoots, meadowRoots;
         private long cherryHash = 0xcbf29ce484222325L;
-        private int regionalRoots, outsideRoots;
+        private int regionalRoots, outsideRoots, meadowBirch;
+
+        // A birch log alone cannot distinguish the birch forest from the rare meadow tree.
+        // Require the active meadow selector to include the native birch placement.
+        private static boolean meadowOffersBirch(net.minecraft.core.Holder<Biome> biome) {
+            if (!biome.is(Biomes.MEADOW)) return false;
+            var steps = biome.value().getGenerationSettings().features();
+            int vegetation = net.minecraft.world.level.levelgen.GenerationStep.Decoration.VEGETAL_DECORATION.ordinal();
+            if (steps.size() <= vegetation) return false;
+            for (var feature : steps.get(vegetation)) {
+                if (feature.is(net.minecraft.data.worldgen.placement.VegetationPlacements.TREES_MEADOW)
+                        && feature.value().feature().value().config() instanceof
+                                net.minecraft.world.level.levelgen.feature.configurations.RandomFeatureConfiguration selector
+                        && selector.defaultFeature.is(net.minecraft.data.worldgen.placement.TreePlacements.SUPER_BIRCH_BEES))
+                    return true;
+            }
+            return false;
+        }
         private final SkyforgeSurfaceHeightAudit heights = new SkyforgeSurfaceHeightAudit();
         private final SkyforgeClusterWaterSurvey water = new SkyforgeClusterWaterSurvey();
         private int logColumnsAtSurface;
@@ -1126,6 +1146,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                                 if (!expected.equals(Biomes.MEADOW)) {
                                     if (local.is(expected.equals(Biomes.TAIGA) ? Biomes.BIRCH_FOREST : Biomes.FLOWER_FOREST))
                                         regionalRoots++;
+                                    else if (expected.equals(Biomes.TAIGA) && meadowOffersBirch(local))
+                                        meadowBirch++;
                                     else {
                                         outsideRoots++;
                                         SkyforgeAutomatedAcceptanceHarness.record(Map.of(

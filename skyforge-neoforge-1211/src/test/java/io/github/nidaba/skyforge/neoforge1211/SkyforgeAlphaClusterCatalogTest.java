@@ -10,6 +10,28 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeAlphaClusterCatalogTest {
     @Test
+    void additionalRegionSeedsVaryOnlyTheThreeEasternMembers() {
+        long seed = SkyforgeNeoForge1211DevRuntime.ROOT_SEED;
+        var control = SkyforgeAlphaClusterCatalog.regionalPair(seed);
+        for (long other : new long[] {seed + 1, 0L, -19L, Long.MIN_VALUE}) {
+            var trial = SkyforgeAlphaClusterCatalog.regionalPair(seed, other);
+            assertEquals(8, trial.volumeCount());
+            for (int i = 0; i < 8; i++) {
+                var member = trial.volumes().get(i);
+                var original = control.volumes().get(i);
+                assertEquals(java.util.List.of(member), trial.query(member.bounds()));
+                if (i < 5) {
+                    assertEquals(original.id(), member.id());
+                    assertEquals(original.bounds(), member.bounds());
+                } else {
+                    assertNotEquals(original.id().geometrySeed(), member.id().geometrySeed());
+                    assertNotEquals(original.bounds(), member.bounds());
+                }
+            }
+        }
+    }
+
+    @Test
     void regionalPairPreservesOriginAndPlansIndependentEasternIslands() {
         long seed = SkyforgeNeoForge1211DevRuntime.ROOT_SEED;
         var pair = SkyforgeAlphaClusterCatalog.regionalPair(seed);
