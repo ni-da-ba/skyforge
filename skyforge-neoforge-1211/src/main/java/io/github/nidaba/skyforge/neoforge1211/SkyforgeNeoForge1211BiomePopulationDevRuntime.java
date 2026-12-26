@@ -593,7 +593,17 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 if (--budget == 0) return false;
             }
         }
-        return satellites.stream().allMatch(s -> s.pending.isEmpty());
+        boolean done = satellites.stream().allMatch(s -> s.pending.isEmpty());
+        if (SkyforgeClusterSummits.hub()) {
+            var lake = SkyforgeClusterLake.data(level);
+            if (java.util.Collections.disjoint(reviewCatchup, forestProofChunkKeys))
+                done &= lake.finishInteriors(level, 0, forestProofChunkKeys);
+            if (java.util.Collections.disjoint(reviewCatchup, providerProofChunkKeys))
+                done &= lake.finishInteriors(level, 1, providerProofChunkKeys);
+            for (var s : satellites) if (s.pending.isEmpty())
+                done &= lake.finishInteriors(level, s.volume.id().groupOrdinal(), s.keys);
+        }
+        return done;
     }
 
     private static void verifySatellites(ServerLevel level) {
