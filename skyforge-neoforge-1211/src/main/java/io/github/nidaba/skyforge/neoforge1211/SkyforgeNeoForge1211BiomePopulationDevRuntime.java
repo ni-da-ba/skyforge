@@ -587,9 +587,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     var resolver = SkyforgeClusterSummits.hub() && SkyforgeClusterBiomeField.varied(s.biome)
                             ? SkyforgeClusterBiomeField.uplands(
                                     SkyforgeNeoForge1211SurfaceStage.clusterGround(pos).orElseThrow(), chunk,
-                                    s.biome, SkyforgeClusterSummits.water(s.volume.id().groupOrdinal()),
-                                    s.biome.equals(Biomes.MEADOW) ? Set.of()
-                                            : SkyforgeClusterLake.data(level).terraces(s.volume.id().groupOrdinal()))
+                                    s.biome, SkyforgeClusterLake.data(level).climate(level, s.volume.id().groupOrdinal()))
                             : base;
                     var plan = SkyforgeNativeSurfacePopulationPlan.surfaceEcology(s.volume.id(), resolver,
                             MAXIMUM_ATTACHMENT_DEPTH);
@@ -661,6 +659,9 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
             SkyforgeAutomatedAcceptanceHarness.record(audit.heights.evidence(s.label));
             if (SkyforgeClusterSummits.hub()) audit.land.record(s.label + "InventoryLand");
+            if (audit.upland) SkyforgeAutomatedAcceptanceHarness.record(Map.of(
+                    s.label + "InventoryClimateChanges", audit.climateChanges,
+                    s.label + "InventoryClimateHash", Long.toUnsignedString(audit.climateHash)));
             if (audit.upland && s.biome.equals(Biomes.MEADOW)) SkyforgeAutomatedAcceptanceHarness.record(Map.of(
                     s.label + "InventoryGroveRoots", audit.groveRoots,
                     s.label + "InventoryMeadowRoots", audit.meadowRoots));
@@ -1021,6 +1022,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         private final ResourceKey<Biome> expected;
         private final boolean upland;
         private final int datum;
+        private int climateChanges;
+        private long climateHash = 0xcbf29ce484222325L;
         private int groveRoots, meadowRoots;
         private int regionalRoots, outsideRoots;
         private final SkyforgeSurfaceHeightAudit heights = new SkyforgeSurfaceHeightAudit();
@@ -1046,8 +1049,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         }
 
         void sample(LevelChunk chunk) {
-            var terraces = upland ? SkyforgeClusterLake.data((ServerLevel) chunk.getLevel()).terraces(owner.groupOrdinal())
-                    : Set.<Long>of();
+            var climate = upland && chunk.getLevel() instanceof ServerLevel server
+                    ? SkyforgeClusterLake.data(server).climate(server, owner.groupOrdinal()) : null;
             // Check actual blocks on both boots, including pairs spanning section boundaries.
             var grass = net.minecraft.world.level.block.Blocks.GRASS_BLOCK;
             var cursor = new BlockPos.MutableBlockPos();
@@ -1100,8 +1103,15 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     var stored = chunk.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(ground + 1),
                             QuartPos.fromBlock(z));
                     if (SkyforgeClusterSummits.hub()) land.observe(stored);
-                    boolean matches = stored.is(upland ? SkyforgeClusterBiomeField.region(expected, ground, datum,
-                            terraces.contains(BlockPos.asLong(x >> 2, 0, z >> 2))) : expected);
+                    var selected = expected;
+                    if (upland) {
+                        var site = Objects.requireNonNull(climate).site(x >> 2, z >> 2);
+                        selected = site.select(expected, ground - datum);
+                        var neutral = new SkyforgeClusterClimate.Site(0, 0, site.exposure(), site.river());
+                        if (!selected.equals(neutral.select(expected, ground - datum))) climateChanges++;
+                        climateHash = (climateHash ^ site.hashCode()) * 0x100000001b3L;
+                    }
+                    boolean matches = stored.is(selected);
                     if (!matches && upland) {
                         var mask = SkyforgeNeoForge1211SurfaceStage.clusterGround(chunk.getPos());
                         LOGGER.log(System.Logger.Level.WARNING, "Upland mismatch " + pos.toShortString()

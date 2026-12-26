@@ -17,37 +17,12 @@ final class SkyforgeClusterBiomeField {
     private final Map<Long, ResourceKey<Biome>> overrides = new HashMap<>();
     private final Set<Long> waterReads = new java.util.HashSet<>();
 
-    // Development palette. Use the relief of the quart's center column, never
-    // the altitude of a player, branch or arbitrary presentation sample.
-    static ResourceKey<Biome> land(ResourceKey<Biome> base, int top, int datum) {
-        return base.equals(Biomes.MEADOW) && top >= datum + 15 ? Biomes.CHERRY_GROVE : base;
-    }
-
-    static Set<Long> terraces(Set<Long> wet) {
-        var nearby = new java.util.HashSet<Long>();
-        for (long key : wet) {
-            var q = BlockPos.of(key);
-            for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++)
-                if (dx * dx + dz * dz <= 36) nearby.add(q.offset(dx, 0, dz).asLong());
-        }
-        return Set.copyOf(nearby);
-    }
-
     static boolean varied(ResourceKey<Biome> base) {
         return base.equals(Biomes.MEADOW) || base.equals(Biomes.BIRCH_FOREST) || base.equals(Biomes.TAIGA);
     }
 
-    static ResourceKey<Biome> region(ResourceKey<Biome> base, int top, int datum, boolean nearby) {
-        if (base.equals(Biomes.TAIGA)) {
-            if (top >= datum + 36) return Biomes.MEADOW;
-            if (nearby && top >= datum + 6 && top <= datum + 24) return Biomes.BIRCH_FOREST;
-        }
-        if (base.equals(Biomes.BIRCH_FOREST) && !nearby && top >= datum + 10) return Biomes.FLOWER_FOREST;
-        return land(base, top, datum);
-    }
-
     static SkyforgeExactVolumeBiomeResolver uplands(SkyforgeClusterGround ground, net.minecraft.world.level.chunk.LevelChunk chunk,
-            ResourceKey<Biome> base, int datum, Set<Long> terraces) {
+            ResourceKey<Biome> base, SkyforgeClusterClimate climate) {
         int[] tops = new int[16];
         var columns = new java.util.ArrayList<ResourceKey<Biome>>(16);
         var keys = new java.util.LinkedHashSet<ResourceKey<Biome>>();
@@ -59,7 +34,7 @@ final class SkyforgeClusterBiomeField {
             int top = ground.quartCenterTop(i);
             while (top >= chunk.getMinBuildHeight() && chunk.getBlockState(new BlockPos(x, top, z)).isAir()) top--;
             tops[i] = top;
-            var selected = region(base, top, datum, terraces.contains(BlockPos.asLong(x >> 2, 0, z >> 2)));
+            var selected = climate.region(base, top, x >> 2, z >> 2);
             columns.add(selected);
             if (top >= chunk.getMinBuildHeight()) keys.add(selected);
         }

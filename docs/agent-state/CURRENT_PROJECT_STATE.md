@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1616 passed the five server scenarios and CI. Check destination climate against neutral temperature and humidity on the three mixed members, with water, geology and player-position gates retained. The two single-palette members remain controls.
+
 #1615 passed with 184 cherry roots in grove and none outside. Test habitat variation on birch and taiga members using retained river proximity and relief. Keep meadow, forest and shrubland as controls.
 
 The #1614 zoom correction passed all five server scenarios. Owner authorized machine-only progression. Check native vegetation in mixed meadow and grove chunks against local biome cells, retaining the zoom and geology gates.

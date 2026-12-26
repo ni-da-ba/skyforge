@@ -62,9 +62,8 @@ final class SkyforgeClusterSurfaceReads {
         });
         var changes = new HashMap<LevelChunk, Map<Long, Holder<Biome>>>();
         var visited = new java.util.HashSet<Long>();
-        int datum = SkyforgeClusterSummits.water(owner.groupOrdinal());
-        var terraces = base.equals(Biomes.TAIGA) || base.equals(Biomes.BIRCH_FOREST)
-                ? SkyforgeClusterLake.data(level).terraces(owner.groupOrdinal()) : Set.<Long>of();
+        var climate = SkyforgeClusterBiomeField.varied(base)
+                ? SkyforgeClusterLake.data(level).climate(level, owner.groupOrdinal()) : null;
         int[] counts = new int[2];
         visit(level, keys, p -> {
             zoom.getBiome(p);
@@ -81,8 +80,8 @@ final class SkyforgeClusterSurfaceReads {
             if (ground != null && ground.field.servesWater(x, y, z) && current.equals(Biomes.RIVER)) return;
             if (SkyforgePersistentBiomePresentationStage.containsOtherSkyforgeClaim(owner, x, y, z)) return;
             int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x * 4 + 2, z * 4 + 2);
-            var land = ground != null && ground.field.servesWater(x, y, z) ? base
-                    : SkyforgeClusterBiomeField.region(base, top, datum, terraces.contains(BlockPos.asLong(x, 0, z)));
+            var land = climate == null || (ground != null && ground.field.servesWater(x, y, z)) ? base
+                    : climate.region(base, top, x, z);
             changes.computeIfAbsent(chunk, ignored -> new HashMap<>()).put(cell, registry.getHolderOrThrow(land));
             counts[1]++;
         });

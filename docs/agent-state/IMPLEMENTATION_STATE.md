@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+SF-IMP-1526 after #1616 — development-only climate trial. Sample destination Minecraft climate at the island water datum per quart column. Combine humidity and warmth with relative height, normalized rim exposure and nearest retained river distance. The sampler and site cache are transient per member. Rebuild from the saved mask on reopen and compare climate fingerprints and neutral-climate differences. No change to authored ecology meaning or live atmosphere.
+
 #1616 bank correction — the first mixed taiga run changed the final bank fingerprint despite unchanged water, sand and clay. At 30ae14adb all five protected face maps matched their measurements immediately after aquatic placement. Prior end-of-population fingerprints on 0, 2 and 4 included later writes. Pin the hydrology outputs on both boots and compare before/after on generation. Retain the original water masks, clay/sand totals, mineral and passage fingerprints.
 
 SF-IMP-1526 habitat trial after #1615 — derive a six-quart radius around each member's retained provider river columns. Rebuild per member from saved masks on reopen. Trial birch terraces and high meadow on taiga, and flower forest away from the river on birch hills. Keep existing underground, ore, water and surface zoom checks. These development thresholds are provisional.
