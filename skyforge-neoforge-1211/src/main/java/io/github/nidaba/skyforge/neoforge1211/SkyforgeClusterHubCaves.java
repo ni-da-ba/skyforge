@@ -22,6 +22,7 @@ final class SkyforgeClusterHubCaves {
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     private final Map<String, Search> searches = new HashMap<>();
     private final Map<String, ResourceKey<Biome>> pending = new HashMap<>();
+    private final Map<String, Set<BlockPos>> pendingSoil = new HashMap<>();
 
     // OreFeature samples adjacent air. Keep the reviewed voids unchanged
     // until every origin in this member has finished its native ore pass.
@@ -44,6 +45,8 @@ final class SkyforgeClusterHubCaves {
                 if (!level.setBlock(p, entry.getValue(), FLAGS))
                     throw new IllegalStateException("Failed interior formation at " + p);
             }
+            Search.linePassage(level, SkyforgeClusterLake.data(level), pendingSoil.get(label), old,
+                    SkyforgeNeoForge1211DevRuntime.catalog().volumes().get(ordinal));
         } catch (RuntimeException failure) {
             old.forEach((p, state) -> level.setBlock(p, state, FLAGS));
             throw failure;
@@ -51,6 +54,7 @@ final class SkyforgeClusterHubCaves {
         decorations.get(label).addAll(formations.keySet());
         protectedCells.addAll(formations.keySet());
         pending.remove(label);
+        pendingSoil.remove(label);
         SkyforgeClusterLake.data(level).setDirty();
         return true;
     }
@@ -107,6 +111,7 @@ final class SkyforgeClusterHubCaves {
             rememberPool(label, search.pool);
             decorations.put(label, search.decorated);
             pending.put(label, search.land);
+            pendingSoil.put(label, search.soil);
             protectedCells.addAll(search.decorated);
             lake.setDirty();
         }
@@ -289,21 +294,17 @@ final class SkyforgeClusterHubCaves {
 
         // A raised provider surface can bury the original dirt mantle. After
         // cutting the mouth use actual cover, not biome identity or old height.
-        private void linePassage(ServerLevel level, SkyforgeClusterLake lake, Set<BlockPos> shell,
-                Map<BlockPos, net.minecraft.world.level.block.state.BlockState> written) {
+        private final Set<BlockPos> soil = new HashSet<>();
+
+        private static void linePassage(ServerLevel level, SkyforgeClusterLake lake, Set<BlockPos> shell,
+                Map<BlockPos, net.minecraft.world.level.block.state.BlockState> written, SkyIslandWorldVolume volume) {
             int count = 0, buried = 0;
             String witness = "none";
-            var cursor = new BlockPos.MutableBlockPos();
             for (var p : shell) {
-                if (best.contains(p) || exterior.contains(p) || !loaded(level, p).getBlockState(p).is(Blocks.DIRT)) continue;
+                if (!loaded(level, p).getBlockState(p).is(Blocks.DIRT)) continue;
                 if (lake.protectsBank(p) || lake.contains(p)) continue;
                 int top = terrainTop(level, p);
                 if (!deepSoil(top, p.getY())) continue;
-                boolean face = false;
-                for (var dir : net.minecraft.core.Direction.values()) {
-                    if (best.contains(cursor.setWithOffset(p, dir))) { face = true; break; }
-                }
-                if (!face) continue;
                 var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(p)).orElseThrow();
                 if (!ground.owns(volume.id(), p) || SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
                         volume.id(), p.getX(), p.getY(), p.getZ()).orElse(true)) continue;
@@ -355,7 +356,16 @@ final class SkyforgeClusterHubCaves {
                     if (!level.setBlock(p, Blocks.CAVE_AIR.defaultBlockState(), FLAGS))
                         throw new IllegalStateException("Failed native passage write at " + p);
                 }
-                linePassage(level, lake, checked.keySet(), written);
+                // Keep the original host materials through native ore and moss
+                // placement. Trees can also turn a grass support into dirt.
+                for (var p : checked.keySet()) {
+                    if (best.contains(p) || exterior.contains(p)) continue;
+                    var state = loaded(level, p).getBlockState(p);
+                    if (!state.is(net.minecraft.tags.BlockTags.DIRT)) continue;
+                    for (var direction : net.minecraft.core.Direction.values()) {
+                        if (best.contains(p.relative(direction))) { soil.add(p); break; }
+                    }
+                }
                 var cave = new HashSet<>(best);
                 cave.addAll(pool.head);
                 var lush = SkyforgeClusterBiomeField.compile(cave, pool.water, water);
@@ -395,8 +405,12 @@ final class SkyforgeClusterHubCaves {
         var chunk = loaded(level, p);
         int top = chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 p.getX(), p.getZ());
-        while (top > p.getY() && chunk.getBlockState(new BlockPos(p.getX(), top, p.getZ()))
-                .is(net.minecraft.tags.BlockTags.LOGS)) top--;
+        while (top > p.getY()) {
+            var state = chunk.getBlockState(new BlockPos(p.getX(), top, p.getZ()));
+            if (!state.isAir() && !state.is(net.minecraft.tags.BlockTags.LOGS)
+                    && !state.is(net.minecraft.tags.BlockTags.LEAVES) && state.blocksMotion()) break;
+            top--;
+        }
         return top;
     }
 
