@@ -204,6 +204,11 @@ verify_server_result() {
     grep -Fxq 'member4BedFaces=6986' "$result"
     grep -Fxq 'member4BedSand=446' "$result"
     test "$(grep -Ec '^member[0-4]BedSeagrass=[1-9][0-9]*$' "$result")" -ge 2
+    grep -Fxq 'member0BedMaterialDigest=18082821757470745060' "$result"
+    grep -Fxq 'member1BedMaterialDigest=11503224034879192652' "$result"
+    grep -Fxq 'member2BedMaterialDigest=3668104682591406882' "$result"
+    grep -Fxq 'member3BedMaterialDigest=9650931386497206763' "$result"
+    grep -Fxq 'member4BedMaterialDigest=18338803857290987637' "$result"
     grep -Fxq 'member4WaterDigest=1829191284716532908' "$result"
     if [[ "$result" == "$server_result" ]]; then
       grep -Fxq 'member0CenterHash=1006989198' "$result"

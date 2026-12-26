@@ -73,21 +73,21 @@ final class SkyforgeClusterAquatics {
                     level.getChunkSource().getChunkNow(pos.x, pos.z), qx, qy, qz)) biome = land;
             return registry.getHolderOrThrow(biome);
         });
-        var chunks = new java.util.TreeMap<Long, java.util.Set<Biome>>();
-        for (long key : water) {
+        var chunks = new java.util.TreeMap<Long, java.util.List<BlockPos>>();
+        for (long key : water.stream().sorted().toList()) {
             var p = BlockPos.of(key);
             var biome = zoom.getBiome(p).value();
             habitats.put(key, biome);
             if (water.contains(p.below().asLong())) continue;
             floors.put(BlockPos.asLong(p.getX(), 0, p.getZ()), p.getY());
-            chunks.computeIfAbsent(new ChunkPos(p).toLong(), unused -> new java.util.HashSet<>()).add(biome);
+            chunks.computeIfAbsent(new ChunkPos(p).toLong(), unused -> new java.util.ArrayList<>()).add(p);
         }
         var view = view(y);
         var generator = level.getChunkSource().getGenerator();
         int step = GenerationStep.Decoration.VEGETAL_DECORATION.ordinal();
         for (var entry : chunks.entrySet()) {
             var features = new java.util.TreeMap<String, PlacedFeature>();
-            for (var biome : entry.getValue()) {
+            for (var biome : entry.getValue().stream().map(p -> habitats.get(p.asLong())).distinct().toList()) {
                 var steps = biome.getGenerationSettings().features();
                 if (steps.size() <= step) continue;
                 for (var holder : steps.get(step)) {
@@ -103,9 +103,15 @@ final class SkyforgeClusterAquatics {
                 var random = RandomSource.create(level.getSeed() ^ recipe.getKey().hashCode()).forkPositional().at(origin);
                 var context = new net.minecraft.world.level.levelgen.placement.PlacementContext(
                         view, generator, java.util.Optional.of(current));
-                var positions = java.util.stream.Stream.of(origin);
+                // Sample a real eligible bed column in the bounded island footprint
+                // instead of taking a single random shot at the whole chunk.
+                var beds = entry.getValue().stream().filter(p ->
+                        habitats.get(p.asLong()).getGenerationSettings().hasFeature(current)).toList();
+                if (beds.isEmpty()) continue;
+                var positions = java.util.stream.Stream.of(beds.get(random.nextInt(beds.size())));
                 for (var modifier : current.placement()) {
-                    if (modifier instanceof net.minecraft.world.level.levelgen.placement.BiomeFilter) continue;
+                    if (modifier instanceof net.minecraft.world.level.levelgen.placement.BiomeFilter
+                            || modifier instanceof net.minecraft.world.level.levelgen.placement.InSquarePlacement) continue;
                     positions = positions.flatMap(p -> modifier.getPositions(context, random, p));
                 }
                 positions.forEach(p -> {
