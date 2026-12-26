@@ -116,7 +116,13 @@ verify_server_result() {
         grep -Fxq "${member}BedMaterialDigest=$before" "$result"
       fi
     done
-    test "$(grep -Ec '^member[5-7]InventoryRegionalChanges=[1-9][0-9]*$' "$result")" -ge 2
+    test "$(grep -Ec '^member[5-7]InventoryRegionalChanges=[1-9][0-9]*$' "$result")" -eq 3
+    for member in member5 member7; do
+      grep -Eq "^${member}InventoryRegionalRoots=[1-9][0-9]*$" "$result"
+      grep -Fxq "${member}InventoryOutsideRoots=0" "$result"
+    done
+    grep -Eq '^member6InventoryGroveRoots=[1-9][0-9]*$' "$result"
+    grep -Fxq 'member6InventoryMeadowRoots=0' "$result"
     # Retain the reviewed mouth even if another route is now longer.
     grep -Eq '^member1PassageReviewedWalk=[1-9][0-9]*$' "$result"
     test "$(grep -Ec '^member[0-4]PassageHash=-?[0-9]+$' "$result")" -eq 5

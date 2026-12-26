@@ -36,6 +36,10 @@ final class SkyforgePersistentBiomePresentationStageTest {
         assertFalse(ground.owns(new SkyIslandWorldVolumeId(42L, "other", 0, 0, 18L), new BlockPos(-1, 11, 40)));
         assertEquals(new BlockPos(-1, 11, 40), ground.sample(owner, -1, 2, 10).orElseThrow());
         assertEquals(new BlockPos(-1, 11, 40), ground.sample(owner, -1, 3, 10).orElseThrow());
+        assertEquals(12, SkyforgePersistentBiomePresentationStage.paletteY(
+                ground.sample(owner, -1, 3, 10).orElseThrow().getY(), 3));
+        assertEquals(11, SkyforgePersistentBiomePresentationStage.paletteY(11, 2));
+        assertEquals(-4, SkyforgePersistentBiomePresentationStage.paletteY(-5, -1));
         assertEquals(new BlockPos(-1, -5, 40), ground.sample(owner, -1, -1, 10).orElseThrow());
         assertTrue(ground.sample(owner, -1, 0, 10).isEmpty());
         assertTrue(ground.sample(owner, -1, 4, 10).isEmpty());
