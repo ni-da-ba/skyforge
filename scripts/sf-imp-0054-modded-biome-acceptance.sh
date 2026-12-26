@@ -103,6 +103,14 @@ verify_server_result() {
   grep -Fq 'selectedUpperBiome=biomesoplenty\:rocky_shrubland' "$result"
   if [[ "$ORG_GRADLE_PROJECT_sfNaturalCluster" == true ]]; then
     grep -Eq '^hubDrySpawn=' "$result"
+    local restored
+    restored=$(sed -n 's/^travelChunks=//p' "$result")
+    [[ "$restored" =~ ^[1-9][0-9]+$ ]] || return 1
+    for field in Unloaded Restored Matched; do
+      grep -Fxq "travel${field}=$restored" "$result"
+    done
+    grep -Eq '^travelUnloadTicks=[1-9][0-9]*$' "$result"
+    grep -Eq '^travelReturnTicks=[1-9][0-9]*$' "$result"
     if [[ "$SF_BIOME_FIXTURE" == hub ]]; then
       grep -Fxq 'member6PassageHash=1066002857' "$result"
       grep -Fxq 'member6VolumeHash=7807652546517878820' "$result"
@@ -627,6 +635,7 @@ stable_fields="$stable_fields|^member[0-4](Digest|Logs|Biome|Height|Chunks|Water
 stable_fields="$stable_fields|^spineCascade[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Fish(Cells|Witness)="
 stable_fields="$stable_fields|^hubDrySpawn="
+stable_fields="$stable_fields|^travel(Chunks|Tickets|Matched|Restored|Unloaded)="
 stable_fields="$stable_fields|^member[0-4]Geology[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Volume[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Passage[A-Za-z]+="
