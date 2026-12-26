@@ -134,6 +134,8 @@ verify_server_result() {
     for environment in Land Water Cave; do
       test "$(grep -Ec "^member[0-4]Inventory${environment}Samples=[1-9][0-9]*$" "$result")" -eq 5
     done
+    test "$(grep -Ec '^member[0-4]FieldForeignWater=0$' "$result")" -eq 5
+    test "$(grep -Ec '^member[0-4]FieldRiver=[1-9][0-9]*$' "$result")" -eq 5
     grep -Eq '^clusterRegistry\..*\.VEGETAL_DECORATION=' "$result"
     for exposure in OreCave RockCave; do
       test "$(grep -Ec "^member[0-4]Volume${exposure}=[1-9][0-9]*$" "$result")" -eq 5
