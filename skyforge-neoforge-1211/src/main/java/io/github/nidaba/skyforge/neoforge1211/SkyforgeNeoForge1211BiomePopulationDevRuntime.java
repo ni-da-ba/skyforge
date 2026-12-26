@@ -661,6 +661,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             if (SkyforgeClusterSummits.hub()) audit.land.record(s.label + "InventoryLand");
             if (audit.upland) SkyforgeAutomatedAcceptanceHarness.record(Map.of(
                     s.label + "InventoryClimateChanges", audit.climateChanges,
+                    s.label + "InventoryRegionalChanges", audit.regionalChanges,
                     s.label + "InventoryClimateHash", Long.toUnsignedString(audit.climateHash)));
             if (audit.upland && s.biome.equals(Biomes.MEADOW)) SkyforgeAutomatedAcceptanceHarness.record(Map.of(
                     s.label + "InventoryGroveRoots", audit.groveRoots,
@@ -1023,6 +1024,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         private final boolean upland;
         private final int datum;
         private int climateChanges;
+        private int regionalChanges;
         private long climateHash = 0xcbf29ce484222325L;
         private int groveRoots, meadowRoots;
         private int regionalRoots, outsideRoots;
@@ -1109,6 +1111,9 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                         selected = site.select(expected, ground - datum);
                         var neutral = new SkyforgeClusterClimate.Site(0, 0, site.exposure(), site.river());
                         if (!selected.equals(neutral.select(expected, ground - datum))) climateChanges++;
+                        if (owner.groupOrdinal() >= 5 && !selected.equals(
+                                climate.westControl(x >> 2, z >> 2, site).select(expected, ground - datum)))
+                            regionalChanges++;
                         climateHash = (climateHash ^ site.hashCode()) * 0x100000001b3L;
                     }
                     boolean matches = stored.is(selected);
@@ -1308,7 +1313,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             var biomes = SkyforgeClusterSummits.hub() ? List.of(Biomes.BIRCH_FOREST, Biomes.MEADOW, Biomes.TAIGA)
                     : SkyforgeClusterSummits.enabled() ? List.of(Biomes.TAIGA, Biomes.TAIGA, Biomes.TAIGA)
                     : List.of(Biomes.PLAINS, Biomes.TAIGA, Biomes.BIRCH_FOREST);
-            for (int i = 2; i < members.size(); i++) satellites.add(new Satellite(members.get(i), biomes.get(i - 2)));
+            for (int i = 2; i < members.size(); i++)
+                satellites.add(new Satellite(members.get(i), biomes.get(SkyforgeClusterSummits.profileOrdinal(i) - 2)));
             for (SkyIslandWorldVolume volume : members) {
                 WorldBounds bounds = volume.bounds();
                 int minimumX = (int) Math.ceil(bounds.minimumX());

@@ -10,6 +10,32 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeAlphaClusterCatalogTest {
     @Test
+    void regionalPairPreservesOriginAndSeparatesMatchedIslandIdentities() {
+        long seed = SkyforgeNeoForge1211DevRuntime.ROOT_SEED;
+        var pair = SkyforgeAlphaClusterCatalog.regionalPair(seed);
+        var original = SkyforgeAlphaClusterCatalog.naturalCluster(seed);
+        assertEquals(8, pair.volumeCount());
+        for (int i = 0; i < 8; i++) {
+            var volume = pair.volumes().get(i);
+            var reference = original.volumes().get(SkyforgeClusterSummits.profileOrdinal(i));
+            assertEquals(i, volume.id().groupOrdinal());
+            assertEquals(reference.id().geometrySeed(), volume.id().geometrySeed());
+            assertEquals(java.util.List.of(volume), pair.query(volume.bounds()));
+            if (i < 5) {
+                assertEquals(reference.id(), volume.id());
+                assertEquals(reference.bounds(), volume.bounds());
+            } else {
+                assertNotEquals(reference.id(), volume.id());
+                var a = reference.compiledVolume().descriptor();
+                var b = volume.compiledVolume().descriptor();
+                assertEquals(a.centerX() + SkyforgeAlphaClusterCatalog.EAST, b.centerX(), 1e-8);
+                assertEquals(a.centerZ(), b.centerZ(), 1e-8);
+                assertEquals(a.suspensionElevation(), b.suspensionElevation());
+            }
+        }
+    }
+
+    @Test
     void naturalClusterReservesDisjointChunksAndAnOriginAnchor() {
         long seed = SkyforgeNeoForge1211DevRuntime.ROOT_SEED;
         var cluster = SkyforgeAlphaClusterCatalog.naturalCluster(seed);

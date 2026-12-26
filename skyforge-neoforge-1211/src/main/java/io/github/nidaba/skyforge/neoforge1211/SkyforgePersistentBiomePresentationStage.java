@@ -172,7 +172,8 @@ final class SkyforgePersistentBiomePresentationStage {
                                 biomeResolver.resolve(
                                         volumeId,
                                         position.getX(),
-                                        position.getY(),
+                                        biomeResolver instanceof SkyforgeSurfaceBiomePalette
+                                                ? paletteY(position.getY(), quartY) : position.getY(),
                                         position.getZ()),
                                 "exact-volume biome resolver returned null");
                         var resolved = override == null ? biomeKey : override;
@@ -308,6 +309,12 @@ final class SkyforgePersistentBiomePresentationStage {
             }
         }
         return Optional.empty();
+    }
+
+    // A sample in the preceding quart proves support for the first air block.
+    // Keep support checks at that block, but use the destination cell's water reservation.
+    static int paletteY(int sampleY, int quartY) {
+        return Math.max(sampleY, quartY * BLOCKS_PER_QUART);
     }
 
     static boolean containsOtherSkyforgeClaim(
