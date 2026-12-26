@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1620 — reuse provider carver starts within one random state, generator and seed. Preserve order and replay successful predicates before carving each detached target. Require all 289 visits per target to be accounted for, with more hits than misses, alongside existing passage, water and geology checks. Compare stage timings against #1620 before drawing speed conclusions.
+
 After #1619 — measure shared provider cache reuse in regional review with the same 512-entry limit. Collect soil touching newly carved passages, then repair buried dirt after decoration. Early replacement changed the forest moss layout. Preserve the shallow soil layer, protected banks and non-dirt blocks. Verify all eight dry cave shells and pin eastern meadow passage, water and mineral/rock layouts.
 
 After #1618 the regional fixture derives eastern geometry and placement from the catalog seed. Keep profiles and provider windows 2–4. Translate climate controls between corresponding member centers. Initially warm only western terrain. Verify each eastern destination is absent, request at most eight chunks per tick for one destination and finish it before requesting the next. No interactive tickets. Reopen repeats staged loads with generation disabled.

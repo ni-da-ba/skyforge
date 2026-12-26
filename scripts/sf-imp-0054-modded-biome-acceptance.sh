@@ -190,6 +190,11 @@ verify_server_result() {
     done
     # Native carvers change topology. Compare all five new passage hashes on reopen.
     if [[ "$result" == "$server_result" ]]; then
+      # Verify work avoided independently of runner speed. Each target visits 17 x 17 origins.
+      awk -F= '/^perf\.terrain\.providerSnapshot\.carverOriginHits\.total=/ {hits=$2}
+               /^perf\.terrain\.providerSnapshot\.carverOriginMisses\.total=/ {misses=$2}
+               /^perf\.terrain\.providerSnapshot\.carvers\.calls=/ {targets=$2}
+               END {exit !(misses>0 && hits>misses && hits+misses==289*targets)}' "$result"
       test "$(grep -Ec '^member[0-4]CarverAdded=[1-9][0-9]*$' "$result")" -ge 2
       grep -Eq '^member[0-4]CarverCrossings=[1-9][0-9]*$' "$result"
       grep -Eq '^member[0-4]CarverContacts=[1-9][0-9]*$' "$result"

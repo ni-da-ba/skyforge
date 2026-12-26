@@ -1,6 +1,10 @@
 package io.github.nidaba.skyforge.neoforge1211;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.WeakHashMap;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -15,10 +19,62 @@ import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
 import net.minecraft.world.level.levelgen.carver.CarvingContext;
+import net.minecraft.world.level.levelgen.carver.ConfiguredWorldCarver;
 
 /** Run source-biome carvers in provider coordinates after all surface evidence is captured.
  * Only the detached target is mutated. Never request remote chunks from the island world. */
 final class SkyforgeClusterSourceCarvers {
+    // Adjacent targets share 272 of 289 origins. Never cache the target-specific
+    // carve, its random cursor, aquifer, mask or a reference to the region.
+    private record Start(int index, ConfiguredWorldCarver<?> carver) {}
+    private static final Map<RandomState, Origins> ORIGINS = new WeakHashMap<>();
+
+    private static synchronized Origins origins(RandomState state, NoiseBasedChunkGenerator generator, long seed) {
+        Origins current = ORIGINS.get(state);
+        if (current == null || current.generator != generator || current.seed != seed) {
+            current = new Origins(generator, seed);
+            ORIGINS.put(state, current);
+        }
+        return current;
+    }
+
+    private static final class Origins {
+        private final NoiseBasedChunkGenerator generator;
+        private final long seed;
+        private final LinkedHashMap<Long, List<Start>> entries = new LinkedHashMap<>(512, 0.75f, true);
+
+        Origins(NoiseBasedChunkGenerator generator, long seed) {
+            this.generator = generator;
+            this.seed = seed;
+        }
+
+        List<Start> lookup(ChunkPos origin) {
+            synchronized (entries) {
+                return entries.get(origin.toLong());
+            }
+        }
+
+        List<Start> resolve(ChunkPos origin, RandomState state, WorldgenRandom random) {
+            // Sample outside the lock. Concurrent misses may do the same deterministic work.
+            var settings = generator.getBiomeSource().getNoiseBiome(origin.x * 4, 0, origin.z * 4, state.sampler())
+                    .value().getGenerationSettings();
+            var selected = new ArrayList<Start>();
+            int index = 0;
+            for (var holder : settings.getCarvers(GenerationStep.Carving.AIR)) {
+                random.setLargeFeatureSeed(seed + index, origin.x, origin.z);
+                var carver = holder.value();
+                if (carver.isStartChunk(random)) selected.add(new Start(index, carver));
+                index++;
+            }
+            var result = List.copyOf(selected);
+            synchronized (entries) {
+                entries.put(origin.toLong(), result);
+                if (entries.size() > 4096) entries.pollFirstEntry();
+            }
+            return result;
+        }
+    }
+
     static void capture(WorldGenRegion region, NoiseBasedChunkGenerator generator, RandomState state,
             ProtoChunk chunk, SkyforgeClusterProviderCaveSurvey.Sample sample) {
         var noise = chunk.getOrCreateNoiseChunk(unused -> {
@@ -32,18 +88,26 @@ final class SkyforgeClusterSourceCarvers {
         var biomes = region.getBiomeManager().withDifferentSource((x, y, z) -> source.getNoiseBiome(x, y, z, sampler));
         var random = new WorldgenRandom(new LegacyRandomSource(0L));
         var target = chunk.getPos();
+        long seed = region.getSeed();
+        var origins = origins(state, generator, seed);
+        int misses = 0;
         for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 8; dz++) {
             var origin = new ChunkPos(target.x + dx, target.z + dz);
-            var settings = source.getNoiseBiome(origin.x * 4, 0, origin.z * 4, sampler)
-                    .value().getGenerationSettings();
-            int index = 0;
-            for (var holder : settings.getCarvers(GenerationStep.Carving.AIR)) {
-                random.setLargeFeatureSeed(region.getSeed() + index++, origin.x, origin.z);
-                var carver = holder.value();
-                if (carver.isStartChunk(random))
-                    carver.carve(context, chunk, biomes::getBiome, random, noise.aquifer(), origin, mask);
+            var starts = origins.lookup(origin);
+            if (starts == null) {
+                starts = origins.resolve(origin, state, random);
+                misses++;
+            }
+            for (var start : starts) {
+                // Replay the successful predicate to consume its exact random draws.
+                random.setLargeFeatureSeed(seed + start.index(), origin.x, origin.z);
+                if (!start.carver().isStartChunk(random))
+                    throw new IllegalStateException("Provider carver start changed for " + origin);
+                start.carver().carve(context, chunk, biomes::getBiome, random, noise.aquifer(), origin, mask);
             }
         }
+        SkyforgeRuntimePerformanceMetrics.recordSample("terrain.providerSnapshot.carverOriginMisses", misses);
+        SkyforgeRuntimePerformanceMetrics.recordSample("terrain.providerSnapshot.carverOriginHits", 289 - misses);
         // A mask records attempts, including rejected cuts and wet aquifer cells.
         mask.stream(target).forEach(p -> {
             int i = SkyforgeClusterGeology.index(p.getX(), p.getY(), p.getZ(), 0, sample.bottom,
