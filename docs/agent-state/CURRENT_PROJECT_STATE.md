@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1620 passed eight-island server generation and reopen with zero qualifying buried dirt faces. Shared snapshots reduced rebuilds from 1,015 to 814. Measure fresh generation next, starting with repeated provider cave origin decisions. Live travel and unloading remain unproved.
+
 #1619 passed staged cold arrivals. Owner reported improvement, slow loading and exposed dirt in the eastern meadow cave. Measure buried mantle exposure and repeated terrain work without moving the reviewed passage or water.
 
 #1618 passed eight-island generation and reopen. Next exercise seed-derived eastern placement with staged development tickets on both boots. The finite proof retains loaded islands and does not establish player travel performance.
