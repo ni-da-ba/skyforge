@@ -57,7 +57,7 @@ final class SkyforgeClusterLake extends SavedData {
 
     void installMember(ServerLevel level, io.github.nidaba.skyforge.world.SkyIslandWorldVolume volume,
             String label, SkyforgeClusterWaterSurvey.Choice choice, SkyforgeClusterWaterSurvey survey,
-            SkyforgeClusterWaterSurvey.Terrain terrain) {
+            SkyforgeClusterWaterSurvey.Terrain terrain, net.minecraft.resources.ResourceKey<net.minecraft.world.level.biome.Biome> land) {
         if (resolved(label) || !enabled(level)) return;
         boolean landscape = SkyforgeClusterLandscape.transfers(volume.id());
         var mask = new HashSet<Long>();
@@ -84,9 +84,6 @@ final class SkyforgeClusterLake extends SavedData {
                     throw new IllegalStateException("Failed " + label + " lake");
                 }
             }
-            if (!mask.isEmpty()) SkyforgeClusterLakeBed.finish(level, mask, choice.y(), survey, label, landscape);
-            members.put(label, Set.copyOf(mask));
-            if (SkyforgeClusterSummits.hub()) hubCaves.begin(label, volume);
             if (SkyforgeClusterSummits.enabled() && choice != null) {
                 for (var column : choice.columns()) {
                     if (survey.river(column.x(), column.z()))
@@ -95,9 +92,13 @@ final class SkyforgeClusterLake extends SavedData {
                 }
                 if (SkyforgeClusterSummits.hub()) SkyforgeClusterBiomeField.rivers(level, volume.id(), mask, riverSurfaces);
             }
+            if (!mask.isEmpty()) SkyforgeClusterLakeBed.finish(level, mask, choice.y(), survey, label, landscape, land);
+            members.put(label, Set.copyOf(mask));
+            if (SkyforgeClusterSummits.hub()) hubCaves.begin(label, volume);
             setDirty();
         } catch (RuntimeException failure) {
             memberWater.removeAll(mask);
+            riverSurfaces.values().removeIf(mask::contains);
             for (long key : mask) {
                 var p = BlockPos.of(key);
                 if (level.getBlockState(p).is(Blocks.WATER)) level.setBlock(p, Blocks.AIR.defaultBlockState(), flags);

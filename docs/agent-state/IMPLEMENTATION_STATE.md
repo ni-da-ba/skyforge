@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+SF-IMP-1526 after #1611 — use the zoom-selected biome's registered seagrass placement and check both origin and displaced plant positions. Keep unsafe feature types out of the water buffer. Check bed materials separately from vegetation and retain water and geological gates. Feeder streams retain their existing path.
+
 SF-IMP-1526 after #1610 — map retained surface water through Minecraft's seeded biome zoom before compiling caves. Reserve the selected owner cells for the island land default or an admitted river core. Check all retained water positions on both boots. This excludes feeders, cascades and underground pools.
 
 SF-IMP-1526 — inventory final biome generation steps across stored exposed land samples and player biome queries in retained water and dry passages. Preserve registration order and duplicates. The inventory describes available content only. Execution still needs per-position biome checks, one shared attempt per feature occurrence and origin, and existing phase, ownership and fluid constraints.

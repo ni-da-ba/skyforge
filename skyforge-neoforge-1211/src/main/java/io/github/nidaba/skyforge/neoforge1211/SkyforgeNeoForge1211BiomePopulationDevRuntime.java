@@ -552,7 +552,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 // Preserve the reviewed Spine component as the control.
                 var choice = audit.water.landscape(y, audit, SkyforgeClusterLandscape.expanded()
                         && !volume.id().groupIdentifier().equals("sf-imp-1526-spine"));
-                lake.installMember(level, volume, label, choice, audit.water, audit);
+                lake.installMember(level, volume, label, choice, audit.water, audit, biome);
                 return resolved = lake.passageReady(level, label, keys);
             }
             if (search == null) {
@@ -561,7 +561,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
             var choice = audit.water.finish(search, audit);
             search = null;
-            lake.installMember(level, volume, label, choice, audit.water, audit);
+            lake.installMember(level, volume, label, choice, audit.water, audit, biome);
             return resolved = true;
         }
     }

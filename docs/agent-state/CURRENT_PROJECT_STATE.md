@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1611 removed 5,710 foreign biome readings in 107,721 retained water cells. Next exercise biome-owned population in water using registered seagrass placements. General feature coverage and multi-biome land fields remain open.
+
 Owner direction after #1609 — derive content from each resolved biome's final registry settings across land, water and caves. Dripstone is a coverage case. Inventory the five-island fixture before expanding feature execution. Preserve the reviewed geology and water gates.
 
 Owner saw improvement in #1608 lush patches but reports missing geology in play. Preserve the reviewed rock and mineral layouts and synchronize deferred native ore writes to tracking players. Future dripstone integration needs native clusters, large formations and floor growth. The current pointed ceiling tips alone are insufficient.

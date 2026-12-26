@@ -59,11 +59,11 @@ final class SkyforgeClusterLakeBed {
     }
 
     static void finish(ServerLevel level, Set<Long> water, int y, SkyforgeClusterWaterSurvey survey, String prefix) {
-        finish(level, water, y, survey, prefix, false);
+        finish(level, water, y, survey, prefix, false, null);
     }
 
     static void finish(ServerLevel level, Set<Long> water, int y, SkyforgeClusterWaterSurvey survey, String prefix,
-            boolean landscape) {
+            boolean landscape, net.minecraft.resources.ResourceKey<net.minecraft.world.level.biome.Biome> land) {
         var original = new HashMap<BlockPos, BlockState>();
         int[] samples = {0, 0};
         try {
@@ -89,7 +89,9 @@ final class SkyforgeClusterLakeBed {
             });
             if (landscape && SkyforgeClusterSummits.enabled())
                 deposits(level, surfaces, survey, original);
-            var plants = new SkyforgeClusterAquatics(level, water, y).plan(survey, y);
+            var aquatic = new SkyforgeClusterAquatics(level, water, y);
+            var plants = land != null && SkyforgeClusterSummits.hub()
+                    ? aquatic.planBiomes(land, y) : aquatic.plan(survey, y);
             for (var p : plants.keySet().stream().sorted().toList()) {
                 original.put(p, level.getBlockState(p));
                 if (!level.setBlock(p, plants.get(p), FLAGS)) throw new IllegalStateException("Seagrass write at " + p);
@@ -142,6 +144,7 @@ final class SkyforgeClusterLakeBed {
         int grass = 0;
         int tall = 0;
         long digest = 0xcbf29ce484222325L;
+        long materialDigest = digest;
         for (var p : faces.keySet().stream().sorted().toList()) {
             var state = level.getBlockState(p);
             if (state.is(Blocks.DEEPSLATE) || (faces.get(p) && state.is(Blocks.GRASS_BLOCK))) {
@@ -176,8 +179,11 @@ final class SkyforgeClusterLakeBed {
             }
             digest = (digest ^ p.asLong()) * 0x100000001b3L;
             digest = (digest ^ state.getBlock().getDescriptionId().hashCode()) * 0x100000001b3L;
+            materialDigest = ((materialDigest ^ p.asLong()) * 0x100000001b3L
+                    ^ state.getBlock().getDescriptionId().hashCode()) * 0x100000001b3L;
         }
         SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "Clay", clay, prefix + "Sand", sand,
+                prefix + "MaterialDigest", Long.toUnsignedString(materialDigest),
                 prefix + "ClayAt", firstClay == null ? "none" : firstClay.toShortString(),
                 prefix + "SandAt", firstSand == null ? "none" : firstSand.toShortString(), prefix + "Seagrass", grass,
                 prefix + "Tall", tall, prefix + "Faces", faces.size(), prefix + "Digest", Long.toUnsignedString(digest)));

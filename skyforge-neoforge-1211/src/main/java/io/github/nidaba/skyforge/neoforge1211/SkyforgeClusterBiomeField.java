@@ -126,6 +126,15 @@ final class SkyforgeClusterBiomeField {
             var p = BlockPos.of(key);
             var biome = level.getBiome(p);
             rivers.observe(biome);
+            var state = level.getBlockState(p);
+            if (state.is(net.minecraft.world.level.block.Blocks.SEAGRASS)
+                    || state.is(net.minecraft.world.level.block.Blocks.TALL_SEAGRASS)) {
+                var steps = biome.value().getGenerationSettings().features();
+                int step = net.minecraft.world.level.levelgen.GenerationStep.Decoration.VEGETAL_DECORATION.ordinal();
+                if (steps.size() <= step || steps.get(step).stream().noneMatch(f ->
+                        f.value().feature().value().feature() == net.minecraft.world.level.levelgen.feature.Feature.SEAGRASS))
+                    throw new IllegalStateException("Aquatic feature outside biome recipe at " + p);
+            }
             if (!biome.is(Biomes.RIVER) && !biome.is(land)) {
                 if (foreign++ == 0) metrics.put(prefix + "ForeignAt", p.toShortString());
             }
