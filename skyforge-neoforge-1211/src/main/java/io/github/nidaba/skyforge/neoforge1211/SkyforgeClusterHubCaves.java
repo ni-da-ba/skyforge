@@ -407,8 +407,9 @@ final class SkyforgeClusterHubCaves {
                 p.getX(), p.getZ());
         while (top > p.getY()) {
             var state = chunk.getBlockState(new BlockPos(p.getX(), top, p.getZ()));
-            if (!state.isAir() && !state.is(net.minecraft.tags.BlockTags.LOGS)
-                    && !state.is(net.minecraft.tags.BlockTags.LEAVES) && state.blocksMotion()) break;
+            if (!state.is(net.minecraft.tags.BlockTags.LOGS)
+                    && net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES
+                            .isOpaque().test(state)) break;
             top--;
         }
         return top;
