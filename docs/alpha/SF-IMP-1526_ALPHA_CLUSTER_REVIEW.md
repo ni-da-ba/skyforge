@@ -1,5 +1,7 @@
 # SF-IMP-1526 Alpha Cluster Review
 
+Regional pair — use -PsfRegionalPair=true with the alpha cluster review client. This selects a separate game directory. Create a fresh Skyforge Development world with seed 592850352 and commands. Compare western birch, meadow and taiga centers at (224, -352), (-48, 464), (432, 240) with eastern (4320, -352), (4048, 464), (4528, 240). Let each island populate before comparing. Repeated terrain profiles are deliberate climate controls.
+
 Climate trial — the same mixed palettes now respond to local warmth, humidity, relief, rim exposure and distance from the retained river. Compare the three mixed members at walking height. Terrain and rivers should retain their previous shapes. Rim distance approximates exposure for this trial.
 
 Habitat trial — compare the taiga member around /tp @s 432 250 240 with the birch hills around /tp @s 224 335 -352. Look for birch terraces near the river below the high meadow on taiga, and flower forest on raised ground farther from water on the birch member. Check at walking height after vegetation loads.

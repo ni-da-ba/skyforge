@@ -29,12 +29,38 @@ final class SkyforgeAlphaClusterCatalog {
     }
 
     static SkyIslandWorldCatalog expanded(long worldSeed) {
-        if (SkyforgeClusterSummits.hub()) return naturalCluster(worldSeed);
+        if (SkyforgeClusterSummits.hub()) return regionalPairEnabled() ? regionalPair(worldSeed) : naturalCluster(worldSeed);
         if (SkyforgeClusterSummits.enabled()) return summitComparison(worldSeed);
         return compile(worldSeed, true);
     }
 
+    static final int EAST = 4096;
+
+    static boolean regionalPairEnabled() {
+        return SkyforgeClusterSummits.hub() && Boolean.getBoolean("skyforge.dev.regionalPair");
+    }
+
+    static SkyIslandWorldCatalog regionalPair(long seed) {
+        var west = naturalCluster(seed);
+        var east = naturalCluster(seed, EAST);
+        var volumes = new java.util.ArrayList<>(west.volumes());
+        // Keep the three mixed members' geometry seeds, suspension and provider
+        // windows. Give each an independent population and persistence identity.
+        for (var volume : east.volumes().subList(2, 5)) {
+            var id = volume.id();
+            var unique = new io.github.nidaba.skyforge.world.SkyIslandWorldVolumeId(seed,
+                    "sf-imp-1526-east-" + id.groupOrdinal(), volumes.size(), id.memberOrdinal(), id.geometrySeed());
+            volumes.add(new io.github.nidaba.skyforge.world.SkyIslandWorldVolume(
+                    unique, volume.bounds(), volume.compiledVolume()));
+        }
+        return new SkyIslandWorldCatalog(seed, volumes);
+    }
+
     static SkyIslandWorldCatalog naturalCluster(long seed) {
+        return naturalCluster(seed, 0);
+    }
+
+    private static SkyIslandWorldCatalog naturalCluster(long seed, int centerX) {
         var groups = new java.util.ArrayList<SkyIslandGroupTemplate>();
         for (int i = 0; i < 5; i++) {
             int radius = SkyforgeClusterSummits.hubRadius(i);
@@ -48,7 +74,7 @@ final class SkyforgeAlphaClusterCatalog {
                     List.of(ProviderMorphologySpec.full(SkyIslandMorphologyProviders.builtInId(hubFamily(i)))),
                     new SkyIslandGroupLayout.Cluster(392, 0, 0, 0), reserve));
         }
-        var request = new SkyIslandArchipelagoRequest(seed, 0, 0, 224, MEMBER_GAP, groups,
+        var request = new SkyIslandArchipelagoRequest(seed, centerX, 0, 224, MEMBER_GAP, groups,
                 new SkyIslandArchipelagoLayout.Hub(210, 0.35, 0.10, 0.35, 68));
         return new SkyIslandWorldCatalogCompiler().compile(new SkyIslandArchipelagoPlanner().plan(request),
                 SkyIslandMorphologyProviders.builtInRegistry(), new SkyIslandWorldVerticalReservation(144, 232));

@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1617 climate trial passed on the origin cluster. Exercise two separated clusters in the same development world. Keep the five original members and add three matched eastern members for climate comparison. Live streaming and province-scale selection remain open.
+
 #1616 passed the five server scenarios and CI. Check destination climate against neutral temperature and humidity on the three mixed members, with water, geology and player-position gates retained. The two single-palette members remain controls.
 
 #1615 passed with 184 cherry roots in grove and none outside. Test habitat variation on birch and taiga members using retained river proximity and relief. Keep meadow, forest and shrubland as controls.

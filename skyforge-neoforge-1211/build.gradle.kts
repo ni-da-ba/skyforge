@@ -1038,12 +1038,14 @@ neoForge {
             client()
             sourceSet.set(moddedBiomePopulationClientRuntime)
             val landscapes = providers.gradleProperty("sfFiveLandscapes").orElse("false").get()
-            val hub = providers.gradleProperty("sfNaturalCluster").orElse("false").get().toBoolean()
+            val pair = providers.gradleProperty("sfRegionalPair").orElse("false").get().toBoolean()
+            val hub = pair || providers.gradleProperty("sfNaturalCluster").orElse("false").get().toBoolean()
+            systemProperty("skyforge.dev.regionalPair", pair.toString())
             val summits = hub || providers.gradleProperty("sfSummitScale").orElse("false").get().toBoolean()
             systemProperty("skyforge.dev.naturalCluster", hub.toString())
             systemProperty("skyforge.dev.summitScale", summits.toString())
             systemProperty("skyforge.dev.fiveLandscapes", (summits || landscapes.toBoolean()).toString())
-            gameDirectory = layout.projectDirectory.dir(if (hub) "run-sf-imp-1526-hub"
+            gameDirectory = layout.projectDirectory.dir(if (pair) "run-sf-imp-1526-regions" else if (hub) "run-sf-imp-1526-hub"
                 else if (summits) "run-sf-imp-1526-summits" else if (landscapes == "true")
                 "run-sf-imp-1526-landscapes" else "run-sf-imp-1526-alpha-cluster-review").asFile
             systemProperty("skyforge.dev.tectonicBiomeSurfaceReview", "true")
@@ -1085,6 +1087,7 @@ neoForge {
             systemProperty("skyforge.dev.acceptanceHarness", "true")
             systemProperty("skyforge.dev.acceptanceMode", "server")
             systemProperty("skyforge.dev.acceptanceCase", "sf-imp-0054-modded-biome")
+            systemProperty("skyforge.dev.regionalPair", providers.gradleProperty("sfRegionalPair").orElse("false").get())
             systemProperty("skyforge.dev.alphaClusterReview", providers.gradleProperty("sfAlphaCluster").orElse("false").get())
             systemProperty("skyforge.dev.fiveLandscapes", providers.gradleProperty("sfFiveLandscapes").orElse("false").get())
             systemProperty("skyforge.dev.summitScale", providers.gradleProperty("sfSummitScale").orElse("false").get())
@@ -1116,6 +1119,7 @@ neoForge {
             systemProperty("skyforge.dev.acceptanceHarness", "true")
             systemProperty("skyforge.dev.acceptanceMode", "server")
             systemProperty("skyforge.dev.acceptanceCase", "sf-imp-0054-modded-biome-reopen")
+            systemProperty("skyforge.dev.regionalPair", providers.gradleProperty("sfRegionalPair").orElse("false").get())
             systemProperty("skyforge.dev.alphaClusterReview", providers.gradleProperty("sfAlphaCluster").orElse("false").get())
             systemProperty("skyforge.dev.fiveLandscapes", providers.gradleProperty("sfFiveLandscapes").orElse("false").get())
             systemProperty("skyforge.dev.summitScale", providers.gradleProperty("sfSummitScale").orElse("false").get())
@@ -9784,7 +9788,8 @@ tasks.named("runAlphaClusterBiomePopulationReviewClient").configure {
     notCompatibleWithConfigurationCache("SF-IMP-1526 visual client uses the pinned Tectonic profile.")
     doFirst {
         val reviewGameDirectory = layout.projectDirectory.dir(
-            if (providers.gradleProperty("sfNaturalCluster").orElse("false").get().toBoolean()) "run-sf-imp-1526-hub"
+            if (providers.gradleProperty("sfRegionalPair").orElse("false").get().toBoolean()) "run-sf-imp-1526-regions"
+            else if (providers.gradleProperty("sfNaturalCluster").orElse("false").get().toBoolean()) "run-sf-imp-1526-hub"
             else if (providers.gradleProperty("sfSummitScale").orElse("false").get().toBoolean()) "run-sf-imp-1526-summits"
             else if (providers.gradleProperty("sfFiveLandscapes").orElse("false").get() == "true")
                 "run-sf-imp-1526-landscapes" else "run-sf-imp-1526-alpha-cluster-review").asFile
@@ -9793,7 +9798,7 @@ tasks.named("runAlphaClusterBiomePopulationReviewClient").configure {
         // server generated thousands of surrounding chunks before this focused island review
         // could be useful; 12 still shows the complete member surface at ordinary review scale.
         configureReviewClientDistance(reviewGameDirectory,
-            renderDistance = if (reviewGameDirectory.name == "run-sf-imp-1526-hub") 20
+            renderDistance = if (reviewGameDirectory.name in setOf("run-sf-imp-1526-hub", "run-sf-imp-1526-regions")) 20
                 else if (reviewGameDirectory.name == "run-sf-imp-1526-summits") 16 else 12, simulationDistance = 8)
     }
 }

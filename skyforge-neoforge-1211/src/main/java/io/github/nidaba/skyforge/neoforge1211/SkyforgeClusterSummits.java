@@ -13,8 +13,12 @@ final class SkyforgeClusterSummits {
     static boolean enabled() { return Boolean.getBoolean("skyforge.dev.summitScale"); }
     static boolean hub() { return enabled() && Boolean.getBoolean("skyforge.dev.naturalCluster"); }
 
+    static int profileOrdinal(int ordinal) {
+        return ordinal >= 5 && ordinal <= 7 ? ordinal - 3 : ordinal;
+    }
+
     static int hubRadius(int ordinal) {
-        return switch (ordinal) {
+        return switch (profileOrdinal(ordinal)) {
             case 0 -> 128;
             case 1 -> 96;
             case 2 -> 64;
@@ -44,7 +48,7 @@ final class SkyforgeClusterSummits {
     }
 
     static SkyforgeIslandRelief.Landscape landscape(int ordinal) {
-        return switch (ordinal) {
+        return switch (profileOrdinal(ordinal)) {
             case 0 -> SkyforgeIslandRelief.Landscape.PLAIN;
             case 1 -> SkyforgeIslandRelief.Landscape.VALLEY;
             case 2 -> SkyforgeIslandRelief.Landscape.HILLS;

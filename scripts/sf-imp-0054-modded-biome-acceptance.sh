@@ -17,7 +17,7 @@ case "${SF_BIOME_FIXTURE:-paired}" in
   cluster) export ORG_GRADLE_PROJECT_sfAlphaCluster=true ;;
   landscapes) export ORG_GRADLE_PROJECT_sfAlphaCluster=true ORG_GRADLE_PROJECT_sfFiveLandscapes=true ;;
   summits) export ORG_GRADLE_PROJECT_sfAlphaCluster=true ORG_GRADLE_PROJECT_sfFiveLandscapes=true ORG_GRADLE_PROJECT_sfSummitScale=true ;;
-  hub) export ORG_GRADLE_PROJECT_sfAlphaCluster=true ORG_GRADLE_PROJECT_sfFiveLandscapes=true ORG_GRADLE_PROJECT_sfSummitScale=true ORG_GRADLE_PROJECT_sfNaturalCluster=true ;;
+  hub) export ORG_GRADLE_PROJECT_sfAlphaCluster=true ORG_GRADLE_PROJECT_sfFiveLandscapes=true ORG_GRADLE_PROJECT_sfSummitScale=true ORG_GRADLE_PROJECT_sfNaturalCluster=true ORG_GRADLE_PROJECT_sfRegionalPair=true ;;
   *) echo "Unknown biome fixture" >&2; exit 2 ;;
 esac
 
@@ -103,6 +103,20 @@ verify_server_result() {
   grep -Fq 'selectedUpperBiome=biomesoplenty\:rocky_shrubland' "$result"
   if [[ "$ORG_GRADLE_PROJECT_sfNaturalCluster" == true ]]; then
     grep -Eq '^hubDrySpawn=' "$result"
+    for member in member5 member6 member7; do
+      for field in Water Logs InventoryLandSamples FieldSurfaceReads PassageCells VolumeMinerals; do
+        grep -Eq "^${member}${field}=[1-9][0-9]*$" "$result"
+      done
+      for field in FieldForeignWater FieldSurfaceCave FieldSurfaceForeign SurfaceBiomeMismatches; do
+        grep -Fxq "${member}${field}=0" "$result"
+      done
+      if [[ "$result" == "$server_result" ]]; then
+        before=$(sed -n "s/^${member}BeforePlantsMaterialDigest=//p" "$result")
+        [[ "$before" =~ ^[0-9]+$ ]] || return 1
+        grep -Fxq "${member}BedMaterialDigest=$before" "$result"
+      fi
+    done
+    test "$(grep -Ec '^member[5-7]InventoryRegionalChanges=[1-9][0-9]*$' "$result")" -ge 2
     # Retain the reviewed mouth even if another route is now longer.
     grep -Eq '^member1PassageReviewedWalk=[1-9][0-9]*$' "$result"
     test "$(grep -Ec '^member[0-4]PassageHash=-?[0-9]+$' "$result")" -eq 5
@@ -579,6 +593,7 @@ stable_fields="$stable_fields|^member[0-4]Aquifer[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Decor[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Field[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Inventory|^clusterRegistry\."
+stable_fields="$stable_fields|^member[5-7](Digest=|Logs=|WaterDigest=|Bed|Volume|Passage|Aquifer|Decor|Field|Inventory|Geology)"
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)
 grep -Eq '^generationReapplied=false$' "$reopen_result"

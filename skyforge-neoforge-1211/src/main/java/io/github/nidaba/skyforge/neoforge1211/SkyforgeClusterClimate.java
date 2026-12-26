@@ -52,6 +52,14 @@ final class SkyforgeClusterClimate {
         });
     }
 
+    // Counterfactual on the same actual eastern surface. Hold relief, river
+    // distance and exposure fixed and vary only the two provider climate axes.
+    Site westControl(int qx, int qz, Site east) {
+        var point = sampler.sample(qx - SkyforgeAlphaClusterCatalog.EAST / 4, datum >> 2, qz);
+        return new Site(Climate.unquantizeCoord(point.temperature()), Climate.unquantizeCoord(point.humidity()),
+                east.exposure(), east.river());
+    }
+
     ResourceKey<Biome> region(ResourceKey<Biome> base, int top, int qx, int qz) {
         if (top < datum + 6) return base;
         return site(qx, qz).select(base, top - datum);
