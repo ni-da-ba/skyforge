@@ -15,6 +15,11 @@ import net.minecraft.world.level.biome.Biomes;
 final class SkyforgeClusterBiomeField {
     static final int LUSH = 8, DRIPSTONE = 16;
     private final Map<Long, ResourceKey<Biome>> overrides = new HashMap<>();
+    private final Set<Long> waterReads = new java.util.HashSet<>();
+
+    boolean servesWater(int x, int y, int z) {
+        return waterReads.contains(BlockPos.asLong(x, y, z));
+    }
 
     static long cell(BlockPos p) {
         return BlockPos.asLong(p.getX() >> 2, p.getY() >> 2, p.getZ() >> 2);
@@ -59,19 +64,36 @@ final class SkyforgeClusterBiomeField {
             if (biome == null) return;
             var base = BlockPos.of(key).multiply(4);
             var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(base)).orElseThrow();
-            if (!ground.buried(base)) return;
+            if (!ground.buried(base) || ground.field.waterReads.contains(key)) return;
             ground.field.overrides.put(key, biome);
             if (biome.equals(Biomes.LUSH_CAVES)) lush.add(base);
         });
         return lush;
     }
 
-    static void rivers(Set<Long> mask, Map<Long, Long> surfaces) {
+    static void rivers(ServerLevel level, io.github.nidaba.skyforge.world.SkyIslandWorldVolumeId owner,
+            Set<Long> mask, Map<Long, Long> surfaces) {
         var counts = new HashMap<Long, Integer>();
+        // Ask the actual zoom sampler which palette cell supplies each water
+        // block. A cell may be in another section or chunk, even above the lake.
+        var reads = new java.util.HashSet<Long>();
+        var river = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME)
+                .getHolderOrThrow(Biomes.RIVER);
+        var zoom = level.getBiomeManager().withDifferentSource((x, y, z) -> {
+            reads.add(BlockPos.asLong(x, y, z));
+            return river;
+        });
         for (long packed : mask) {
             var p = BlockPos.of(packed);
+            zoom.getBiome(p);
             if (surfaces.containsKey(BlockPos.asLong(p.getX(), 0, p.getZ())))
                 counts.merge(cell(p), 1, Integer::sum);
+        }
+        for (long key : reads) {
+            var q = BlockPos.of(key);
+            var pos = new ChunkPos(q.getX() >> 2, q.getZ() >> 2);
+            SkyforgeNeoForge1211SurfaceStage.clusterGround(pos).filter(g -> g.belongsTo(owner))
+                    .ifPresent(g -> g.field.waterReads.add(key));
         }
         counts.forEach((key, count) -> {
             if (count < 32) return;
@@ -84,7 +106,7 @@ final class SkyforgeClusterBiomeField {
         });
     }
 
-    static void audit(ServerLevel level, String label, Set<BlockPos> air, Set<Long> water) {
+    static void audit(ServerLevel level, String label, Set<BlockPos> air, Set<Long> water, ResourceKey<Biome> land) {
         var metrics = new HashMap<String, Object>();
         String prefix = label + "Field";
         int lush = 0, drip = 0, river = 0;
@@ -99,16 +121,21 @@ final class SkyforgeClusterBiomeField {
                 if (drip++ == 0) metrics.put(prefix + "DripAt", p.toShortString());
             }
         }
+        int foreign = 0;
         for (long key : water.stream().mapToLong(Long::longValue).sorted().toArray()) {
             var p = BlockPos.of(key);
             var biome = level.getBiome(p);
             rivers.observe(biome);
+            if (!biome.is(Biomes.RIVER) && !biome.is(land)) {
+                if (foreign++ == 0) metrics.put(prefix + "ForeignAt", p.toShortString());
+            }
             if (biome.is(Biomes.RIVER) && river++ == 0)
                 metrics.put(prefix + "RiverAt", p.toShortString());
         }
         metrics.put(prefix + "Lush", lush);
         metrics.put(prefix + "Drip", drip);
         metrics.put(prefix + "River", river);
+        metrics.put(prefix + "ForeignWater", foreign);
         caves.record(label + "InventoryCave");
         rivers.record(label + "InventoryWater");
         SkyforgeAutomatedAcceptanceHarness.record(metrics);

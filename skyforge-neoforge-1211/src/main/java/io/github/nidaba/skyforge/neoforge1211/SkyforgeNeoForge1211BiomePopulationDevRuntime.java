@@ -60,7 +60,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     static final String WAIT_FOR_CLIENT_PROPERTY = "skyforge.dev.biomePopulation.waitForRemoteClient";
     static final String CLIENT_RESULT_FILE_PROPERTY = "skyforge.dev.biomePopulation.clientResultFile";
     private static final String REOPEN_ACCEPTANCE_CASE = "sf-imp-0054-modded-biome-reopen";
-    private static final ResourceKey<Biome> UPPER_BIOME = configuredBiomeKey(
+    static final ResourceKey<Biome> UPPER_BIOME = configuredBiomeKey(
             System.getProperty(UPPER_BIOME_PROPERTY, "minecraft:taiga"));
     private static final long ROOT_SEED = 0x5346494d50303054L;
     private static final ChunkPos EXTERIOR_WITNESS_CHUNK = new ChunkPos(5, 0);
@@ -626,7 +626,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 SkyforgeAutomatedAcceptanceHarness.record(SkyforgeSurfaceComparison.evidence(s.label, audit.groundByChunk));
                 audit.recordOverlap(s.label);
             }
-            SkyforgeClusterLake.data(level).verifyMember(level, s.label);
+            SkyforgeClusterLake.data(level).verifyMember(level, s.label, s.biome);
             SkyforgeAutomatedAcceptanceHarness.record(Map.of(s.label + "Chunks", s.keys.size(),
                     s.label + "Logs", logs, s.label + "Biome", s.biome.location(),
                     s.label + "Height", s.volume.compiledVolume().descriptor().suspensionElevation(),

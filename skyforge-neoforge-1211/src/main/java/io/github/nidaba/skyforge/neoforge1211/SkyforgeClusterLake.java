@@ -93,7 +93,7 @@ final class SkyforgeClusterLake extends SavedData {
                         riverSurfaces.put(BlockPos.asLong(column.x(), 0, column.z()),
                                 BlockPos.asLong(column.x(), choice.y(), column.z()));
                 }
-                if (SkyforgeClusterSummits.hub()) SkyforgeClusterBiomeField.rivers(mask, riverSurfaces);
+                if (SkyforgeClusterSummits.hub()) SkyforgeClusterBiomeField.rivers(level, volume.id(), mask, riverSurfaces);
             }
             setDirty();
         } catch (RuntimeException failure) {
@@ -112,13 +112,13 @@ final class SkyforgeClusterLake extends SavedData {
         setDirty();
     }
 
-    void verifyMember(ServerLevel level, String label) {
+    void verifyMember(ServerLevel level, String label, net.minecraft.resources.ResourceKey<net.minecraft.world.level.biome.Biome> land) {
         if (SkyforgeClusterSummits.hub()) hubCaves.verify(level, this, label);
         if (label.equals("member3") && cascade != null) cascade.verify(level, this);
         var stream = feeders.get(label);
         var mask = java.util.Objects.requireNonNull(members.get(label), label);
         if (SkyforgeClusterSummits.hub() && SkyforgeAutomatedAcceptanceHarness.serverMode())
-            hubCaves.auditField(level, label, mask);
+            hubCaves.auditField(level, label, mask, land);
         long digest = 0xcbf29ce484222325L;
         BlockPos anchor = null;
         for (long key : mask.stream().mapToLong(Long::longValue).sorted().toArray()) {
@@ -452,8 +452,8 @@ final class SkyforgeClusterLake extends SavedData {
 
     void verify(ServerLevel level) {
         if (SkyforgeClusterLandscape.expanded()) {
-            verifyMember(level, "member0");
-            verifyMember(level, "member1");
+            verifyMember(level, "member0", net.minecraft.world.level.biome.Biomes.FOREST);
+            verifyMember(level, "member1", SkyforgeNeoForge1211BiomePopulationDevRuntime.UPPER_BIOME);
             return;
         }
         verifyForest(level);

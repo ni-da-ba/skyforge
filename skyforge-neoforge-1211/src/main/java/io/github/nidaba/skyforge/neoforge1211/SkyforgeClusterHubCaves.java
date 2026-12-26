@@ -32,8 +32,9 @@ final class SkyforgeClusterHubCaves {
     private final Set<BlockPos> protectedCells = new HashSet<>();
 
     boolean protects(BlockPos p) { return protectedCells.contains(p); }
-    void auditField(ServerLevel level, String label, Set<Long> water) {
-        SkyforgeClusterBiomeField.audit(level, label, passages.getOrDefault(label, Set.of()), water);
+    void auditField(ServerLevel level, String label, Set<Long> water,
+            net.minecraft.resources.ResourceKey<net.minecraft.world.level.biome.Biome> land) {
+        SkyforgeClusterBiomeField.audit(level, label, passages.getOrDefault(label, Set.of()), water, land);
     }
     boolean air(String label, BlockPos p) { return passages.getOrDefault(label, Set.of()).contains(p); }
 

@@ -10,6 +10,7 @@ import net.minecraft.world.level.ChunkPos;
 /** Confirmed writes before decoration of a single-owner alpha review chunk. */
 final class SkyforgeClusterGround {
     final SkyforgeClusterBiomeField field = new SkyforgeClusterBiomeField();
+    boolean belongsTo(SkyIslandWorldVolumeId expected) { return owner.equals(expected); }
 
     boolean covered(BlockPos p, int depth) {
         return owns(owner, p.above(depth));
