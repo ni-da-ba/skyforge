@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1614 — opt the meadow field into position-aware surface population. Keep primary feature order, append biome-filtered secondary occurrences missing from the primary, and resolve native checks within the origin chunk. Neighbor reads retain the original domain fallback. Verify rooted cherries against the saved local biome on both boots. Features without native biome checks remain primary-only.
+
 SF-IMP-1526 natural cluster — follow seeded biome zoom after member population and repair supplier cells for dry ground through eight blocks above it. Respect other volumes and retained river reads. Compare actual block-position reads on both boots. This bounded development review does not define the eventual sky transition.
 
 SF-IMP-1526 after #1613 — owner reported improved cave contents. Trial a meadow and cherry grove transition on member 3 using the lowered terrain surface at each quart center relative to island water. Preserve retained water reads and underground overrides. Keep the established ore recipe separate. Compare live dry heights, stored biome samples and rooted cherry logs across both boots. Measure roots outside the grove since surface feature selection still samples once per chunk.

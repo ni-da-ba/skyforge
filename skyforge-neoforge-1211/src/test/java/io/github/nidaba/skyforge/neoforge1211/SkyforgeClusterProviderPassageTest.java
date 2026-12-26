@@ -10,6 +10,15 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterProviderPassageTest {
     @Test
+    void mixedChunkPreservesOrderAndMultiplicityWithoutDoublingSharedGrass() {
+        var meadow = java.util.List.of("grass", "flowers", "grass", "tree");
+        var grove = java.util.List.of("grass", "petals", "grass", "grass", "cherry");
+        assertEquals(java.util.List.of("grass", "flowers", "grass", "tree", "petals", "grass", "cherry"),
+                SkyforgeSurfaceBiomePalette.union(meadow, grove));
+        assertEquals(meadow, SkyforgeSurfaceBiomePalette.union(meadow, meadow));
+    }
+
+    @Test
     void drySurfaceExcludesUndergroundAndUnrelatedPalettes() {
         var meadow = net.minecraft.world.level.biome.Biomes.MEADOW;
         var grove = net.minecraft.world.level.biome.Biomes.CHERRY_GROVE;
