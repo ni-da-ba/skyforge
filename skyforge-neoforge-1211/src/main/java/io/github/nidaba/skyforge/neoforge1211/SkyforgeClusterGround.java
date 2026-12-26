@@ -25,6 +25,7 @@ final class SkyforgeClusterGround {
     SkyforgeSurfaceComparison comparison;
     SkyforgeClusterGeology.Hosts geology;
     boolean oresFinished;
+    int rockUpdates, oreUpdates;
 
     boolean oreHost(SkyIslandWorldVolumeId expected, BlockPos p) {
         if (geology == null || !owns(expected, p)) return false;

@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+SF-IMP-1526 — #1608 shows repeatable geology on the server. Native ore features directly edit section palettes after chunks can already be visible. Capture accepted candidate states, group real differences by destination section, mark changed chunks dirty and publish section packets to tracking players. Server packet replay verifies contents only. In-game visibility requires client observation. Full dripstone clusters, floor/ceiling formations and geological transitions remain future integration work.
+
 SF-IMP-1526 — use registered lush vegetation patch features on connected buried lush cave cells. Skyforge selects broad faces and limits the write buffer to existing air and immediate non-mineral rock. Check support, plant states and moss positions on reopen. No clay pools or new water.
 
 SF-IMP-1526 after #1606 — translate provider lush and dripstone identity into buried cave quarts and use river quarts in retained provider river cores. Keep owner land defaults at shores. Run native placement modifiers in source space before island-specific scans and clearance checks. Audit player biome samples and per-island rock and ore exposures across reopen. Modded cave palettes, surface subregions and ore balance remain open.

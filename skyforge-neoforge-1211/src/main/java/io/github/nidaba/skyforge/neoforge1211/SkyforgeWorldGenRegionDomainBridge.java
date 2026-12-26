@@ -89,6 +89,7 @@ public final class SkyforgeWorldGenRegionDomainBridge {
         }
         var active = execution.orElseThrow();
         boolean accepted = active.canWrite(position);
+        if (accepted && SkyforgeClusterOres.active(active.operation())) SkyforgeClusterGeologySync.candidate(position);
         SkyforgeUndergroundPlacementProbe.observeWritePreflight(
                 active.operation(),
                 position,

@@ -10,6 +10,19 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterProviderPassageTest {
     @Test
+    void geologyUpdatesGroupByActualDestinationAndDeduplicateMutablePositions() {
+        var sections = new java.util.HashMap<net.minecraft.core.SectionPos, it.unimi.dsi.fastutil.shorts.ShortOpenHashSet>();
+        var cursor = new BlockPos.MutableBlockPos(-1, -1, -1);
+        SkyforgeClusterGeologySync.include(sections, cursor);
+        SkyforgeClusterGeologySync.include(sections, cursor);
+        SkyforgeClusterGeologySync.include(sections, cursor.set(0, -1, -1));
+        SkyforgeClusterGeologySync.include(sections, cursor.set(0, 0, -1));
+        assertEquals(3, sections.size());
+        var negative = sections.get(net.minecraft.core.SectionPos.of(-1, -1, -1));
+        assertEquals(1, negative.size());
+        assertTrue(negative.contains((short) 4095));
+    }
+    @Test
     void lushPatchPrefersBroadFloorWithHeadroomAcrossChunkEdge() {
         var air = new LinkedHashSet<BlockPos>();
         var rock = new LinkedHashSet<BlockPos>();
