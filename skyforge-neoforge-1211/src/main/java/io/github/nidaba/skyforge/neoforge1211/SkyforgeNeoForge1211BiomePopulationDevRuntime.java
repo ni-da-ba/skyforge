@@ -620,6 +620,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 }
             }
             SkyforgeAutomatedAcceptanceHarness.record(audit.heights.evidence(s.label));
+            if (SkyforgeClusterSummits.hub()) audit.land.record(s.label + "InventoryLand");
             if (!REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId())) {
                 SkyforgeAutomatedAcceptanceHarness.record(audit.water.evidence(s.label));
                 SkyforgeAutomatedAcceptanceHarness.record(SkyforgeSurfaceComparison.evidence(s.label, audit.groundByChunk));
@@ -958,11 +959,16 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("clusterBiomeDigest", Long.toUnsignedString(digest)));
         forest.record("forest");
         shrubland.record("shrubland");
+        if (SkyforgeClusterSummits.hub()) {
+            forest.land.record("member0InventoryLand");
+            shrubland.land.record("member1InventoryLand");
+        }
     }
 
     // Inspect actual exposed ground after decoration, independent of the authored height.
     // These are stored biome cells, before Minecraft's biome zoom at the player's position.
     private static final class SurfaceBiomeAudit implements SkyforgeClusterWaterSurvey.Terrain {
+        private final SkyforgeClusterBiomeInventory land = new SkyforgeClusterBiomeInventory();
         private final Map<Long, LevelChunk> surveyed = new java.util.HashMap<>();
         private final Map<Long, SkyforgeClusterGround> groundByChunk = new java.util.HashMap<>();
         private final SkyIslandWorldVolumeId owner;
@@ -1020,8 +1026,10 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     if (!state.is(BlockTags.DIRT) && !state.is(BlockTags.BASE_STONE_OVERWORLD)) {
                         continue;
                     }
-                    boolean matches = chunk.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(ground + 1),
-                            QuartPos.fromBlock(z)).is(expected);
+                    var stored = chunk.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(ground + 1),
+                            QuartPos.fromBlock(z));
+                    if (SkyforgeClusterSummits.hub()) land.observe(stored);
+                    boolean matches = stored.is(expected);
                     var claim = SkyforgeNeoForge1211SurfaceStage.queryBaseHeightClaim(
                             owner, x, z, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                             chunk.getMinBuildHeight(), chunk.getHeight());

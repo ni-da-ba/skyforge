@@ -131,6 +131,10 @@ verify_server_result() {
     for habitat in Lush Drip River; do
       grep -Eq "^member[0-4]Field${habitat}=[1-9][0-9]*$" "$result"
     done
+    for environment in Land Water Cave; do
+      test "$(grep -Ec "^member[0-4]Inventory${environment}Samples=[1-9][0-9]*$" "$result")" -eq 5
+    done
+    grep -Eq '^clusterRegistry\..*\.VEGETAL_DECORATION=' "$result"
     for exposure in OreCave RockCave; do
       test "$(grep -Ec "^member[0-4]Volume${exposure}=[1-9][0-9]*$" "$result")" -eq 5
     done
@@ -527,6 +531,7 @@ stable_fields="$stable_fields|^member[0-4]Passage[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Aquifer[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Decor[A-Za-z]+="
 stable_fields="$stable_fields|^member[0-4]Field[A-Za-z]+="
+stable_fields="$stable_fields|^member[0-4]Inventory|^clusterRegistry\."
 diff <(grep -E "$stable_fields" "$server_result" | sort) \
      <(grep -E "$stable_fields" "$reopen_result" | sort)
 grep -Eq '^generationReapplied=false$' "$reopen_result"

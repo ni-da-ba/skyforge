@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+Owner direction after #1609 — derive content from each resolved biome's final registry settings across land, water and caves. Dripstone is a coverage case. Inventory the five-island fixture before expanding feature execution. Preserve the reviewed geology and water gates.
+
 Owner saw improvement in #1608 lush patches but reports missing geology in play. Preserve the reviewed rock and mineral layouts and synchronize deferred native ore writes to tracking players. Future dripstone integration needs native clusters, large formations and floor growth. The current pointed ceiling tips alone are insufficient.
 
 After #1607 the hub server recognized lush, dripstone and river biomes with zero sampled land mismatches. Evaluate registered floor and ceiling vegetation patches inside the forest's lush cave region. Land subregions and full aquatic population remain open.
