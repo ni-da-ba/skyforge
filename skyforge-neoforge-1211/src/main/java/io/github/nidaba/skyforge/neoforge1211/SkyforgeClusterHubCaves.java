@@ -287,6 +287,37 @@ final class SkyforgeClusterHubCaves {
             return false;
         }
 
+        // A raised provider surface can bury the original dirt mantle. After
+        // cutting the mouth use actual cover, not biome identity or old height.
+        private void linePassage(ServerLevel level, SkyforgeClusterLake lake, Set<BlockPos> shell,
+                Map<BlockPos, net.minecraft.world.level.block.state.BlockState> written) {
+            int count = 0, buried = 0;
+            String witness = "none";
+            var cursor = new BlockPos.MutableBlockPos();
+            for (var p : shell) {
+                if (best.contains(p) || exterior.contains(p) || !loaded(level, p).getBlockState(p).is(Blocks.DIRT)) continue;
+                if (lake.protectsBank(p) || lake.contains(p)) continue;
+                int top = terrainTop(level, p);
+                if (!deepSoil(top, p.getY())) continue;
+                boolean face = false;
+                for (var dir : net.minecraft.core.Direction.values()) {
+                    if (best.contains(cursor.setWithOffset(p, dir))) { face = true; break; }
+                }
+                if (!face) continue;
+                var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(p)).orElseThrow();
+                if (!ground.owns(volume.id(), p) || SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
+                        volume.id(), p.getX(), p.getY(), p.getZ()).orElse(true)) continue;
+                if (top - p.getY() >= MinecraftNativeSurfaceSnapshot.SURFACE_STRATA_DEPTH) buried++;
+                if (count++ == 0) witness = p.toShortString();
+                written.putIfAbsent(p, level.getBlockState(p));
+                if (!level.setBlock(p, Blocks.STONE.defaultBlockState(), FLAGS))
+                    throw new IllegalStateException("Cave mantle write failed " + p);
+            }
+            String prefix = "member" + volume.id().groupOrdinal() + "Mantle";
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "Stone", count, prefix + "Buried", buried,
+                    prefix + "At", witness));
+        }
+
         boolean commit(ServerLevel level, SkyforgeClusterLake lake) {
             var checked = new HashMap<BlockPos, Boolean>();
             for (var p : best) {
@@ -324,6 +355,7 @@ final class SkyforgeClusterHubCaves {
                     if (!level.setBlock(p, Blocks.CAVE_AIR.defaultBlockState(), FLAGS))
                         throw new IllegalStateException("Failed native passage write at " + p);
                 }
+                linePassage(level, lake, checked.keySet(), written);
                 var cave = new HashSet<>(best);
                 cave.addAll(pool.head);
                 var lush = SkyforgeClusterBiomeField.compile(cave, pool.water, water);
@@ -353,6 +385,23 @@ final class SkyforgeClusterHubCaves {
                 throw failure;
             }
         }
+    }
+
+    private static net.minecraft.world.level.chunk.LevelChunk loaded(ServerLevel level, BlockPos p) {
+        return java.util.Objects.requireNonNull(level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4));
+    }
+
+    private static int terrainTop(ServerLevel level, BlockPos p) {
+        var chunk = loaded(level, p);
+        int top = chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                p.getX(), p.getZ());
+        while (top > p.getY() && chunk.getBlockState(new BlockPos(p.getX(), top, p.getZ()))
+                .is(net.minecraft.tags.BlockTags.LOGS)) top--;
+        return top;
+    }
+
+    static boolean deepSoil(int top, int y) {
+        return top - y >= 4;
     }
 
     void save(CompoundTag tag) {
@@ -464,6 +513,16 @@ final class SkyforgeClusterHubCaves {
             })) throw new IllegalStateException("Lost native passage shell at " + p);
         }
         checked.removeAll(cells);
+        int dirt = 0;
+        for (var p : checked) {
+            if (!loaded(level, p).getBlockState(p).is(Blocks.DIRT) || lake.protectsBank(p)) continue;
+            int top = terrainTop(level, p);
+            if (!deepSoil(top, p.getY())) continue;
+            for (var dir : net.minecraft.core.Direction.values()) {
+                if (air.contains(p.relative(dir))) { dirt++; break; }
+            }
+        }
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "DeepDirtFaces", dirt));
         int lichen = 0, tips = 0, flowers = 0, hash = 1, vines = 0, ground = 0;
         int pillars = 0, rising = 0;
         var obstacles = new HashSet<BlockPos>();

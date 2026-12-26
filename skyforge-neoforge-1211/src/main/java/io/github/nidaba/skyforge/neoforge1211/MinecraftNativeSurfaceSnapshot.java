@@ -58,6 +58,7 @@ final class MinecraftNativeSurfaceSnapshot {
     // surface tiles so neighboring halos reuse chunk-level generation instead of thousands of
     // expensive per-column NoiseBasedChunkGenerator.getBaseHeight calls.
     private static final int MAX_CACHED_PROVIDER_SURFACE_CHUNKS = 512;
+    private volatile boolean regionalReuse;
     private static final ConcurrentHashMap<ProviderSurfaceChunkKey, MinecraftNativeSurfaceSnapshot>
             PROVIDER_SURFACE_CHUNKS = new ConcurrentHashMap<>();
     private static final AtomicBoolean TRIMMING_PROVIDER_SURFACE_CHUNKS = new AtomicBoolean();
@@ -238,6 +239,10 @@ final class MinecraftNativeSurfaceSnapshot {
                             net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, level, randomState) - 1);
             var source = selection.source(targetChunk.getPos(), owner.groupOrdinal());
             var tile = cachedProviderSurfaceChunk(level, structureManager, source, generator, randomState);
+            // Only the western mixed profiles are revisited by the eastern
+            // cluster. Do not retain one-use snapshots ahead of those tiles.
+            if (SkyforgeAlphaClusterCatalog.regionalPairEnabled())
+                tile.regionalReuse = owner.groupOrdinal() >= 2 && owner.groupOrdinal() < 5;
             // This path consumes the raw height, never the filtered halo. Re-key immutable
             // samples for the destination without publishing destination coordinates in the cache.
             var result = new MinecraftNativeSurfaceSnapshot(targetChunk.getPos(), tile.baselineY, tile.worldYs,
@@ -747,7 +752,15 @@ final class MinecraftNativeSurfaceSnapshot {
             return;
         }
         try {
-            int targetSize = MAX_CACHED_PROVIDER_SURFACE_CHUNKS / 2;
+            boolean regional = SkyforgeAlphaClusterCatalog.regionalPairEnabled();
+            int targetSize = MAX_CACHED_PROVIDER_SURFACE_CHUNKS - (regional ? 32 : 256);
+            if (regional) {
+                for (var entry : PROVIDER_SURFACE_CHUNKS.entrySet()) {
+                    if (PROVIDER_SURFACE_CHUNKS.size() <= targetSize) return;
+                    if (!entry.getValue().regionalReuse)
+                        PROVIDER_SURFACE_CHUNKS.remove(entry.getKey(), entry.getValue());
+                }
+            }
             var keys = PROVIDER_SURFACE_CHUNKS.keySet().iterator();
             while (PROVIDER_SURFACE_CHUNKS.size() > targetSize && keys.hasNext()) {
                 PROVIDER_SURFACE_CHUNKS.remove(keys.next());

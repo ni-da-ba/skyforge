@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1619 — measure shared provider cache reuse in regional review with the same 512-entry limit. Repair buried dirt touching newly carved passages before cave decoration. Preserve the shallow soil layer, protected banks and non-dirt blocks. Verify all eight dry cave shells and pin eastern meadow passage, water and mineral/rock layouts.
+
 After #1618 the regional fixture derives eastern geometry and placement from the catalog seed. Keep profiles and provider windows 2–4. Translate climate controls between corresponding member centers. Initially warm only western terrain. Verify each eastern destination is absent, request at most eight chunks per tick for one destination and finish it before requesting the next. No interactive tickets. Reopen repeats staged loads with generation disabled.
 
 SF-IMP-1526 after #1617 — opt-in regional pair. Replan the same hub 4096 blocks east, publish its three mixed members under unique volume identities 5–7, and reuse profiles 2–4. Keep source windows and geometry seeds matched. Compare each eastern land sample against western temperature and humidity at fixed local relief, exposure and river distance. The server hub fixture covers both clusters on generation and reopen. This is bounded development evidence.

@@ -10,6 +10,14 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterProviderPassageTest {
     @Test
+    void buriedMantleKeepsFourSurfaceLayersAtAnyElevation() {
+        for (int top : new int[] {-18, 0, 251}) {
+            org.junit.jupiter.api.Assertions.assertFalse(SkyforgeClusterHubCaves.deepSoil(top, top - 3));
+            assertTrue(SkyforgeClusterHubCaves.deepSoil(top, top - 4));
+        }
+    }
+
+    @Test
     void mixedSurfaceShellUsesOneDecisionAcrossTheQuart() {
         for (int top = -16; top <= 16; top++) {
             int floor = (top - 7) & ~3;
