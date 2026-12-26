@@ -588,7 +588,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                             ? SkyforgeClusterBiomeField.uplands(
                                     SkyforgeNeoForge1211SurfaceStage.clusterGround(pos).orElseThrow(), chunk,
                                     s.biome, SkyforgeClusterSummits.water(s.volume.id().groupOrdinal()),
-                                    SkyforgeClusterLake.data(level).terraces(s.volume.id().groupOrdinal()))
+                                    s.biome.equals(Biomes.MEADOW) ? Set.of()
+                                            : SkyforgeClusterLake.data(level).terraces(s.volume.id().groupOrdinal()))
                             : base;
                     var plan = SkyforgeNativeSurfacePopulationPlan.surfaceEcology(s.volume.id(), resolver,
                             MAXIMUM_ATTACHMENT_DEPTH);

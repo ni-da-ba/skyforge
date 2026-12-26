@@ -18,7 +18,7 @@ import net.minecraft.world.level.levelgen.feature.configurations.DiskConfigurati
 final class SkyforgeClusterLakeBed {
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
-    private static Map<BlockPos, Boolean> faces(Set<Long> water) {
+    static Map<BlockPos, Boolean> faces(Set<Long> water) {
         var faces = new HashMap<BlockPos, Boolean>();
         for (long key : water) {
             var p = BlockPos.of(key);

@@ -25,6 +25,15 @@ final class SkyforgeClusterLake extends SavedData {
     private Set<Long> forest = Set.of();
     private final Map<String, Set<Long>> members = new java.util.HashMap<>();
     private final Set<Long> memberWater = new HashSet<>();
+    private final Set<Long> protectedBanks = new HashSet<>();
+
+    boolean protectsBank(BlockPos p) {
+        return protectedBanks.contains(p.asLong());
+    }
+
+    private void retainBanks(Set<Long> mask) {
+        for (var p : SkyforgeClusterLakeBed.faces(mask).keySet()) protectedBanks.add(p.asLong());
+    }
     private final Map<Long, Long> riverSurfaces = new java.util.HashMap<>();
     private final Map<Integer, Set<Long>> riverTerraces = new java.util.HashMap<>();
 
@@ -114,6 +123,11 @@ final class SkyforgeClusterLake extends SavedData {
             }
             if (!mask.isEmpty()) SkyforgeClusterLakeBed.finish(level, mask, choice.y(), survey, label, landscape, land);
             members.put(label, Set.copyOf(mask));
+            if (SkyforgeClusterSummits.hub()) {
+                retainBanks(mask);
+                if (choice != null && SkyforgeAutomatedAcceptanceHarness.serverMode())
+                    SkyforgeClusterLakeBed.verify(level, mask, choice.y(), label + "BeforePlants");
+            }
             if (SkyforgeClusterSummits.hub()) hubCaves.begin(label, volume, land);
             setDirty();
         } catch (RuntimeException failure) {
@@ -321,6 +335,7 @@ final class SkyforgeClusterLake extends SavedData {
                 }
             }
             lake.members.put(label, Set.copyOf(mask));
+            if (SkyforgeClusterSummits.hub()) lake.retainBanks(mask);
             lake.memberWater.addAll(mask);
             lake.hubCaves.restore(tag, label, volume, mask);
             if (tag.contains(label + "Stream")) {

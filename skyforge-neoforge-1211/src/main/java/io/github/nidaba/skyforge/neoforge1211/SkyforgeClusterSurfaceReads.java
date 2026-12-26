@@ -63,7 +63,8 @@ final class SkyforgeClusterSurfaceReads {
         var changes = new HashMap<LevelChunk, Map<Long, Holder<Biome>>>();
         var visited = new java.util.HashSet<Long>();
         int datum = SkyforgeClusterSummits.water(owner.groupOrdinal());
-        var terraces = SkyforgeClusterLake.data(level).terraces(owner.groupOrdinal());
+        var terraces = base.equals(Biomes.TAIGA) || base.equals(Biomes.BIRCH_FOREST)
+                ? SkyforgeClusterLake.data(level).terraces(owner.groupOrdinal()) : Set.<Long>of();
         int[] counts = new int[2];
         visit(level, keys, p -> {
             zoom.getBiome(p);
