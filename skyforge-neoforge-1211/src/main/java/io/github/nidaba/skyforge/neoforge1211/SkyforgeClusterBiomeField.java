@@ -88,8 +88,11 @@ final class SkyforgeClusterBiomeField {
         var metrics = new HashMap<String, Object>();
         String prefix = label + "Field";
         int lush = 0, drip = 0, river = 0;
+        var caves = new SkyforgeClusterBiomeInventory();
+        var rivers = new SkyforgeClusterBiomeInventory();
         for (var p : air.stream().sorted().toList()) {
             var biome = level.getBiome(p);
+            caves.observe(biome);
             if (biome.is(Biomes.LUSH_CAVES)) {
                 if (lush++ == 0) metrics.put(prefix + "LushAt", p.toShortString());
             } else if (biome.is(Biomes.DRIPSTONE_CAVES)) {
@@ -98,12 +101,16 @@ final class SkyforgeClusterBiomeField {
         }
         for (long key : water.stream().mapToLong(Long::longValue).sorted().toArray()) {
             var p = BlockPos.of(key);
-            if (level.getBiome(p).is(Biomes.RIVER) && river++ == 0)
+            var biome = level.getBiome(p);
+            rivers.observe(biome);
+            if (biome.is(Biomes.RIVER) && river++ == 0)
                 metrics.put(prefix + "RiverAt", p.toShortString());
         }
         metrics.put(prefix + "Lush", lush);
         metrics.put(prefix + "Drip", drip);
         metrics.put(prefix + "River", river);
+        caves.record(label + "InventoryCave");
+        rivers.record(label + "InventoryWater");
         SkyforgeAutomatedAcceptanceHarness.record(metrics);
     }
 }

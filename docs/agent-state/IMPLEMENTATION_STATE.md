@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+SF-IMP-1526 — inventory final biome generation steps across stored exposed land samples and player biome queries in retained water and dry passages. Preserve registration order and duplicates. The inventory describes available content only. Execution still needs per-position biome checks, one shared attempt per feature occurrence and origin, and existing phase, ownership and fluid constraints.
+
 SF-IMP-1526 — #1608 shows repeatable geology on the server. Native ore features directly edit section palettes after chunks can already be visible. Capture accepted candidate states, group real differences by destination section, mark changed chunks dirty and publish section packets to tracking players. Server packet replay verifies contents only. In-game visibility requires client observation. Full dripstone clusters, floor/ceiling formations and geological transitions remain future integration work.
 
 SF-IMP-1526 — use registered lush vegetation patch features on connected buried lush cave cells. Skyforge selects broad faces and limits the write buffer to existing air and immediate non-mineral rock. Check support, plant states and moss positions on reopen. No clay pools or new water.
