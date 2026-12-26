@@ -157,6 +157,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     }
 
     static synchronized void resetClusterWorld() {
+        returnProof = null;
         protectedTrunks.clear();
         satellites.clear();
         scannedProofChunks.clear();
@@ -514,6 +515,33 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     }
 
     private static final List<Satellite> satellites = new ArrayList<>();
+    private static volatile SkyforgeClusterReturn returnProof;
+
+    @SubscribeEvent
+    static void observeReturn(net.neoforged.neoforge.event.level.ChunkEvent.Load event) {
+        var proof = returnProof;
+        if (proof != null) proof.loaded(event);
+    }
+
+    @SubscribeEvent
+    static void observeDeparture(net.neoforged.neoforge.event.level.ChunkEvent.Unload event) {
+        var proof = returnProof;
+        if (proof != null) proof.unloaded(event);
+    }
+
+    private static boolean returnReady(ServerLevel level) {
+        if (!SkyforgeAlphaClusterCatalog.regionalPairEnabled()) return true;
+        if (returnProof == null) {
+            var tickets = new LinkedHashSet<Long>();
+            var owned = new LinkedHashSet<Long>();
+            for (var s : satellites) if (s.staged()) {
+                tickets.addAll(s.arrival);
+                owned.addAll(s.keys);
+            }
+            returnProof = new SkyforgeClusterReturn(level, tickets, owned);
+        }
+        return returnProof.advance();
+    }
 
     private static final class Satellite {
         final SkyIslandWorldVolume volume;
@@ -764,6 +792,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
             if (alphaClusterReview()) {
                 for (var s : satellites) if (!s.approach(event.getServer().overworld(), true)) return;
+                if (!returnReady(event.getServer().overworld())) return;
                 verifyProtectedTrunks(event.getServer().overworld());
                 SkyforgeClusterLake.data(event.getServer().overworld()).verify(event.getServer().overworld());
                 verifySatellites(event.getServer().overworld());
@@ -808,6 +837,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     + satellites.stream().mapToInt(s -> s.keys.size()).sum()) {
                 throw new IllegalStateException("Incomplete alpha cluster biome presentation");
             }
+            if (!returnReady(event.getServer().overworld())) return;
             verifySatellites(event.getServer().overworld());
             if (SkyforgeClusterSummits.hub()) {
                 selectHubSpawn(event.getServer().overworld());

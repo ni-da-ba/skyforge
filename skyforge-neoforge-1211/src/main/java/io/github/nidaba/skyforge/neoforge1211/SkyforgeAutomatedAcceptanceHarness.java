@@ -298,6 +298,12 @@ final class SkyforgeAutomatedAcceptanceHarness {
         level.getChunkSource().addRegionTicket(ACCEPTANCE_TICKET, pos, ACCEPTANCE_TICKET_DISTANCE, pos);
     }
 
+    static void releaseArrival(ServerLevel level, ChunkPos pos) {
+        if (!serverMode() || !warmupComplete || !SkyforgeAlphaClusterCatalog.regionalPairEnabled())
+            throw new IllegalStateException("Outside regional departure proof");
+        level.getChunkSource().removeRegionTicket(ACCEPTANCE_TICKET, pos, ACCEPTANCE_TICKET_DISTANCE, pos);
+    }
+
     private static void warmChunk(
             ServerLevel level,
             net.minecraft.server.level.ServerChunkCache chunkSource,

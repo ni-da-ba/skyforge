@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1624 passed both eastern layouts with intact bottom support and adjacent envelopes. Begin same-session departure and return on both fresh and reopened dedicated servers. Release only harness-owned eastern tickets. Player travel, progressive decoration and runtime cache reclamation remain open.
+
 #1623 matched both fresh groves and their reopens. Assess pre-live shell continuity, fresh snapshot cost and provider cache residency. Keep provider seed 592850352 and western controls fixed while varying the eastern catalog. This does not establish arbitrary provider seeds or live unloading.
 
 #1621 and #1622 passed all five server scenarios. The hub classified 13,745,552 voxels in 4.59 aggregate seconds after column reuse (20.27 before). All eight sediment audits passed. Same-seed cherry counts varied between fresh worlds despite stable reopen. Check independent fresh grove replay before live travel.
