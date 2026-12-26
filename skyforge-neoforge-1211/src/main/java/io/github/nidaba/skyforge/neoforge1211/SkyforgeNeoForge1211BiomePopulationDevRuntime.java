@@ -114,6 +114,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     private static final Set<Long> reviewCatchup = new LinkedHashSet<>();
     private static final int REVIEW_CHUNKS_PER_TICK = 2;
     private static final Set<ReviewPresentationKey> presentedReviewBiomeChunks = new HashSet<>();
+    private static final Set<Integer> finishedSurfaceFields = new HashSet<>();
     private static final Set<Long> islandBiomeFieldCandidateProofChunks = new HashSet<>();
     private static final Set<Long> forestProofChunkKeys = new LinkedHashSet<>();
     private static final Set<Long> providerProofChunkKeys = new LinkedHashSet<>();
@@ -162,6 +163,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         reviewBiomeChunksPending.clear();
         reviewCatchup.clear();
         presentedReviewBiomeChunks.clear();
+        finishedSurfaceFields.clear();
         islandBiomeFieldCandidateProofChunks.clear();
         forestProofChunkKeys.clear();
         providerProofChunkKeys.clear();
@@ -576,15 +578,23 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 var chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
                 if (chunk == null || !loadedFeatureMargin(level, pos)) continue;
                 if (SkyforgeNeoForge1211SurfaceStage.clusterGround(pos).isPresent()) {
-                    SkyforgeExactVolumeBiomeResolver resolver = (id, x, y, z) -> {
+                    SkyforgeExactVolumeBiomeResolver base = (id, x, y, z) -> {
                         if (!id.equals(s.volume.id())) throw new IllegalArgumentException("Cross-island feature");
                         return s.biome;
                     };
+                    SkyforgeClusterOres.populate(level, SkyforgeNativeSurfacePopulationPlan.surfaceEcology(
+                            s.volume.id(), base, MAXIMUM_ATTACHMENT_DEPTH), pos);
+                    var resolver = SkyforgeClusterSummits.hub() && s.biome.equals(Biomes.MEADOW)
+                            ? SkyforgeClusterBiomeField.uplands(
+                                    SkyforgeNeoForge1211SurfaceStage.clusterGround(pos).orElseThrow(), chunk,
+                                    s.biome, SkyforgeClusterSummits.water(s.volume.id().groupOrdinal()))
+                            : base;
                     var plan = SkyforgeNativeSurfacePopulationPlan.surfaceEcology(s.volume.id(), resolver,
                             MAXIMUM_ATTACHMENT_DEPTH);
-                    SkyforgeClusterOres.populate(level, plan, pos);
                     var result = surfaceEcologyCoordinator.populate(level, level.getChunkSource().getGenerator(), plan, pos);
-                    if (result.phases().isEmpty() || !result.phases().get(0).nativeResult().biomeKey().equals(s.biome)) {
+                    if (result.phases().isEmpty() || result.phases().stream().anyMatch(phase ->
+                            !phase.nativeResult().biomeKey().equals(resolver.resolve(s.volume.id(),
+                                    phase.surface().x(), phase.surface().firstFreeY(), phase.surface().z())))) {
                         throw new IllegalStateException("Missing " + s.label + " ecology at " + pos);
                     }
                     persistReviewBiome(level, chunk, s.volume, resolver);
@@ -596,19 +606,37 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         boolean done = satellites.stream().allMatch(s -> s.pending.isEmpty());
         if (SkyforgeClusterSummits.hub()) {
             var lake = SkyforgeClusterLake.data(level);
-            if (java.util.Collections.disjoint(reviewCatchup, forestProofChunkKeys))
-                done &= lake.finishInteriors(level, 0, forestProofChunkKeys);
-            if (java.util.Collections.disjoint(reviewCatchup, providerProofChunkKeys))
-                done &= lake.finishInteriors(level, 1, providerProofChunkKeys);
+            if (java.util.Collections.disjoint(reviewCatchup, forestProofChunkKeys)
+                    && java.util.Collections.disjoint(reviewBiomeChunksPending, forestProofChunkKeys))
+                done &= finishMember(level, lake, 0, forestProofChunkKeys, Biomes.FOREST);
+            if (java.util.Collections.disjoint(reviewCatchup, providerProofChunkKeys)
+                    && java.util.Collections.disjoint(reviewBiomeChunksPending, providerProofChunkKeys))
+                done &= finishMember(level, lake, 1, providerProofChunkKeys, UPPER_BIOME);
             for (var s : satellites) if (s.pending.isEmpty())
-                done &= lake.finishInteriors(level, s.volume.id().groupOrdinal(), s.keys);
+                done &= finishMember(level, lake, s.volume.id().groupOrdinal(), s.keys, s.biome);
         }
         return done;
+    }
+
+    private static boolean finishMember(ServerLevel level, SkyforgeClusterLake lake, int ordinal,
+            Set<Long> keys, ResourceKey<Biome> base) {
+        if (finishedSurfaceFields.contains(ordinal)) return true;
+        if (!lake.finishInteriors(level, ordinal, keys)) return false;
+        var owner = SkyforgeNeoForge1211DevRuntime.catalog().volumes().get(ordinal).id();
+        if (keys.stream().noneMatch(k -> presentedReviewBiomeChunks.contains(new ReviewPresentationKey(owner, k))))
+            return true;
+        if (!SkyforgeClusterSurfaceReads.publish(level, owner, keys, base)) return false;
+        finishedSurfaceFields.add(ordinal);
+        return true;
     }
 
     private static void verifySatellites(ServerLevel level) {
         if (SkyforgeClusterSummits.hub()) {
             boolean reopen = REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId());
+            SkyforgeClusterSurfaceReads.audit(level, 0, forestProofChunkKeys, Biomes.FOREST);
+            SkyforgeClusterSurfaceReads.audit(level, 1, providerProofChunkKeys, UPPER_BIOME);
+            for (var s : satellites)
+                SkyforgeClusterSurfaceReads.audit(level, s.volume.id().groupOrdinal(), s.keys, s.biome);
             SkyforgeClusterGeology.audit(level, "member0", forestProofChunkKeys, reopen);
             SkyforgeClusterGeology.audit(level, "member1", providerProofChunkKeys, reopen);
             for (var s : satellites) SkyforgeClusterGeology.audit(level, s.label, s.keys, reopen);
@@ -631,6 +659,9 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
             SkyforgeAutomatedAcceptanceHarness.record(audit.heights.evidence(s.label));
             if (SkyforgeClusterSummits.hub()) audit.land.record(s.label + "InventoryLand");
+            if (audit.upland) SkyforgeAutomatedAcceptanceHarness.record(Map.of(
+                    s.label + "InventoryGroveRoots", audit.groveRoots,
+                    s.label + "InventoryMeadowRoots", audit.meadowRoots));
             if (!REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId())) {
                 SkyforgeAutomatedAcceptanceHarness.record(audit.water.evidence(s.label));
                 SkyforgeAutomatedAcceptanceHarness.record(SkyforgeSurfaceComparison.evidence(s.label, audit.groundByChunk));
@@ -983,6 +1014,9 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         private final Map<Long, SkyforgeClusterGround> groundByChunk = new java.util.HashMap<>();
         private final SkyIslandWorldVolumeId owner;
         private final ResourceKey<Biome> expected;
+        private final boolean upland;
+        private final int datum;
+        private int groveRoots, meadowRoots;
         private final SkyforgeSurfaceHeightAudit heights = new SkyforgeSurfaceHeightAudit();
         private final SkyforgeClusterWaterSurvey water = new SkyforgeClusterWaterSurvey();
         private int logColumnsAtSurface;
@@ -992,6 +1026,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         SurfaceBiomeAudit(SkyIslandWorldVolumeId owner, ResourceKey<Biome> expected) {
             this.owner = owner;
             this.expected = expected;
+            upland = SkyforgeClusterSummits.hub() && expected.equals(Biomes.MEADOW);
+            datum = upland ? SkyforgeClusterSummits.water(owner.groupOrdinal()) : 0;
         }
 
         void collectGround(LevelChunk chunk) {
@@ -1009,11 +1045,22 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             var cursor = new BlockPos.MutableBlockPos();
             for (int i = 0; i < chunk.getSections().length; i++) {
                 var section = chunk.getSections()[i];
-                if (!section.maybeHas(state -> state.is(grass))) continue;
+                var cherry = net.minecraft.world.level.block.Blocks.CHERRY_LOG;
+                if (!section.maybeHas(state -> state.is(grass) || (upland && state.is(cherry)))) continue;
                 for (int y = 0; y < 16; y++) {
                     for (int column = 0; column < 256; column++) {
                         int x = column & 15, z = column >> 4;
-                        if (!section.getBlockState(x, y, z).is(grass)) continue;
+                        var block = section.getBlockState(x, y, z);
+                        if (upland && block.is(cherry)) {
+                            cursor.set(chunk.getPos().getMinBlockX() + x, chunk.getMinBuildHeight() + i * 16 + y,
+                                    chunk.getPos().getMinBlockZ() + z);
+                            if (chunk.getBlockState(cursor.below()).is(BlockTags.DIRT)) {
+                                var local = chunk.getNoiseBiome(cursor.getX() >> 2, cursor.getY() >> 2, cursor.getZ() >> 2);
+                                if (local.is(Biomes.CHERRY_GROVE)) groveRoots++;
+                                else meadowRoots++;
+                            }
+                        }
+                        if (!block.is(grass)) continue;
                         cursor.set(chunk.getPos().getMinBlockX() + x, chunk.getMinBuildHeight() + i * 16 + y + 1,
                                 chunk.getPos().getMinBlockZ() + z);
                         if (chunk.getBlockState(cursor).is(grass)) {
@@ -1039,7 +1086,14 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     var stored = chunk.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(ground + 1),
                             QuartPos.fromBlock(z));
                     if (SkyforgeClusterSummits.hub()) land.observe(stored);
-                    boolean matches = stored.is(expected);
+                    boolean matches = stored.is(upland ? SkyforgeClusterBiomeField.land(expected, ground, datum) : expected);
+                    if (!matches && upland) {
+                        var mask = SkyforgeNeoForge1211SurfaceStage.clusterGround(chunk.getPos());
+                        LOGGER.log(System.Logger.Level.WARNING, "Upland mismatch " + pos.toShortString()
+                                + " stored=" + stored.unwrapKey().orElseThrow().location()
+                                + " mask=" + mask.map(g -> g.quartCenterTop(((pos.getX() & 15) >> 2)
+                                        + (pos.getZ() & 12))).orElse(Integer.MIN_VALUE));
+                    }
                     var claim = SkyforgeNeoForge1211SurfaceStage.queryBaseHeightClaim(
                             owner, x, z, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                             chunk.getMinBuildHeight(), chunk.getHeight());

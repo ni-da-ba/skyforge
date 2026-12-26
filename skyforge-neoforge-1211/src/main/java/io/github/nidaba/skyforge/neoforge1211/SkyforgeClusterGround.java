@@ -149,7 +149,11 @@ final class SkyforgeClusterGround {
         return pos.getY() <= tops[column] && solids.get(column + 256 * (pos.getY() - minimumY));
     }
 
-    private boolean contains(SkyIslandWorldVolumeId expected, int x, int z) {
+    int quartCenterTop(int index) {
+        return tops[2 + 4 * (index & 3) + 16 * (2 + 4 * (index >> 2))];
+    }
+
+    boolean contains(SkyIslandWorldVolumeId expected, int x, int z) {
         return owner.equals(expected) && (x >> 4) == chunk.x && (z >> 4) == chunk.z;
     }
 

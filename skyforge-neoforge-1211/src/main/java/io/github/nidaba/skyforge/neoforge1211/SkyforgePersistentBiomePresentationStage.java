@@ -310,7 +310,7 @@ final class SkyforgePersistentBiomePresentationStage {
         return Optional.empty();
     }
 
-    private static boolean containsOtherSkyforgeClaim(
+    static boolean containsOtherSkyforgeClaim(
             SkyIslandWorldVolumeId volumeId,
             int quartX,
             int quartY,

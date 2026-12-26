@@ -17,6 +17,33 @@ final class SkyforgeClusterBiomeField {
     private final Map<Long, ResourceKey<Biome>> overrides = new HashMap<>();
     private final Set<Long> waterReads = new java.util.HashSet<>();
 
+    // Development palette. Use the relief of the quart's center column, never
+    // the altitude of a player, branch or arbitrary presentation sample.
+    static ResourceKey<Biome> land(ResourceKey<Biome> base, int top, int datum) {
+        return base.equals(Biomes.MEADOW) && top >= datum + 15 ? Biomes.CHERRY_GROVE : base;
+    }
+
+    static SkyforgeExactVolumeBiomeResolver uplands(SkyforgeClusterGround ground, net.minecraft.world.level.chunk.LevelChunk chunk,
+            ResourceKey<Biome> base, int datum) {
+        int[] tops = new int[16];
+        for (int i = 0; i < 16; i++) {
+            int x = chunk.getPos().getMinBlockX() + 4 * (i & 3) + 2;
+            int z = chunk.getPos().getMinBlockZ() + 4 * (i >> 2) + 2;
+            // Passage mouths can remove the original shell after the write mask
+            // was captured. Ignore branches from previously populated neighbors.
+            int top = ground.quartCenterTop(i);
+            while (top >= chunk.getMinBuildHeight() && chunk.getBlockState(new BlockPos(x, top, z)).isAir()) top--;
+            tops[i] = top;
+        }
+        return (owner, x, y, z) -> {
+            if (!ground.contains(owner, x, z)) throw new IllegalArgumentException("Outside land field");
+            int qx = x >> 2, qz = z >> 2;
+            int top = tops[(qx & 3) + 4 * (qz & 3)];
+            return ground.field.servesWater(qx, y >> 2, qz) || (long) y < (long) top - 7
+                    ? base : land(base, top, datum);
+        };
+    }
+
     boolean servesWater(int x, int y, int z) {
         return waterReads.contains(BlockPos.asLong(x, y, z));
     }
