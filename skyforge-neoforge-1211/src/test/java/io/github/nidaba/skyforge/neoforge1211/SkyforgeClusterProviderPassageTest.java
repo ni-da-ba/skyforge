@@ -10,6 +10,16 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterProviderPassageTest {
     @Test
+    void mixedSurfaceShellUsesOneDecisionAcrossTheQuart() {
+        for (int top = -16; top <= 16; top++) {
+            int floor = (top - 7) & ~3;
+            for (int y = floor; y < floor + 4; y++)
+                assertTrue(SkyforgeClusterBiomeField.surfaceCell(top, y));
+            org.junit.jupiter.api.Assertions.assertFalse(SkyforgeClusterBiomeField.surfaceCell(top, floor - 1));
+        }
+    }
+
+    @Test
     void terracesCrossNegativeChunkEdgesAndRespectVerticalLimits() {
         var wet = new BlockPos(-4, 0, -1);
         var nearby = SkyforgeClusterClimate.distances(java.util.Set.of(wet.asLong(), wet.west().asLong()));

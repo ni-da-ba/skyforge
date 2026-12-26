@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1618 passed eight-island generation and reopen. Next exercise seed-derived eastern placement with staged development tickets on both boots. The finite proof retains loaded islands and does not establish player travel performance.
+
 #1617 climate trial passed on the origin cluster. Exercise two separated clusters in the same development world. Keep the five original members and add three matched eastern members for climate comparison. Live streaming and province-scale selection remain open.
 
 #1616 passed the five server scenarios and CI. Check destination climate against neutral temperature and humidity on the three mixed members, with water, geology and player-position gates retained. The two single-palette members remain controls.

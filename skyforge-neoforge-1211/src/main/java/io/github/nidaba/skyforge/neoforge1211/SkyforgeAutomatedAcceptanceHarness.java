@@ -290,6 +290,14 @@ final class SkyforgeAutomatedAcceptanceHarness {
         SkyforgeRuntimePerformanceMetrics.recordSince("acceptance.warmOriginFootprint", performanceStart);
     }
 
+    // Arrival proof only. Let the normal server ticket queue realize later
+    // chunks across ticks without a synchronous getChunk call.
+    static void requestArrival(ServerLevel level, ChunkPos pos) {
+        if (!serverMode() || !warmupComplete || !SkyforgeAlphaClusterCatalog.regionalPairEnabled())
+            throw new IllegalStateException("Outside regional arrival proof");
+        level.getChunkSource().addRegionTicket(ACCEPTANCE_TICKET, pos, ACCEPTANCE_TICKET_DISTANCE, pos);
+    }
+
     private static void warmChunk(
             ServerLevel level,
             net.minecraft.server.level.ServerChunkCache chunkSource,

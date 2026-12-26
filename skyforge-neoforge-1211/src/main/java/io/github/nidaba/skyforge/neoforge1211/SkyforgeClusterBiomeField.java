@@ -49,10 +49,16 @@ final class SkyforgeClusterBiomeField {
                 int qx = x >> 2, qz = z >> 2;
                 int index = (qx & 3) + 4 * (qz & 3);
                 int top = tops[index];
-                return ground.field.servesWater(qx, y >> 2, qz) || (long) y < (long) top - 7
+                return ground.field.servesWater(qx, y >> 2, qz) || !surfaceCell(top, y)
                         ? base : columns.get(index);
             }
         };
+    }
+
+    // A sloping quart can contain a trunk origin above its first solid sample.
+    // The entire cell must use the same recipe as its stored biome.
+    static boolean surfaceCell(int top, int y) {
+        return (y >> 2) >= (((long) top - 7) >> 2);
     }
 
     boolean servesWater(int x, int y, int z) {
