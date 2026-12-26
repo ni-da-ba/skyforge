@@ -33,6 +33,38 @@ final class ReferenceEvaluatorTest {
     private final ReferenceEvaluator evaluator = new ReferenceEvaluator();
 
     @Test
+    void columnWalkMatchesIndependentSamplesAcrossSharedInputsAndColumnChanges() {
+        var type = GraphValueType.SCALAR_FIELD_3;
+        var y = new NodeId("y");
+        var signal = new NodeId("signal");
+        var top = new NodeId("top");
+        var bottom = new NodeId("bottom");
+        var output = new NodeId("output");
+        var graph = new ProceduralGraph(List.of(
+                new IntersectionNode(output, top, bottom),
+                new ArithmeticNode(top, type, ArithmeticOperator.SUBTRACT, signal, y),
+                new ArithmeticNode(bottom, type, ArithmeticOperator.ADD, signal, y),
+                new CoordinateNode(y, type, CoordinateAxis.Y),
+                new PlanarValueSignalNode(signal, type, PlanarValueSignal.VERSION,
+                        SeedDerivation.VERSION, 17L, "island.height-detail", 32.0)), output);
+        var direct = evaluator.field3(graph);
+        var walk = evaluator.field3ForColumns(graph);
+        for (double x : new double[] {0, 42.25, -67, 0}) {
+            for (double z : new double[] {0, -16, 32, 0}) {
+                for (double height : new double[] {-100, 1, 0, -0.125, 100, -100}) {
+                    var p = new Coordinate3(x, height, z);
+                    assertEquals(Double.doubleToRawLongBits(direct.sample(p)),
+                            Double.doubleToRawLongBits(walk.sample(p)));
+                }
+            }
+        }
+        var axis = evaluator.field3ForColumns(new ProceduralGraph(
+                List.of(new CoordinateNode(output, type, CoordinateAxis.X)), output));
+        assertEquals(0.0, axis.sample(new Coordinate3(0.0, 0, 0)));
+        assertEquals(-0.0, axis.sample(new Coordinate3(-0.0, 1, 0)));
+    }
+
+    @Test
     void evaluatesEveryInitialOperatorInAHandCalculatedTwoDimensionalGraph() {
         ProceduralGraph graph = twoDimensionalGraph(orderedTwoDimensionalNodes());
         ScalarField2 field = evaluator.field2(graph);

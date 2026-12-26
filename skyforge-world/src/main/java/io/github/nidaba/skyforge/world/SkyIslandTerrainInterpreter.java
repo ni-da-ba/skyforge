@@ -20,6 +20,7 @@ public final class SkyIslandTerrainInterpreter {
     private final ScalarField2 upperSurface;
     private final ScalarField2 undersideSurface;
     private final ScalarField3 density;
+    private final ScalarField3 columnDensity;
 
     public SkyIslandTerrainInterpreter(
             CompiledSkyIslandVolume volume,
@@ -30,6 +31,7 @@ public final class SkyIslandTerrainInterpreter {
         this.upperSurface = evaluator.field2(volume.upperSurfaceGraph());
         this.undersideSurface = evaluator.field2(volume.undersideSurfaceGraph());
         this.density = evaluator.field3(volume.densityGraph());
+        this.columnDensity = evaluator.field3ForColumns(volume.densityGraph());
     }
 
     /** Returns the authoritative compiled upper-surface height at one finite horizontal coordinate. */
@@ -94,7 +96,11 @@ public final class SkyIslandTerrainInterpreter {
             if (!Double.isFinite(y)) {
                 throw new IllegalArgumentException("sample y must be finite");
             }
-            if (!(density(x, y, z) > 0.0)) {
+            double value = columnDensity.sample(new Coordinate3(x, y, z));
+            if (!Double.isFinite(value)) {
+                throw new IllegalStateException("compiled density produced a non-finite value");
+            }
+            if (!(value > 0.0)) {
                 return SkyIslandTerrainSemantic.AIR;
             }
             if (!surfacesSampled) {

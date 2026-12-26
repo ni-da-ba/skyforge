@@ -140,6 +140,8 @@ final class SkyforgeClusterLakeBed {
         var faces = faces(water);
         int clay = 0;
         int sand = 0;
+        int fallingFaces = 0;
+        boolean audit = SkyforgeClusterSummits.hub() && SkyforgeAutomatedAcceptanceHarness.serverMode();
         BlockPos firstClay = null, firstSand = null;
         int grass = 0;
         int tall = 0;
@@ -147,6 +149,15 @@ final class SkyforgeClusterLakeBed {
         long materialDigest = digest;
         for (var p : faces.keySet().stream().sorted().toList()) {
             var state = level.getBlockState(p);
+            if (audit && state.getBlock() instanceof net.minecraft.world.level.block.FallingBlock) {
+                fallingFaces++;
+                var base = p.below();
+                while (base.getY() >= level.getMinBuildHeight()
+                        && level.getBlockState(base).getBlock() instanceof net.minecraft.world.level.block.FallingBlock)
+                    base = base.below();
+                if (net.minecraft.world.level.block.FallingBlock.isFree(level.getBlockState(base)))
+                    throw new IllegalStateException("Unstable sediment at " + p + " over " + base);
+            }
             if (state.is(Blocks.DEEPSLATE) || (faces.get(p) && state.is(Blocks.GRASS_BLOCK))) {
                 throw new IllegalStateException("Unfinished lake bed at " + p);
             }
@@ -182,6 +193,7 @@ final class SkyforgeClusterLakeBed {
             materialDigest = ((materialDigest ^ p.asLong()) * 0x100000001b3L
                     ^ state.getBlock().getDescriptionId().hashCode()) * 0x100000001b3L;
         }
+        if (audit) SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "FallingFaces", fallingFaces));
         SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "Clay", clay, prefix + "Sand", sand,
                 prefix + "MaterialDigest", Long.toUnsignedString(materialDigest),
                 prefix + "ClayAt", firstClay == null ? "none" : firstClay.toShortString(),

@@ -108,6 +108,10 @@ verify_server_result() {
     grep -Fxq 'member6VolumeRockHash=2357237279159924396' "$result"
     grep -Fxq 'member6WaterDigest=377838760886989127' "$result"
     test "$(grep -Ec '^member[0-7]DeepDirtFaces=0$' "$result")" -eq 8
+    test "$(grep -Ec '^member[0-7]BedFallingFaces=[0-9]+$' "$result")" -eq 8
+    grep -Eq '^member[0-7]BedFallingFaces=[1-9][0-9]*$' "$result"
+    grep -Fxq 'member5PassageHash=127098327' "$result"
+    grep -Fxq 'member7PassageHash=994594047' "$result"
     for member in member5 member6 member7; do
       grep -Fxq "${member}ArrivalCold=true" "$result"
       grep -Eq "^${member}ArrivalTickets=[1-9][0-9]+$" "$result"
