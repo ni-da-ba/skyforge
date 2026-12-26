@@ -152,6 +152,7 @@ final class SkyforgeClusterGeology {
 
     static void audit(ServerLevel level, String label, Set<Long> keys, boolean reopen) {
         int changes = 0, eligible = 0, sampled = 0, count = 0, chunks = 0;
+        int rockUpdates = 0, oreUpdates = 0;
         var kinds = new java.util.TreeMap<String, Integer>();
         int deepOres = 0;
         long hash = 0xcbf29ce484222325L;
@@ -163,6 +164,8 @@ final class SkyforgeClusterGeology {
             var chunk = java.util.Objects.requireNonNull(level.getChunkSource().getChunkNow(pos.x, pos.z));
             if (!reopen) {
                 var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(pos).orElseThrow();
+                rockUpdates += ground.rockUpdates;
+                oreUpdates += ground.oreUpdates;
                 if (ground.geology != null) {
                     changes += ground.geology.changes();
                     eligible += ground.geology.eligible();
@@ -194,6 +197,7 @@ final class SkyforgeClusterGeology {
         }
         exposure.record();
         if (!reopen) SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "SourceChanges", changes,
+                label + "SyncRock", rockUpdates, label + "SyncOre", oreUpdates,
                 label + "SourceEligible", eligible, label + "SourceSampled", sampled));
         String prefix = label + "Volume";
         SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "Kinds", kinds.toString(),

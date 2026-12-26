@@ -1,5 +1,7 @@
 # SF-IMP-1526 Alpha Cluster Review
 
+Geology visibility — use a fresh world and check nearby cave faces during the first visit, before reloading. Compare the same locations after reopening if rocks are missing. The owner saw improvement in the lush treatment. Dripstone biome identity and small tips do not establish a fully populated dripstone cave.
+
 Lush cave trial — inspect member0DecorGroundAt and member0DecorVinesAt in a fresh natural cluster. Follow the patch toward bare rock and check floor and ceiling continuity, access and water separation.
 
 For the biome field trial use FieldLushAt, FieldDripAt and FieldRiverAt on a fresh natural cluster. Inspect nearby F3 transitions and compare them with exposed land, rock and actual water. Lush identity does not yet include a full vegetation pass. Report missing geology by island and position.

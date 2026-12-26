@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+Owner saw improvement in #1608 lush patches but reports missing geology in play. Preserve the reviewed rock and mineral layouts and synchronize deferred native ore writes to tracking players. Future dripstone integration needs native clusters, large formations and floor growth. The current pointed ceiling tips alone are insufficient.
+
 After #1607 the hub server recognized lush, dripstone and river biomes with zero sampled land mismatches. Evaluate registered floor and ceiling vegetation patches inside the forest's lush cave region. Land subregions and full aquatic population remain open.
 
 The owner found #1606 decoration scattered and geology uneven. Evaluate actual cave and river biome identity on the five starter islands, while preserving the land field, caves and aquifers. All five had exposed rock and ore in the server fixture. Visual distribution is still open.

@@ -145,6 +145,22 @@ verify_server_result() {
              END {exit !(large && many)}' "$result"
     test "$(grep -Ec '^member[0-4]GeologyHash=[0-9]+$' "$result")" -eq 5
     test "$(grep -Ec '^member[0-4]VolumeHash=[0-9]+$' "$result")" -eq 5
+    # Preserve the complete tracked mineral and rock layouts from the #1608 hub.
+    grep -Fxq 'member0VolumeHash=9885986314307464855' "$result"
+    grep -Fxq 'member0VolumeRockHash=4239796028507115789' "$result"
+    grep -Fxq 'member1VolumeHash=12945861012645280973' "$result"
+    grep -Fxq 'member1VolumeRockHash=4445960329179154989' "$result"
+    grep -Fxq 'member2VolumeHash=12103748921168896444' "$result"
+    grep -Fxq 'member2VolumeRockHash=3645983411262000107' "$result"
+    grep -Fxq 'member3VolumeHash=4359515384819613454' "$result"
+    grep -Fxq 'member3VolumeRockHash=1983703595486828904' "$result"
+    grep -Fxq 'member4VolumeHash=16361608486372339054' "$result"
+    grep -Fxq 'member4VolumeRockHash=8504163090619839995' "$result"
+    if [[ "$result" == "$server_result" ]]; then
+      for type in Rock Ore; do
+        test "$(grep -Ec "^member[0-4]Sync${type}=[1-9][0-9]*$" "$result")" -eq 5
+      done
+    fi
     test "$(grep -Ec '^member[0-4]VolumeCoal=[1-9][0-9]*$' "$result")" -eq 5
     grep -Eq '^member[0-4]VolumeDeepOres=[1-9][0-9]*$' "$result"
     for field in Granite Diorite Andesite Tuff RockCave OreBottom OreSide; do
