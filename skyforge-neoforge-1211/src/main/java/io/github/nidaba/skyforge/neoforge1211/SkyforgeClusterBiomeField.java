@@ -73,21 +73,24 @@ final class SkyforgeClusterBiomeField {
 
     static void rivers(ServerLevel level, io.github.nidaba.skyforge.world.SkyIslandWorldVolumeId owner,
             Set<Long> mask, Map<Long, Long> surfaces) {
-        var counts = new HashMap<Long, Integer>();
+        var columns = new HashMap<Long, Integer>();
         // Ask the actual zoom sampler which palette cell supplies each water
         // block. A cell may be in another section or chunk, even above the lake.
         var reads = new java.util.HashSet<Long>();
+        var cursor = new BlockPos.MutableBlockPos();
         var river = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME)
                 .getHolderOrThrow(Biomes.RIVER);
         var zoom = level.getBiomeManager().withDifferentSource((x, y, z) -> {
             reads.add(BlockPos.asLong(x, y, z));
+            cursor.set(x, y, z);
             return river;
         });
         for (long packed : mask) {
             var p = BlockPos.of(packed);
             zoom.getBiome(p);
-            if (surfaces.containsKey(BlockPos.asLong(p.getX(), 0, p.getZ())))
-                counts.merge(cell(p), 1, Integer::sum);
+            boolean riverColumn = surfaces.containsKey(BlockPos.asLong(p.getX(), 0, p.getZ()));
+            if (riverColumn) columns.merge(cursor.asLong(), 1 << ((p.getZ() & 3) * 4 + (p.getX() & 3)),
+                    (a, b) -> a | b);
         }
         for (long key : reads) {
             var q = BlockPos.of(key);
@@ -95,13 +98,18 @@ final class SkyforgeClusterBiomeField {
             SkyforgeNeoForge1211SurfaceStage.clusterGround(pos).filter(g -> g.belongsTo(owner))
                     .ifPresent(g -> g.field.waterReads.add(key));
         }
-        counts.forEach((key, count) -> {
-            if (count < 32) return;
+        columns.forEach((key, bits) -> {
+            if (Integer.bitCount(bits) < 4) return;
             var base = BlockPos.of(key).multiply(4);
-            // Keep every shoreline quart with a dry land column in the land field.
-            for (int x = 0; x < 4; x++) for (int z = 0; z < 4; z++)
-                if (!mask.contains(base.offset(x, 0, z).asLong())) return;
-            var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(base)).orElseThrow();
+            // Mixed bed/water cells count when the whole footprint is submerged.
+            // Keep shoreline cells with dry columns in the owner land biome.
+            for (int x = 0; x < 4; x++) for (int z = 0; z < 4; z++) {
+                boolean wet = false;
+                for (int dy = 0; dy < 4 && !wet; dy++) wet = mask.contains(base.offset(x, dy, z).asLong());
+                if (!wet) return;
+            }
+            var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(base)).orElse(null);
+            if (ground == null || !ground.belongsTo(owner)) return;
             ground.field.overrides.put(key, Biomes.RIVER);
         });
     }
@@ -126,6 +134,15 @@ final class SkyforgeClusterBiomeField {
             var p = BlockPos.of(key);
             var biome = level.getBiome(p);
             rivers.observe(biome);
+            var state = level.getBlockState(p);
+            if (state.is(net.minecraft.world.level.block.Blocks.SEAGRASS)
+                    || state.is(net.minecraft.world.level.block.Blocks.TALL_SEAGRASS)) {
+                var steps = biome.value().getGenerationSettings().features();
+                int step = net.minecraft.world.level.levelgen.GenerationStep.Decoration.VEGETAL_DECORATION.ordinal();
+                if (steps.size() <= step || steps.get(step).stream().noneMatch(f ->
+                        f.value().feature().value().feature() == net.minecraft.world.level.levelgen.feature.Feature.SEAGRASS))
+                    throw new IllegalStateException("Aquatic feature outside biome recipe at " + p);
+            }
             if (!biome.is(Biomes.RIVER) && !biome.is(land)) {
                 if (foreign++ == 0) metrics.put(prefix + "ForeignAt", p.toShortString());
             }
