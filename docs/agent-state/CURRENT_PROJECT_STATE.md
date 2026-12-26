@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+Owner judged #1613 underground formations improved. Next check whether the meadow island supports distinct terrestrial regions with matching native vegetation while retaining water, cave and mineral coverage. The trial uses a local elevation rule and one surface recipe per origin chunk.
+
 After #1612 aquatic plants, evaluate biome-owned underground formations alongside the lush, water and geology regressions. Keep unsupported features deferred. Multiple terrestrial subregions remain open.
 
 #1611 removed 5,710 foreign biome readings in 107,721 retained water cells. Next exercise biome-owned population in water using registered seagrass placements. General feature coverage and multi-biome land fields remain open.

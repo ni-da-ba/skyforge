@@ -576,15 +576,23 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 var chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
                 if (chunk == null || !loadedFeatureMargin(level, pos)) continue;
                 if (SkyforgeNeoForge1211SurfaceStage.clusterGround(pos).isPresent()) {
-                    SkyforgeExactVolumeBiomeResolver resolver = (id, x, y, z) -> {
+                    SkyforgeExactVolumeBiomeResolver base = (id, x, y, z) -> {
                         if (!id.equals(s.volume.id())) throw new IllegalArgumentException("Cross-island feature");
                         return s.biome;
                     };
+                    SkyforgeClusterOres.populate(level, SkyforgeNativeSurfacePopulationPlan.surfaceEcology(
+                            s.volume.id(), base, MAXIMUM_ATTACHMENT_DEPTH), pos);
+                    var resolver = SkyforgeClusterSummits.hub() && s.biome.equals(Biomes.MEADOW)
+                            ? SkyforgeClusterBiomeField.uplands(
+                                    SkyforgeNeoForge1211SurfaceStage.clusterGround(pos).orElseThrow(),
+                                    s.biome, SkyforgeClusterSummits.water(s.volume.id().groupOrdinal()))
+                            : base;
                     var plan = SkyforgeNativeSurfacePopulationPlan.surfaceEcology(s.volume.id(), resolver,
                             MAXIMUM_ATTACHMENT_DEPTH);
-                    SkyforgeClusterOres.populate(level, plan, pos);
                     var result = surfaceEcologyCoordinator.populate(level, level.getChunkSource().getGenerator(), plan, pos);
-                    if (result.phases().isEmpty() || !result.phases().get(0).nativeResult().biomeKey().equals(s.biome)) {
+                    if (result.phases().isEmpty() || result.phases().stream().anyMatch(phase ->
+                            !phase.nativeResult().biomeKey().equals(resolver.resolve(s.volume.id(),
+                                    phase.surface().x(), phase.surface().firstFreeY(), phase.surface().z())))) {
                         throw new IllegalStateException("Missing " + s.label + " ecology at " + pos);
                     }
                     persistReviewBiome(level, chunk, s.volume, resolver);
@@ -631,6 +639,9 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
             SkyforgeAutomatedAcceptanceHarness.record(audit.heights.evidence(s.label));
             if (SkyforgeClusterSummits.hub()) audit.land.record(s.label + "InventoryLand");
+            if (audit.upland) SkyforgeAutomatedAcceptanceHarness.record(Map.of(
+                    s.label + "InventoryGroveRoots", audit.groveRoots,
+                    s.label + "InventoryMeadowRoots", audit.meadowRoots));
             if (!REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId())) {
                 SkyforgeAutomatedAcceptanceHarness.record(audit.water.evidence(s.label));
                 SkyforgeAutomatedAcceptanceHarness.record(SkyforgeSurfaceComparison.evidence(s.label, audit.groundByChunk));
@@ -983,6 +994,9 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         private final Map<Long, SkyforgeClusterGround> groundByChunk = new java.util.HashMap<>();
         private final SkyIslandWorldVolumeId owner;
         private final ResourceKey<Biome> expected;
+        private final boolean upland;
+        private final int datum;
+        private int groveRoots, meadowRoots;
         private final SkyforgeSurfaceHeightAudit heights = new SkyforgeSurfaceHeightAudit();
         private final SkyforgeClusterWaterSurvey water = new SkyforgeClusterWaterSurvey();
         private int logColumnsAtSurface;
@@ -992,6 +1006,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         SurfaceBiomeAudit(SkyIslandWorldVolumeId owner, ResourceKey<Biome> expected) {
             this.owner = owner;
             this.expected = expected;
+            upland = SkyforgeClusterSummits.hub() && expected.equals(Biomes.MEADOW);
+            datum = upland ? SkyforgeClusterSummits.water(owner.groupOrdinal()) : 0;
         }
 
         void collectGround(LevelChunk chunk) {
@@ -1009,11 +1025,22 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             var cursor = new BlockPos.MutableBlockPos();
             for (int i = 0; i < chunk.getSections().length; i++) {
                 var section = chunk.getSections()[i];
-                if (!section.maybeHas(state -> state.is(grass))) continue;
+                var cherry = net.minecraft.world.level.block.Blocks.CHERRY_LOG;
+                if (!section.maybeHas(state -> state.is(grass) || (upland && state.is(cherry)))) continue;
                 for (int y = 0; y < 16; y++) {
                     for (int column = 0; column < 256; column++) {
                         int x = column & 15, z = column >> 4;
-                        if (!section.getBlockState(x, y, z).is(grass)) continue;
+                        var block = section.getBlockState(x, y, z);
+                        if (upland && block.is(cherry)) {
+                            cursor.set(chunk.getPos().getMinBlockX() + x, chunk.getMinBuildHeight() + i * 16 + y,
+                                    chunk.getPos().getMinBlockZ() + z);
+                            if (chunk.getBlockState(cursor.below()).is(BlockTags.DIRT)) {
+                                var local = chunk.getNoiseBiome(cursor.getX() >> 2, cursor.getY() >> 2, cursor.getZ() >> 2);
+                                if (local.is(Biomes.CHERRY_GROVE)) groveRoots++;
+                                else meadowRoots++;
+                            }
+                        }
+                        if (!block.is(grass)) continue;
                         cursor.set(chunk.getPos().getMinBlockX() + x, chunk.getMinBuildHeight() + i * 16 + y + 1,
                                 chunk.getPos().getMinBlockZ() + z);
                         if (chunk.getBlockState(cursor).is(grass)) {
@@ -1039,7 +1066,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     var stored = chunk.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(ground + 1),
                             QuartPos.fromBlock(z));
                     if (SkyforgeClusterSummits.hub()) land.observe(stored);
-                    boolean matches = stored.is(expected);
+                    boolean matches = stored.is(upland ? SkyforgeClusterBiomeField.land(expected, ground, datum) : expected);
                     var claim = SkyforgeNeoForge1211SurfaceStage.queryBaseHeightClaim(
                             owner, x, z, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                             chunk.getMinBuildHeight(), chunk.getHeight());

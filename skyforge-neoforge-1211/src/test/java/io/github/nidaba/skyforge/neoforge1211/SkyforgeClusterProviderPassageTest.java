@@ -10,6 +10,18 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterProviderPassageTest {
     @Test
+    void uplandBoundaryMovesWithIslandAndPreservesOtherPalettes() {
+        var meadow = net.minecraft.world.level.biome.Biomes.MEADOW;
+        var forest = net.minecraft.world.level.biome.Biomes.FOREST;
+        for (int datum : new int[] {-48, 194, 320}) {
+            assertEquals(meadow, SkyforgeClusterBiomeField.land(meadow, datum + 14, datum));
+            assertEquals(net.minecraft.world.level.biome.Biomes.CHERRY_GROVE,
+                    SkyforgeClusterBiomeField.land(meadow, datum + 15, datum));
+            assertEquals(forest, SkyforgeClusterBiomeField.land(forest, datum + 30, datum));
+        }
+    }
+
+    @Test
     void isolatedFormationIsDiscardedButConnectedCrossChunkRockIsKept() {
         var base = new BlockPos(15, 40, -1);
         var free = base.above(6);
