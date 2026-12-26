@@ -14,6 +14,7 @@ import net.minecraft.world.level.biome.Climate;
  * so transferred terrain does not import the donor site's regional climate. */
 final class SkyforgeClusterClimate {
     private final int datum, cx, cz, radius;
+    private final int controlDx, controlDz;
     private final Climate.Sampler sampler;
     private final Map<Long, Integer> distanceSquared;
     private final Map<Long, Site> sites = new HashMap<>();
@@ -23,6 +24,9 @@ final class SkyforgeClusterClimate {
         cx = SkyforgeClusterSummits.centerX(ordinal);
         cz = SkyforgeClusterSummits.centerZ(ordinal);
         radius = SkyforgeClusterSummits.hubRadius(ordinal);
+        int reference = SkyforgeClusterSummits.profileOrdinal(ordinal);
+        controlDx = (SkyforgeClusterSummits.centerX(reference) - cx) / 4;
+        controlDz = (SkyforgeClusterSummits.centerZ(reference) - cz) / 4;
         sampler = level.getChunkSource().randomState().sampler();
         distanceSquared = distances(wet);
     }
@@ -55,7 +59,7 @@ final class SkyforgeClusterClimate {
     // Counterfactual on the same actual eastern surface. Hold relief, river
     // distance and exposure fixed and vary only the two provider climate axes.
     Site westControl(int qx, int qz, Site east) {
-        var point = sampler.sample(qx - SkyforgeAlphaClusterCatalog.EAST / 4, datum >> 2, qz);
+        var point = sampler.sample(qx + controlDx, datum >> 2, qz + controlDz);
         return new Site(Climate.unquantizeCoord(point.temperature()), Climate.unquantizeCoord(point.humidity()),
                 east.exposure(), east.river());
     }

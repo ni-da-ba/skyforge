@@ -34,7 +34,14 @@ final class SkyforgeAlphaClusterCatalog {
         return compile(worldSeed, true);
     }
 
-    static final int EAST = 4096;
+    record Region(long seed, int x, int z) {}
+
+    // The fixture seed controls a bounded eastern sector. Keep its envelope
+    // well clear of spawn while allowing independent layout and geometry.
+    static Region easternRegion(long seed) {
+        var random = new java.util.SplittableRandom(seed ^ 0x53465f45415354L);
+        return new Region(random.nextLong(), 16 * random.nextInt(192, 321), 16 * random.nextInt(-96, 97));
+    }
 
     static boolean regionalPairEnabled() {
         return SkyforgeClusterSummits.hub() && Boolean.getBoolean("skyforge.dev.regionalPair");
@@ -42,10 +49,10 @@ final class SkyforgeAlphaClusterCatalog {
 
     static SkyIslandWorldCatalog regionalPair(long seed) {
         var west = naturalCluster(seed);
-        var east = naturalCluster(seed, EAST);
+        var region = easternRegion(seed);
+        var east = naturalCluster(region.seed(), region.x(), region.z());
         var volumes = new java.util.ArrayList<>(west.volumes());
-        // Keep the three mixed members' geometry seeds, suspension and provider
-        // windows. Give each an independent population and persistence identity.
+        // Reuse the three mixed profiles and provider windows with a new plan.
         for (var volume : east.volumes().subList(2, 5)) {
             var id = volume.id();
             var unique = new io.github.nidaba.skyforge.world.SkyIslandWorldVolumeId(seed,
@@ -57,10 +64,10 @@ final class SkyforgeAlphaClusterCatalog {
     }
 
     static SkyIslandWorldCatalog naturalCluster(long seed) {
-        return naturalCluster(seed, 0);
+        return naturalCluster(seed, 0, 0);
     }
 
-    private static SkyIslandWorldCatalog naturalCluster(long seed, int centerX) {
+    private static SkyIslandWorldCatalog naturalCluster(long seed, int centerX, int centerZ) {
         var groups = new java.util.ArrayList<SkyIslandGroupTemplate>();
         for (int i = 0; i < 5; i++) {
             int radius = SkyforgeClusterSummits.hubRadius(i);
@@ -74,8 +81,8 @@ final class SkyforgeAlphaClusterCatalog {
                     List.of(ProviderMorphologySpec.full(SkyIslandMorphologyProviders.builtInId(hubFamily(i)))),
                     new SkyIslandGroupLayout.Cluster(392, 0, 0, 0), reserve));
         }
-        var request = new SkyIslandArchipelagoRequest(seed, centerX, 0, 224, MEMBER_GAP, groups,
-                new SkyIslandArchipelagoLayout.Hub(210, 0.35, 0.10, 0.35, 68));
+        var request = new SkyIslandArchipelagoRequest(seed, centerX, centerZ, 224, MEMBER_GAP, groups,
+                new SkyIslandArchipelagoLayout.Hub(210, 0.35, 0.10, 0.35, centerX == 0 ? 68 : 36));
         return new SkyIslandWorldCatalogCompiler().compile(new SkyIslandArchipelagoPlanner().plan(request),
                 SkyIslandMorphologyProviders.builtInRegistry(), new SkyIslandWorldVerticalReservation(144, 232));
     }

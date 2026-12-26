@@ -1,6 +1,6 @@
 # SF-IMP-1526 Alpha Cluster Review
 
-Regional pair — use -PsfRegionalPair=true with the alpha cluster review client. This selects a separate game directory. Create a fresh Skyforge Development world with seed 592850352 and commands. Compare western birch, meadow and taiga centers at (224, -352), (-48, 464), (432, 240) with eastern (4320, -352), (4048, 464), (4528, 240). Let each island populate before comparing. Repeated terrain profiles are deliberate climate controls.
+Regional pair — use -PsfRegionalPair=true with the alpha cluster review client. Create a fresh Skyforge Development world with seed 592850352 and commands. The previous fixed-offset saves are incompatible. Compare western birch, meadow and taiga centers at (224, -352), (-48, 464), (432, 240) with member5–7 CenterX and CenterZ from server evidence. The eastern plan has independent shapes and elevations but shares terrain source windows with the west. The staged ticket sweep runs only in the server test.
 
 Climate trial — the same mixed palettes now respond to local warmth, humidity, relief, rim exposure and distance from the retained river. Compare the three mixed members at walking height. Terrain and rivers should retain their previous shapes. Rim distance approximates exposure for this trial.
 
