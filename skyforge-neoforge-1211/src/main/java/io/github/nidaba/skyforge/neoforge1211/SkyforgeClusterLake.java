@@ -55,6 +55,10 @@ final class SkyforgeClusterLake extends SavedData {
 
     boolean resolved(String label) { return members.containsKey(label); }
 
+    boolean finishInteriors(ServerLevel level, int ordinal, Set<Long> keys) {
+        return hubCaves.finish(level, "member" + ordinal, keys, ordinal);
+    }
+
     void installMember(ServerLevel level, io.github.nidaba.skyforge.world.SkyIslandWorldVolume volume,
             String label, SkyforgeClusterWaterSurvey.Choice choice, SkyforgeClusterWaterSurvey survey,
             SkyforgeClusterWaterSurvey.Terrain terrain, net.minecraft.resources.ResourceKey<net.minecraft.world.level.biome.Biome> land) {
@@ -94,7 +98,7 @@ final class SkyforgeClusterLake extends SavedData {
             }
             if (!mask.isEmpty()) SkyforgeClusterLakeBed.finish(level, mask, choice.y(), survey, label, landscape, land);
             members.put(label, Set.copyOf(mask));
-            if (SkyforgeClusterSummits.hub()) hubCaves.begin(label, volume);
+            if (SkyforgeClusterSummits.hub()) hubCaves.begin(label, volume, land);
             setDirty();
         } catch (RuntimeException failure) {
             memberWater.removeAll(mask);

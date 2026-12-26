@@ -59,6 +59,7 @@ final class SkyforgeClusterCaveHabitat {
 
     static boolean decoration(BlockState state) {
         return state.is(Blocks.GLOW_LICHEN) || state.is(Blocks.SPORE_BLOSSOM) || state.is(Blocks.POINTED_DRIPSTONE)
+                || state.is(Blocks.DRIPSTONE_BLOCK)
                 || SkyforgeClusterLushPatch.plant(state);
     }
 

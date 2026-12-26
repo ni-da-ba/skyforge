@@ -10,7 +10,6 @@ import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.data.worldgen.placement.CavePlacements;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
@@ -73,23 +72,24 @@ final class SkyforgeClusterLushPatch {
             var p = base.offset(i & 3, i >> 4, (i >> 2) & 3);
             if (cave.contains(p) && level.getBlockState(p).isAir()) remaining.add(p);
         }
-        var registry = level.registryAccess().registryOrThrow(Registries.PLACED_FEATURE);
         var biome = level.registryAccess().registryOrThrow(Registries.BIOME)
-                .getHolderOrThrow(Biomes.LUSH_CAVES).value().getGenerationSettings();
+                .getHolderOrThrow(Biomes.LUSH_CAVES).value();
+        var recipes = SkyforgeClusterInteriorRecipes.entries(biome,
+                net.minecraft.world.level.levelgen.GenerationStep.Decoration.VEGETAL_DECORATION);
         while (!remaining.isEmpty()) {
             var chamber = SkyforgeClusterProviderPassage.take(remaining, Integer.MAX_VALUE);
             if (chamber.size() < 32) continue;
             var patch = new SkyforgeClusterLushPatch(level, chamber, ownedRock, result);
             var view = patch.view();
-            for (var d : Direction.Plane.VERTICAL) {
-                var key = d == Direction.DOWN ? CavePlacements.LUSH_CAVES_VEGETATION
-                        : CavePlacements.LUSH_CAVES_CEILING_VEGETATION;
-                var placed = registry.getHolderOrThrow(key).value();
-                var feature = placed.feature().value();
-                if (!biome.hasFeature(placed) || feature.feature() != Feature.VEGETATION_PATCH) continue;
+            for (var recipe : recipes) {
+                var feature = recipe.placed().feature().value();
+                if (feature.feature() != Feature.VEGETATION_PATCH || !(feature.config() instanceof
+                        net.minecraft.world.level.levelgen.feature.configurations.VegetationPatchConfiguration config))
+                    continue;
+                var d = config.surface.getDirection();
                 var origin = anchor(chamber, patch.rock, d);
                 if (origin == null) continue;
-                var random = RandomSource.create(level.getSeed() ^ key.location().toString().hashCode())
+                var random = RandomSource.create(level.getSeed() ^ recipe.name().hashCode())
                         .forkPositional().at(origin);
                 feature.place(view, level.getChunkSource().getGenerator(), random, origin);
             }
