@@ -42,7 +42,9 @@ final class SkyforgeClusterSurfaceReads {
     }
 
     static boolean allowed(ResourceKey<Biome> base, ResourceKey<Biome> actual) {
-        return base.equals(actual) || base.equals(Biomes.MEADOW) && actual.equals(Biomes.CHERRY_GROVE);
+        return base.equals(actual) || base.equals(Biomes.MEADOW) && actual.equals(Biomes.CHERRY_GROVE)
+                || base.equals(Biomes.TAIGA) && (actual.equals(Biomes.BIRCH_FOREST) || actual.equals(Biomes.MEADOW))
+                || base.equals(Biomes.BIRCH_FOREST) && actual.equals(Biomes.FLOWER_FOREST);
     }
 
     static boolean publish(ServerLevel level, SkyIslandWorldVolumeId owner, Set<Long> keys, ResourceKey<Biome> base) {
@@ -61,6 +63,8 @@ final class SkyforgeClusterSurfaceReads {
         var changes = new HashMap<LevelChunk, Map<Long, Holder<Biome>>>();
         var visited = new java.util.HashSet<Long>();
         int datum = SkyforgeClusterSummits.water(owner.groupOrdinal());
+        var terraces = base.equals(Biomes.TAIGA) || base.equals(Biomes.BIRCH_FOREST)
+                ? SkyforgeClusterLake.data(level).terraces(owner.groupOrdinal()) : Set.<Long>of();
         int[] counts = new int[2];
         visit(level, keys, p -> {
             zoom.getBiome(p);
@@ -78,7 +82,7 @@ final class SkyforgeClusterSurfaceReads {
             if (SkyforgePersistentBiomePresentationStage.containsOtherSkyforgeClaim(owner, x, y, z)) return;
             int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x * 4 + 2, z * 4 + 2);
             var land = ground != null && ground.field.servesWater(x, y, z) ? base
-                    : SkyforgeClusterBiomeField.land(base, top, datum);
+                    : SkyforgeClusterBiomeField.region(base, top, datum, terraces.contains(BlockPos.asLong(x, 0, z)));
             changes.computeIfAbsent(chunk, ignored -> new HashMap<>()).put(cell, registry.getHolderOrThrow(land));
             counts[1]++;
         });

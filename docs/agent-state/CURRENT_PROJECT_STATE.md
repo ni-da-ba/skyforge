@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1615 passed with 184 cherry roots in grove and none outside. Test habitat variation on birch and taiga members using retained river proximity and relief. Keep meadow, forest and shrubland as controls.
+
 The #1614 zoom correction passed all five server scenarios. Owner authorized machine-only progression. Check native vegetation in mixed meadow and grove chunks against local biome cells, retaining the zoom and geology gates.
 
 #1614 owner saw the meadow transition but reported widespread dripstone labels at the surface. Raw quart checks alone missed this. Verify zoomed block reads through eight blocks above dry terrain and preserve underground coverage before extending the palette.

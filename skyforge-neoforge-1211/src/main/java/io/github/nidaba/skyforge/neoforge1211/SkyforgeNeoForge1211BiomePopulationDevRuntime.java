@@ -584,10 +584,12 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     };
                     SkyforgeClusterOres.populate(level, SkyforgeNativeSurfacePopulationPlan.surfaceEcology(
                             s.volume.id(), base, MAXIMUM_ATTACHMENT_DEPTH), pos);
-                    var resolver = SkyforgeClusterSummits.hub() && s.biome.equals(Biomes.MEADOW)
+                    var resolver = SkyforgeClusterSummits.hub() && SkyforgeClusterBiomeField.varied(s.biome)
                             ? SkyforgeClusterBiomeField.uplands(
                                     SkyforgeNeoForge1211SurfaceStage.clusterGround(pos).orElseThrow(), chunk,
-                                    s.biome, SkyforgeClusterSummits.water(s.volume.id().groupOrdinal()))
+                                    s.biome, SkyforgeClusterSummits.water(s.volume.id().groupOrdinal()),
+                                    s.biome.equals(Biomes.MEADOW) ? Set.of()
+                                            : SkyforgeClusterLake.data(level).terraces(s.volume.id().groupOrdinal()))
                             : base;
                     var plan = SkyforgeNativeSurfacePopulationPlan.surfaceEcology(s.volume.id(), resolver,
                             MAXIMUM_ATTACHMENT_DEPTH);
@@ -659,9 +661,12 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
             SkyforgeAutomatedAcceptanceHarness.record(audit.heights.evidence(s.label));
             if (SkyforgeClusterSummits.hub()) audit.land.record(s.label + "InventoryLand");
-            if (audit.upland) SkyforgeAutomatedAcceptanceHarness.record(Map.of(
+            if (audit.upland && s.biome.equals(Biomes.MEADOW)) SkyforgeAutomatedAcceptanceHarness.record(Map.of(
                     s.label + "InventoryGroveRoots", audit.groveRoots,
                     s.label + "InventoryMeadowRoots", audit.meadowRoots));
+            if (audit.upland && !s.biome.equals(Biomes.MEADOW)) SkyforgeAutomatedAcceptanceHarness.record(Map.of(
+                    s.label + "InventoryRegionalRoots", audit.regionalRoots,
+                    s.label + "InventoryOutsideRoots", audit.outsideRoots));
             if (!REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId())) {
                 SkyforgeAutomatedAcceptanceHarness.record(audit.water.evidence(s.label));
                 SkyforgeAutomatedAcceptanceHarness.record(SkyforgeSurfaceComparison.evidence(s.label, audit.groundByChunk));
@@ -1017,6 +1022,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         private final boolean upland;
         private final int datum;
         private int groveRoots, meadowRoots;
+        private int regionalRoots, outsideRoots;
         private final SkyforgeSurfaceHeightAudit heights = new SkyforgeSurfaceHeightAudit();
         private final SkyforgeClusterWaterSurvey water = new SkyforgeClusterWaterSurvey();
         private int logColumnsAtSurface;
@@ -1026,7 +1032,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         SurfaceBiomeAudit(SkyIslandWorldVolumeId owner, ResourceKey<Biome> expected) {
             this.owner = owner;
             this.expected = expected;
-            upland = SkyforgeClusterSummits.hub() && expected.equals(Biomes.MEADOW);
+            upland = SkyforgeClusterSummits.hub() && SkyforgeClusterBiomeField.varied(expected);
             datum = upland ? SkyforgeClusterSummits.water(owner.groupOrdinal()) : 0;
         }
 
@@ -1040,23 +1046,31 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         }
 
         void sample(LevelChunk chunk) {
+            var terraces = upland ? SkyforgeClusterLake.data((ServerLevel) chunk.getLevel()).terraces(owner.groupOrdinal())
+                    : Set.<Long>of();
             // Check actual blocks on both boots, including pairs spanning section boundaries.
             var grass = net.minecraft.world.level.block.Blocks.GRASS_BLOCK;
             var cursor = new BlockPos.MutableBlockPos();
             for (int i = 0; i < chunk.getSections().length; i++) {
                 var section = chunk.getSections()[i];
-                var cherry = net.minecraft.world.level.block.Blocks.CHERRY_LOG;
-                if (!section.maybeHas(state -> state.is(grass) || (upland && state.is(cherry)))) continue;
+                var witness = expected.equals(Biomes.TAIGA) ? net.minecraft.world.level.block.Blocks.BIRCH_LOG
+                        : expected.equals(Biomes.BIRCH_FOREST) ? net.minecraft.world.level.block.Blocks.OAK_LOG
+                        : net.minecraft.world.level.block.Blocks.CHERRY_LOG;
+                if (!section.maybeHas(state -> state.is(grass) || (upland && state.is(witness)))) continue;
                 for (int y = 0; y < 16; y++) {
                     for (int column = 0; column < 256; column++) {
                         int x = column & 15, z = column >> 4;
                         var block = section.getBlockState(x, y, z);
-                        if (upland && block.is(cherry)) {
+                        if (upland && block.is(witness)) {
                             cursor.set(chunk.getPos().getMinBlockX() + x, chunk.getMinBuildHeight() + i * 16 + y,
                                     chunk.getPos().getMinBlockZ() + z);
                             if (chunk.getBlockState(cursor.below()).is(BlockTags.DIRT)) {
                                 var local = chunk.getNoiseBiome(cursor.getX() >> 2, cursor.getY() >> 2, cursor.getZ() >> 2);
-                                if (local.is(Biomes.CHERRY_GROVE)) groveRoots++;
+                                if (!expected.equals(Biomes.MEADOW)) {
+                                    if (local.is(expected.equals(Biomes.TAIGA) ? Biomes.BIRCH_FOREST : Biomes.FLOWER_FOREST))
+                                        regionalRoots++;
+                                    else outsideRoots++;
+                                } else if (local.is(Biomes.CHERRY_GROVE)) groveRoots++;
                                 else meadowRoots++;
                             }
                         }
@@ -1086,7 +1100,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     var stored = chunk.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(ground + 1),
                             QuartPos.fromBlock(z));
                     if (SkyforgeClusterSummits.hub()) land.observe(stored);
-                    boolean matches = stored.is(upland ? SkyforgeClusterBiomeField.land(expected, ground, datum) : expected);
+                    boolean matches = stored.is(upland ? SkyforgeClusterBiomeField.region(expected, ground, datum,
+                            terraces.contains(BlockPos.asLong(x >> 2, 0, z >> 2))) : expected);
                     if (!matches && upland) {
                         var mask = SkyforgeNeoForge1211SurfaceStage.clusterGround(chunk.getPos());
                         LOGGER.log(System.Logger.Level.WARNING, "Upland mismatch " + pos.toShortString()

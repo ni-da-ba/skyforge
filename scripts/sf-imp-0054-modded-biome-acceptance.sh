@@ -142,6 +142,12 @@ verify_server_result() {
     grep -Eq '^member3InventoryLandBiomes=.*cherry_grove.*meadow' "$result"
     grep -Eq '^member3InventoryGroveRoots=[1-9][0-9]*$' "$result"
     grep -Fxq 'member3InventoryMeadowRoots=0' "$result"
+    grep -Eq '^member2InventoryLandBiomes=.*birch_forest.*flower_forest' "$result"
+    grep -Eq '^member4InventoryLandBiomes=.*birch_forest.*meadow.*taiga' "$result"
+    for member in member2 member4; do
+      grep -Eq "^${member}InventoryRegionalRoots=[1-9][0-9]*$" "$result"
+      grep -Fxq "${member}InventoryOutsideRoots=0" "$result"
+    done
     for metric in Cave Foreign; do
       test "$(grep -Ec "^member[0-4]FieldSurface${metric}=0$" "$result")" -eq 5
     done
@@ -216,11 +222,20 @@ verify_server_result() {
     grep -Fxq 'member4BedFaces=6986' "$result"
     grep -Fxq 'member4BedSand=446' "$result"
     test "$(grep -Ec '^member[0-4]BedSeagrass=[1-9][0-9]*$' "$result")" -ge 2
-    grep -Fxq 'member0BedMaterialDigest=18082821757470745060' "$result"
+    # Pin the finished hydrology faces before tree soil writes. The earlier
+    # end-of-population samples on 0, 2 and 4 included terrestrial edits.
+    if [[ "$result" == "$server_result" ]]; then
+      for i in 0 1 2 3 4; do
+        before=$(sed -n "s/^member${i}BeforePlantsMaterialDigest=//p" "$result")
+        [[ "$before" =~ ^[0-9]+$ ]] || return 1
+        grep -Fxq "member${i}BedMaterialDigest=$before" "$result"
+      done
+    fi
+    grep -Fxq 'member0BedMaterialDigest=2180502987891551916' "$result"
     grep -Fxq 'member1BedMaterialDigest=11503224034879192652' "$result"
-    grep -Fxq 'member2BedMaterialDigest=3668104682591406882' "$result"
+    grep -Fxq 'member2BedMaterialDigest=1102156816658694714' "$result"
     grep -Fxq 'member3BedMaterialDigest=9650931386497206763' "$result"
-    grep -Fxq 'member4BedMaterialDigest=18338803857290987637' "$result"
+    grep -Fxq 'member4BedMaterialDigest=14807124197537861244' "$result"
     grep -Fxq 'member4WaterDigest=1829191284716532908' "$result"
     if [[ "$result" == "$server_result" ]]; then
       grep -Fxq 'member0CenterHash=1006989198' "$result"

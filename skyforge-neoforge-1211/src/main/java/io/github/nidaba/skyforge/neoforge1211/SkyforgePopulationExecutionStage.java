@@ -98,7 +98,7 @@ final class SkyforgePopulationExecutionStage {
                 for (var direction : net.minecraft.core.Direction.values())
                     if (lake.contains(position.relative(direction))) return true;
             }
-            if (lake != null && (lake.contains(position) || lake.cave().protects(position)
+            if (lake != null && (lake.contains(position) || lake.protectsBank(position) || lake.cave().protects(position)
                     || lake.protectsPassage(position))) return true;
             if (ground.isPresent() && !originChunkContains(operation, position)) {
                 var target = new net.minecraft.world.level.ChunkPos(position);
