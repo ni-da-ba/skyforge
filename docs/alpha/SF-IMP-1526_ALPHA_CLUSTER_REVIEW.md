@@ -1,5 +1,7 @@
 # SF-IMP-1526 Alpha Cluster Review
 
+Climate trial — the same mixed palettes now respond to local warmth, humidity, relief, rim exposure and distance from the retained river. Compare the three mixed members at walking height. Terrain and rivers should retain their previous shapes. Rim distance approximates exposure for this trial.
+
 Habitat trial — compare the taiga member around /tp @s 432 250 240 with the birch hills around /tp @s 224 335 -352. Look for birch terraces near the river below the high meadow on taiga, and flower forest on raised ground farther from water on the birch member. Check at walking height after vegetation loads.
 
 Mixed meadow and grove chunks now use local candidate checks for native vegetation. Machine checks cover cherry trunks rooted on dirt, saved quart identity and zoomed surface cave leakage. No separate client review requested for this correction.

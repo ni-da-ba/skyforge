@@ -12,18 +12,17 @@ final class SkyforgeClusterProviderPassageTest {
     @Test
     void terracesCrossNegativeChunkEdgesAndRespectVerticalLimits() {
         var wet = new BlockPos(-4, 0, -1);
-        var nearby = SkyforgeClusterBiomeField.terraces(java.util.Set.of(wet.asLong()));
-        assertTrue(nearby.contains(wet.east(6).asLong()));
-        org.junit.jupiter.api.Assertions.assertFalse(nearby.contains(wet.east(6).north().asLong()));
+        var nearby = SkyforgeClusterClimate.distances(java.util.Set.of(wet.asLong(), wet.west().asLong()));
+        assertEquals(36, nearby.get(wet.east(6).asLong()));
+        assertEquals(37, nearby.get(wet.east(6).north().asLong()));
+        org.junit.jupiter.api.Assertions.assertFalse(nearby.containsKey(wet.east(8).asLong()));
         var taiga = net.minecraft.world.level.biome.Biomes.TAIGA;
-        for (int datum : new int[] {-32, 170, 294}) {
-            assertEquals(taiga, SkyforgeClusterBiomeField.region(taiga, datum + 5, datum, true));
-            assertEquals(taiga, SkyforgeClusterBiomeField.region(taiga, datum + 10, datum, false));
-            assertEquals(net.minecraft.world.level.biome.Biomes.BIRCH_FOREST,
-                    SkyforgeClusterBiomeField.region(taiga, datum + 10, datum, true));
-            assertEquals(net.minecraft.world.level.biome.Biomes.MEADOW,
-                    SkyforgeClusterBiomeField.region(taiga, datum + 36, datum, true));
-        }
+        var bank = new SkyforgeClusterClimate.Site(0, 0, 0, 1);
+        var dry = new SkyforgeClusterClimate.Site(0, 0, 0, 0);
+        assertEquals(taiga, bank.select(taiga, 5));
+        assertEquals(taiga, dry.select(taiga, 10));
+        assertEquals(net.minecraft.world.level.biome.Biomes.BIRCH_FOREST, bank.select(taiga, 10));
+        assertEquals(net.minecraft.world.level.biome.Biomes.MEADOW, dry.select(taiga, 36));
     }
 
     @Test
@@ -48,15 +47,15 @@ final class SkyforgeClusterProviderPassageTest {
     }
 
     @Test
-    void uplandBoundaryMovesWithIslandAndPreservesOtherPalettes() {
+    void warmthMoistureAndExposureShiftTheSameUplandBoundary() {
         var meadow = net.minecraft.world.level.biome.Biomes.MEADOW;
         var forest = net.minecraft.world.level.biome.Biomes.FOREST;
-        for (int datum : new int[] {-48, 194, 320}) {
-            assertEquals(meadow, SkyforgeClusterBiomeField.land(meadow, datum + 14, datum));
-            assertEquals(net.minecraft.world.level.biome.Biomes.CHERRY_GROVE,
-                    SkyforgeClusterBiomeField.land(meadow, datum + 15, datum));
-            assertEquals(forest, SkyforgeClusterBiomeField.land(forest, datum + 30, datum));
-        }
+        var grove = net.minecraft.world.level.biome.Biomes.CHERRY_GROVE;
+        assertEquals(meadow, new SkyforgeClusterClimate.Site(0, 0, 0, 0).select(meadow, 14));
+        assertEquals(grove, new SkyforgeClusterClimate.Site(1, 0, 0, 0).select(meadow, 14));
+        assertEquals(grove, new SkyforgeClusterClimate.Site(0, 1, 0, 0).select(meadow, 14));
+        assertEquals(meadow, new SkyforgeClusterClimate.Site(0, 1, 1, 0).select(meadow, 14));
+        assertEquals(forest, new SkyforgeClusterClimate.Site(1, 1, 0, 1).select(forest, 30));
     }
 
     @Test

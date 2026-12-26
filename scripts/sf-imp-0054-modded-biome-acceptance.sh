@@ -142,6 +142,8 @@ verify_server_result() {
     grep -Eq '^member3InventoryLandBiomes=.*cherry_grove.*meadow' "$result"
     grep -Eq '^member3InventoryGroveRoots=[1-9][0-9]*$' "$result"
     grep -Fxq 'member3InventoryMeadowRoots=0' "$result"
+    # Compare to neutral temperature and humidity at identical relief and distance.
+    test "$(grep -Ec '^member[2-4]InventoryClimateChanges=[1-9][0-9]*$' "$result")" -eq 3
     grep -Eq '^member2InventoryLandBiomes=.*birch_forest.*flower_forest' "$result"
     grep -Eq '^member4InventoryLandBiomes=.*birch_forest.*meadow.*taiga' "$result"
     for member in member2 member4; do
