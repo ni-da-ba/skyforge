@@ -113,12 +113,16 @@ verify_server_result() {
     else
       grep -Eq '^member6WaterDigest=[0-9]+$' "$result"
       if grep -Fxq 'member6WaterDigest=377838760886989127' "$result"; then return 1; fi
+      grep -Fxq 'member7InventoryMeadowBirch=1' "$result"
     fi
     test "$(grep -Ec '^member[0-7]DeepDirtFaces=0$' "$result")" -eq 8
     test "$(grep -Ec '^member[0-7]BedFallingFaces=[0-9]+$' "$result")" -eq 8
     grep -Eq '^member[0-7]BedFallingFaces=[1-9][0-9]*$' "$result"
     if [[ "$result" == "$server_result" ]]; then
       test "$(grep -Ec '^member[0-7]ShellRim=[1-9][0-9]*$' "$result")" -eq 8
+      for field in MissingBottom DisjointEdges; do
+        test "$(grep -Ec "^member[0-7]Shell${field}=0$" "$result")" -eq 8
+      done
       test "$(grep -Ec '^member[5-7](Before|After)HeapBytes=[1-9][0-9]*$' "$result")" -eq 6
       grep -Eq '^perf\.terrain\.providerSnapshot\.skippedSkyReads\.total=[1-9][0-9]*$' "$result"
     fi

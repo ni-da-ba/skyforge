@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+The alternate eastern layout found a birch root in a meadow at (4608, 295, 393). The meadow selector includes super_birch_bees. Count this separately only when the active biome offers that configured choice. Preserve the required birch forest root evidence and zero unexplained roots. Both initial shell surveys had zero missing bottom blocks and zero disjoint adjacent column envelopes.
+
 After #1623 — compare the hub against an eastern catalog derived from ROOT_SEED + 1 on the same provider. Check written perimeter and bottom envelopes before live travel. Record quiescent cache sizes and JVM heap use around staged arrivals. Heap samples include transient allocations. Only skip provably empty sections in detached provider scans. The accepted hub retains its seed-specific hashes.
 
 After #1622 — independent hub runs varied on members 3 and 6. Vanilla BeehiveDecorator shuffles nest candidates using global randomness during seeded cherry placement. Scope deterministic ordering to active hub vegetation. Compare fresh log and nest positions, roots, climate samples, stored biomes and cave-facing geology across independent processes before attributing the variation to this source.
