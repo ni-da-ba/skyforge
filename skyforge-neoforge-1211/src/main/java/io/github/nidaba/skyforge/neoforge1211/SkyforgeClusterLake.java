@@ -94,7 +94,7 @@ final class SkyforgeClusterLake extends SavedData {
             }
             if (!mask.isEmpty()) SkyforgeClusterLakeBed.finish(level, mask, choice.y(), survey, label, landscape, land);
             members.put(label, Set.copyOf(mask));
-            if (SkyforgeClusterSummits.hub()) hubCaves.begin(label, volume);
+            if (SkyforgeClusterSummits.hub()) hubCaves.begin(label, volume, land);
             setDirty();
         } catch (RuntimeException failure) {
             memberWater.removeAll(mask);

@@ -7,6 +7,8 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -52,8 +54,8 @@ final class SkyforgeClusterHubCaves {
 
     // No tickets or retained level/chunk references. A missing fresh sample
     // on reopen never authorizes excavation in an existing save.
-    void begin(String label, SkyIslandWorldVolume volume) {
-        searches.put(label, new Search(volume));
+    void begin(String label, SkyIslandWorldVolume volume, ResourceKey<Biome> land) {
+        searches.put(label, new Search(volume, land));
     }
 
     boolean ready(ServerLevel level, SkyforgeClusterLake lake, String label, Set<Long> keys) {
@@ -92,6 +94,7 @@ final class SkyforgeClusterHubCaves {
 
     private static final class Search {
         private final SkyIslandWorldVolume volume;
+        private final ResourceKey<Biome> land;
         private Set<Long> footprint;
         private long[] chunks;
         private final int water;
@@ -106,7 +109,8 @@ final class SkyforgeClusterHubCaves {
         private int column;
         private int waits;
 
-        Search(SkyIslandWorldVolume volume) {
+        Search(SkyIslandWorldVolume volume, ResourceKey<Biome> land) {
+            this.land = land;
             this.volume = volume;
             int ordinal = volume.id().groupOrdinal();
             water = SkyforgeClusterSummits.water(ordinal);
@@ -289,6 +293,16 @@ final class SkyforgeClusterHubCaves {
                 var cave = new HashSet<>(best);
                 cave.addAll(pool.head);
                 var lush = SkyforgeClusterBiomeField.compile(cave, pool.water, water);
+                var formations = SkyforgeRuntimePerformanceMetrics.measure("cluster.interiorRecipes", () ->
+                        new SkyforgeClusterInteriorRecipes(level, best, land).plan(water, "member" + volume.id().groupOrdinal()));
+                for (var entry : formations.entrySet()) {
+                    var p = entry.getKey();
+                    if (!best.contains(p) || !level.getBlockState(p).isAir()
+                            || !level.setBlock(p, entry.getValue(), FLAGS))
+                        throw new IllegalStateException("Invalid interior formation at " + p);
+                    decorated.add(p);
+                }
+                cave.removeAll(decorated);
                 var plants = SkyforgeClusterCaveHabitat.plan(level, water, cave, "member" + volume.id().groupOrdinal());
                 for (var entry : plants.entrySet()) {
                     var p = entry.getKey();
@@ -427,6 +441,8 @@ final class SkyforgeClusterHubCaves {
         }
         checked.removeAll(cells);
         int lichen = 0, tips = 0, flowers = 0, hash = 1, vines = 0, ground = 0;
+        int pillars = 0, rising = 0;
+        var obstacles = new HashSet<BlockPos>();
         var moss = checked.stream().filter(p -> level.getBlockState(p).is(Blocks.MOSS_BLOCK)).toList();
         var witnesses = new HashMap<String, String>();
         for (var p : decor.stream().sorted().toList()) {
@@ -435,7 +451,14 @@ final class SkyforgeClusterHubCaves {
             hash = 31 * hash + state.toString().hashCode();
             String type;
             if (state.is(Blocks.GLOW_LICHEN)) { lichen++; type = "Lichen"; }
-            else if (state.is(Blocks.POINTED_DRIPSTONE)) { tips++; type = "Dripstone"; }
+            else if (state.is(Blocks.DRIPSTONE_BLOCK)) { pillars++; type = "Pillar"; obstacles.add(p); }
+            else if (state.is(Blocks.POINTED_DRIPSTONE)) {
+                tips++;
+                obstacles.add(p);
+                if (state.getValue(net.minecraft.world.level.block.PointedDripstoneBlock.TIP_DIRECTION)
+                        == net.minecraft.core.Direction.UP) { rising++; type = "Rising"; }
+                else type = "Dripstone";
+            }
             else if (state.is(Blocks.SPORE_BLOSSOM)) { flowers++; type = "Blossom"; }
             else if (state.is(Blocks.CAVE_VINES) || state.is(Blocks.CAVE_VINES_PLANT)) {
                 vines++; type = "Vines";
@@ -445,6 +468,12 @@ final class SkyforgeClusterHubCaves {
         SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "DecorLichen", lichen, label + "DecorDripstone",
                 tips, label + "DecorBlossom", flowers, label + "DecorHash", hash));
         if (!witnesses.isEmpty()) SkyforgeAutomatedAcceptanceHarness.record(witnesses);
+        var clear = new HashSet<>(air);
+        clear.removeAll(obstacles);
+        var walk = SkyforgeClusterCaveRoute.best(clear, obstacles);
+        int steps = walk.start() == null ? 0 : SkyforgeClusterCaveRoute.distance(air, obstacles, walk.start(), walk.end());
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "DecorPillars", pillars,
+                label + "DecorRising", rising, label + "DecorWalk", steps));
         SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "DecorMoss", moss.size(),
                 label + "DecorMossHash", java.util.Arrays.hashCode(moss.stream().mapToLong(BlockPos::asLong).sorted().toArray()),
                 label + "DecorVines", vines, label + "DecorGround", ground));
@@ -466,9 +495,9 @@ final class SkyforgeClusterHubCaves {
         var entry = SkyforgeClusterDaylight.find(air, exposed);
         if (label.equals("member1")) {
             var mouth = new BlockPos(-410, 276, 108);
-            int steps = SkyforgeClusterCaveRoute.distance(air, mouth, new BlockPos(-412, 285, 114));
-            if (!exposed.contains(mouth) || steps < 1) throw new IllegalStateException("Lost reviewed entrance");
-            SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "ReviewedWalk", steps));
+            int reviewed = SkyforgeClusterCaveRoute.distance(air, obstacles, mouth, new BlockPos(-412, 285, 114));
+            if (!exposed.contains(mouth) || reviewed < 1) throw new IllegalStateException("Lost reviewed entrance");
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "ReviewedWalk", reviewed));
         }
         if (entry != null) SkyforgeAutomatedAcceptanceHarness.record(Map.of(
                 prefix + "Mouth", entry.mouth().toShortString(),

@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+SF-IMP-1526 after #1612 — discover local modifications and underground decoration from the resolved biome registry by feature type. Run dry large formations and clusters in passage air only. Select lush vegetation patches through the same ordered registry reader. Check connected supports, actual route clearance and reviewed entrance. Exclude fluid writes and shell replacement. Other feature types require compatible adapters.
+
 SF-IMP-1526 after #1611 — use the zoom-selected biome's registered seagrass placement and check both origin and displaced plant positions. Keep unsafe feature types out of the water buffer. Check bed materials separately from vegetation and retain water and geological gates. Feeder streams retain their existing path.
 
 SF-IMP-1526 after #1610 — map retained surface water through Minecraft's seeded biome zoom before compiling caves. Reserve the selected owner cells for the island land default or an admitted river core. Check all retained water positions on both boots. This excludes feeders, cascades and underground pools.

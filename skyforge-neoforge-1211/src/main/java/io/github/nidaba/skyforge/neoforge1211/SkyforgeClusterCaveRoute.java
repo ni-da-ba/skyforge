@@ -51,9 +51,13 @@ record SkyforgeClusterCaveRoute(BlockPos start, BlockPos end, int span, int floo
     }
 
     static SkyforgeClusterCaveRoute best(Set<BlockPos> air) {
+        return best(air, Set.of());
+    }
+
+    static SkyforgeClusterCaveRoute best(Set<BlockPos> air, Set<BlockPos> obstacles) {
         var feet = new HashSet<BlockPos>();
         for (var p : air) {
-            if (!air.contains(p.below()) && air.contains(p.above())) feet.add(p);
+            if (!air.contains(p.below()) && !obstacles.contains(p.below()) && air.contains(p.above())) feet.add(p);
         }
         var best = EMPTY;
         var queue = new ArrayDeque<BlockPos>();

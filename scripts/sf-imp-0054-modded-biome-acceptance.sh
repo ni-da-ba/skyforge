@@ -122,6 +122,11 @@ verify_server_result() {
     grep -Eq '^member0DecorMoss=[1-9][0-9]+$' "$result"
     grep -Eq '^member0DecorGround=[1-9][0-9]*$' "$result"
     grep -Eq '^member0DecorVines=[1-9][0-9]*$' "$result"
+    for kind in Pillars Rising; do
+      grep -Eq "^member[1-4]Decor${kind}=[1-9][0-9]*$" "$result"
+      grep -Fxq "member0Decor${kind}=0" "$result"
+    done
+    awk -F= '/^member[0-4]DecorWalk=/ && $2 >= 50 {n++} END {exit n < 5}' "$result"
     # Sparse biome traversal must preserve the original full scan's plant and moss layouts.
     grep -Fxq 'member0DecorHash=-1896732486' "$result"
     grep -Fxq 'member0DecorMossHash=-386414927' "$result"

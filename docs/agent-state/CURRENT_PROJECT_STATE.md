@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+After #1612 aquatic plants, evaluate biome-owned underground formations alongside the lush, water and geology regressions. Keep unsupported features deferred. Multiple terrestrial subregions remain open.
+
 #1611 removed 5,710 foreign biome readings in 107,721 retained water cells. Next exercise biome-owned population in water using registered seagrass placements. General feature coverage and multi-biome land fields remain open.
 
 Owner direction after #1609 — derive content from each resolved biome's final registry settings across land, water and caves. Dripstone is a coverage case. Inventory the five-island fixture before expanding feature execution. Preserve the reviewed geology and water gates.

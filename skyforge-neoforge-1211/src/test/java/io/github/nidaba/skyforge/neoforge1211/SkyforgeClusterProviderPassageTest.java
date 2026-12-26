@@ -10,6 +10,22 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterProviderPassageTest {
     @Test
+    void isolatedFormationIsDiscardedButConnectedCrossChunkRockIsKept() {
+        var base = new BlockPos(15, 40, -1);
+        var free = base.above(6);
+        var solids = java.util.Set.of(base, base.east(), free, free.north());
+        assertEquals(java.util.Set.of(free, free.north()),
+                SkyforgeClusterInteriorRecipes.unsupported(solids, base.below()::equals));
+    }
+
+    @Test
+    void tipDoesNotBecomeAWalkableFloor() {
+        var tip = new BlockPos(0, 4, 0);
+        assertEquals(SkyforgeClusterCaveRoute.EMPTY, SkyforgeClusterCaveRoute.best(
+                java.util.Set.of(tip.above(), tip.above(2)), java.util.Set.of(tip)));
+    }
+
+    @Test
     void geologyUpdatesGroupByActualDestinationAndDeduplicateMutablePositions() {
         var sections = new java.util.HashMap<net.minecraft.core.SectionPos, it.unimi.dsi.fastutil.shorts.ShortOpenHashSet>();
         var cursor = new BlockPos.MutableBlockPos(-1, -1, -1);
