@@ -103,6 +103,11 @@ verify_server_result() {
   grep -Fq 'selectedUpperBiome=biomesoplenty\:rocky_shrubland' "$result"
   if [[ "$ORG_GRADLE_PROJECT_sfNaturalCluster" == true ]]; then
     grep -Eq '^hubDrySpawn=' "$result"
+    grep -Fxq 'member6PassageHash=1066002857' "$result"
+    grep -Fxq 'member6VolumeHash=7807652546517878820' "$result"
+    grep -Fxq 'member6VolumeRockHash=2357237279159924396' "$result"
+    grep -Fxq 'member6WaterDigest=377838760886989127' "$result"
+    test "$(grep -Ec '^member[0-7]DeepDirtFaces=0$' "$result")" -eq 8
     for member in member5 member6 member7; do
       grep -Fxq "${member}ArrivalCold=true" "$result"
       grep -Eq "^${member}ArrivalTickets=[1-9][0-9]+$" "$result"

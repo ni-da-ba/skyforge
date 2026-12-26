@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1619 passed staged cold arrivals. Owner reported improvement, slow loading and exposed dirt in the eastern meadow cave. Measure buried mantle exposure and repeated terrain work without moving the reviewed passage or water.
+
 #1618 passed eight-island generation and reopen. Next exercise seed-derived eastern placement with staged development tickets on both boots. The finite proof retains loaded islands and does not establish player travel performance.
 
 #1617 climate trial passed on the origin cluster. Exercise two separated clusters in the same development world. Keep the five original members and add three matched eastern members for climate comparison. Live streaming and province-scale selection remain open.

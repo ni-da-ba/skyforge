@@ -1,5 +1,7 @@
 # SF-IMP-1526 Alpha Cluster Review
 
+Eastern meadow cave — inspect the existing mouth near 3685 231 209 and follow it inward. Shallow soil near daylight is intentional. Look for continuous buried soil bands below the surface.
+
 For the independently planned east use /tp @s 4480 280 -64 for birch hills, /tp @s 3648 280 176 for meadow and /tp @s 4128 315 -496 for taiga. Allow the terrain and vegetation pass to finish after each jump.
 
 Regional pair — use -PsfRegionalPair=true with the alpha cluster review client. Create a fresh Skyforge Development world with seed 592850352 and commands. The previous fixed-offset saves are incompatible. Compare western birch, meadow and taiga centers at (224, -352), (-48, 464), (432, 240) with member5–7 CenterX and CenterZ from server evidence. The eastern plan has independent shapes and elevations but shares terrain source windows with the west. The staged ticket sweep runs only in the server test.
