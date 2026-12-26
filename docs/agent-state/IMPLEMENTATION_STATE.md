@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1623 — compare the hub against an eastern catalog derived from ROOT_SEED + 1 on the same provider. Check written perimeter and bottom envelopes before live travel. Record quiescent cache sizes and JVM heap use around staged arrivals. Heap samples include transient allocations. Only skip provably empty sections in detached provider scans. The accepted hub retains its seed-specific hashes.
+
 After #1622 — independent hub runs varied on members 3 and 6. Vanilla BeehiveDecorator shuffles nest candidates using global randomness during seeded cherry placement. Scope deterministic ordering to active hub vegetation. Compare fresh log and nest positions, roots, climate samples, stored biomes and cave-facing geology across independent processes before attributing the variation to this source.
 
 After #1621 — compare exact column classification with direct scalar evaluation. Reuse only nodes independent of Y on the same thread and bit-identical X/Z. Retain per-height occupancy decisions. Measure terrain.realize.materialize and check all eight passage hashes. Audit falling sediment stacks on wet faces during hub acceptance only. Do not change placement without a failing specimen.

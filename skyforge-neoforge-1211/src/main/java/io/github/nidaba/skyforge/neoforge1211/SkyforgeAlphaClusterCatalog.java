@@ -48,8 +48,12 @@ final class SkyforgeAlphaClusterCatalog {
     }
 
     static SkyIslandWorldCatalog regionalPair(long seed) {
+        return regionalPair(seed, seed);
+    }
+
+    static SkyIslandWorldCatalog regionalPair(long seed, long easternSeed) {
         var west = naturalCluster(seed);
-        var region = easternRegion(seed);
+        var region = easternRegion(easternSeed);
         var east = naturalCluster(region.seed(), region.x(), region.z());
         var volumes = new java.util.ArrayList<>(west.volumes());
         // Reuse the three mixed profiles and provider windows with a new plan.

@@ -67,6 +67,17 @@ final class MinecraftNativeSurfaceSnapshot {
             PROVIDER_HEIGHT_CHUNKS = new ConcurrentHashMap<>();
     private static final AtomicBoolean TRIMMING_PROVIDER_HEIGHT_CHUNKS = new AtomicBoolean();
 
+    static void auditCaches(String stage) {
+        int surfaces = PROVIDER_SURFACE_CHUNKS.size();
+        int heights = PROVIDER_HEIGHT_CHUNKS.size();
+        var runtime = Runtime.getRuntime();
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of(stage + "SurfaceTiles", surfaces,
+                stage + "HeightTiles", heights, stage + "HeapBytes", runtime.totalMemory() - runtime.freeMemory(),
+                stage + "HeapLimit", runtime.maxMemory()));
+        if (surfaces > MAX_CACHED_PROVIDER_SURFACE_CHUNKS || heights > MAX_CACHED_PROVIDER_HEIGHT_CHUNKS)
+            throw new IllegalStateException("Provider cache over budget at " + stage);
+    }
+
     private final ChunkPos chunkPos;
     private final int baselineY;
     private final int[] worldYs;
@@ -592,7 +603,7 @@ final class MinecraftNativeSurfaceSnapshot {
             sample = SkyforgeClusterProviderCaveSurvey.capture(providerChunk, generator);
         }
         var tile = Boolean.getBoolean(SkyforgeNeoForge1211DevRuntime.ALPHA_CLUSTER_REVIEW_PROPERTY)
-                ? captureProviderSurfaceHeights(providerChunk) : new int[SAMPLE_COUNT];
+                ? captureProviderSurfaceHeights(providerChunk, scanCeiling(providerChunk)) : new int[SAMPLE_COUNT];
         stageStart = SkyforgeRuntimePerformanceMetrics.start();
         if (remote) {
             // Surface rules revisit the same quart many times. Keep the exact
@@ -614,7 +625,7 @@ final class MinecraftNativeSurfaceSnapshot {
         stageStart = SkyforgeRuntimePerformanceMetrics.start();
         MinecraftNativeSurfaceSnapshot captured = capture(
                 providerChunk,
-                providerTerrainDatumY(generator, level, randomState));
+                providerTerrainDatumY(generator, level, randomState), scanCeiling(providerChunk));
         captured.caveSample = sample;
         if (SkyforgeClusterSummits.hub())
             captured.geology = SkyforgeClusterGeology.capture(providerChunk, generator.getMinY(), generator.getGenDepth());
@@ -698,17 +709,28 @@ final class MinecraftNativeSurfaceSnapshot {
                 .join();
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.fillFromNoise", stageStart);
         stageStart = SkyforgeRuntimePerformanceMetrics.start();
-        int[] heights = captureProviderSurfaceHeights(providerChunk);
+        int[] heights = captureProviderSurfaceHeights(providerChunk, scanCeiling(providerChunk));
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.captureHeightTile", stageStart);
         return heights;
     }
 
-    private static int[] captureProviderSurfaceHeights(ChunkAccess chunk) {
+    // Detached chunks have no completed heightmap. Only skip sections marked entirely air,
+    // recomputing the ceiling after surface rules have run.
+    private static int scanCeiling(ProtoChunk chunk) {
+        int index = chunk.getSections().length - 1;
+        while (index >= 0 && chunk.getSection(index).hasOnlyAir()) index--;
+        int ceiling = index < 0 ? chunk.getMinBuildHeight() - 1
+                : chunk.getSectionYFromSectionIndex(index) * 16 + 15;
+        SkyforgeRuntimePerformanceMetrics.recordSample("terrain.providerSnapshot.skippedSkyReads",
+                (long) (chunk.getMaxBuildHeight() - 1 - ceiling) * SAMPLE_COUNT);
+        return ceiling;
+    }
+
+    private static int[] captureProviderSurfaceHeights(ChunkAccess chunk, int maximumY) {
         boolean includeWater = Boolean.getBoolean(SkyforgeNeoForge1211DevRuntime.ALPHA_CLUSTER_REVIEW_PROPERTY);
         int[] heights = new int[includeWater ? SAMPLE_COUNT * 2 : SAMPLE_COUNT];
         Arrays.fill(heights, Integer.MIN_VALUE);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        int maximumY = chunk.getMinBuildHeight() + chunk.getHeight() - 1;
         for (int localZ = 0; localZ < CHUNK_WIDTH; localZ++) {
             int worldZ = chunk.getPos().getMinBlockZ() + localZ;
             for (int localX = 0; localX < CHUNK_WIDTH; localX++) {
@@ -819,6 +841,10 @@ final class MinecraftNativeSurfaceSnapshot {
     }
 
     static MinecraftNativeSurfaceSnapshot capture(ChunkAccess chunk, int baselineY) {
+        return capture(chunk, baselineY, chunk.getMaxBuildHeight() - 1);
+    }
+
+    private static MinecraftNativeSurfaceSnapshot capture(ChunkAccess chunk, int baselineY, int maximumY) {
         Objects.requireNonNull(chunk, "chunk");
         var depths = new int[SAMPLE_COUNT];
         int[] worldYs = new int[SAMPLE_COUNT];
@@ -826,8 +852,6 @@ final class MinecraftNativeSurfaceSnapshot {
         ResourceLocation[] blockKeys = new ResourceLocation[SAMPLE_COUNT];
         ResourceLocation[][] surfaceStrata = emptySurfaceStrata();
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        int maximumY = chunk.getMinBuildHeight() + chunk.getHeight() - 1;
-
         for (int localZ = 0; localZ < CHUNK_WIDTH; localZ++) {
             int worldZ = chunk.getPos().getMinBlockZ() + localZ;
             for (int localX = 0; localX < CHUNK_WIDTH; localX++) {

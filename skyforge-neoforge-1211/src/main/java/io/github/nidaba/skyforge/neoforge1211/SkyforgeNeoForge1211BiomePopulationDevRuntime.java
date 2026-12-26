@@ -552,6 +552,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 arrival = footprint.stream().sorted(java.util.Comparator.comparingInt((Long k) -> ChunkPos.getX(k))
                         .thenComparingInt(k -> ChunkPos.getZ(k))).toList();
                 startTick = level.getGameTime();
+                if (!reopen) MinecraftNativeSurfaceSnapshot.auditCaches(label + "Before");
             }
             int end = Math.min(requested + 8, arrival.size());
             while (requested < end)
@@ -561,6 +562,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 if (source.getChunkNow(ChunkPos.getX(k), ChunkPos.getZ(k)) == null) return false;
             SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "ArrivalCold", true,
                     label + "ArrivalTickets", requested, label + "ArrivalTicks", level.getGameTime() - startTick));
+            if (!reopen) MinecraftNativeSurfaceSnapshot.auditCaches(label + "After");
             return arrived = true;
         }
 

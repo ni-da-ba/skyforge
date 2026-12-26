@@ -159,6 +159,8 @@ final class SkyforgeClusterGeology {
         String witness = "none";
         var offsets = new HashSet<Long>();
         var exposure = new SkyforgeClusterExposure(level, label);
+        if (!reopen && SkyforgeAutomatedAcceptanceHarness.serverMode())
+            SkyforgeClusterShell.audit(level, label, keys);
         for (long key : keys.stream().sorted().toList()) {
             var pos = new ChunkPos(key);
             var chunk = java.util.Objects.requireNonNull(level.getChunkSource().getChunkNow(pos.x, pos.z));

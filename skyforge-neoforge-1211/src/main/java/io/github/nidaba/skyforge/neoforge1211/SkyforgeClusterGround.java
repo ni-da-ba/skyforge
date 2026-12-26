@@ -153,6 +153,22 @@ final class SkyforgeClusterGround {
         return tops[2 + 4 * (index & 3) + 16 * (2 + 4 * (index >> 2))];
     }
 
+    // Acceptance only. Preserve the exact written support, including gaps between runs.
+    void shellColumns(java.util.Map<Long, SkyforgeClusterShell.Column> columns) {
+        int[] low = new int[256];
+        java.util.Arrays.fill(low, Integer.MAX_VALUE);
+        for (int i = solids.nextSetBit(0); i >= 0; i = solids.nextSetBit(i + 1)) {
+            int column = i & 255;
+            if (low[column] == Integer.MAX_VALUE) low[column] = minimumY + (i >> 8);
+        }
+        for (int i = 0; i < 256; i++) {
+            if (low[i] == Integer.MAX_VALUE) continue;
+            long key = BlockPos.asLong(chunk.getMinBlockX() + (i & 15), 0, chunk.getMinBlockZ() + (i >> 4));
+            if (columns.put(key, new SkyforgeClusterShell.Column(low[i], tops[i])) != null)
+                throw new IllegalStateException("Duplicate shell column " + BlockPos.of(key));
+        }
+    }
+
     boolean contains(SkyIslandWorldVolumeId expected, int x, int z) {
         return owner.equals(expected) && (x >> 4) == chunk.x && (z >> 4) == chunk.z;
     }
