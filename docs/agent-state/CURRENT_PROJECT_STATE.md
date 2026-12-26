@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1614 owner saw the meadow transition but reported widespread dripstone labels at the surface. Raw quart checks alone missed this. Verify zoomed block reads through eight blocks above dry terrain and preserve underground coverage before extending the palette.
+
 Owner judged #1613 underground formations improved. Next check whether the meadow island supports distinct terrestrial regions with matching native vegetation while retaining water, cave and mineral coverage. The trial uses a local elevation rule and one surface recipe per origin chunk.
 
 After #1612 aquatic plants, evaluate biome-owned underground formations alongside the lush, water and geology regressions. Keep unsupported features deferred. Multiple terrestrial subregions remain open.

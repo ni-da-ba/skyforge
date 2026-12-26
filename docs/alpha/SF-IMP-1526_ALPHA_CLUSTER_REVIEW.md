@@ -1,5 +1,7 @@
 # SF-IMP-1526 Alpha Cluster Review
 
+Use a fresh natural cluster for the surface correction. Once trees have loaded, check F3 on foot and up to eight blocks above the meadow and grove, then in an underground chamber. The surface should stop reporting dripstone caves. Higher flight is outside this trial.
+
 Meadow uplands — start above member 3 at /tp @s -48 255 464. Follow the high ground down to the water and look for cherry trees giving way to open meadow. Check for square borders, misplaced trunks and an unchanged river. F3 uses zoomed biome reads and may differ near the boundary. Other members retain their original land palettes.
 
 Interior recipes — inspect DecorPillarAt and DecorRisingAt in spectator mode. Check floor and ceiling attachment, passage clearance and transitions to ordinary cave walls. Compare the forest lush patch and inspect river coverage. The first dry adapters preserve existing rock and water.

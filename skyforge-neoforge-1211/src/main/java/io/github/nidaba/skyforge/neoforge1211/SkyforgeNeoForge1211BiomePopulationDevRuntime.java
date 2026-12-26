@@ -114,6 +114,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     private static final Set<Long> reviewCatchup = new LinkedHashSet<>();
     private static final int REVIEW_CHUNKS_PER_TICK = 2;
     private static final Set<ReviewPresentationKey> presentedReviewBiomeChunks = new HashSet<>();
+    private static final Set<Integer> finishedSurfaceFields = new HashSet<>();
     private static final Set<Long> islandBiomeFieldCandidateProofChunks = new HashSet<>();
     private static final Set<Long> forestProofChunkKeys = new LinkedHashSet<>();
     private static final Set<Long> providerProofChunkKeys = new LinkedHashSet<>();
@@ -162,6 +163,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         reviewBiomeChunksPending.clear();
         reviewCatchup.clear();
         presentedReviewBiomeChunks.clear();
+        finishedSurfaceFields.clear();
         islandBiomeFieldCandidateProofChunks.clear();
         forestProofChunkKeys.clear();
         providerProofChunkKeys.clear();
@@ -604,19 +606,37 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         boolean done = satellites.stream().allMatch(s -> s.pending.isEmpty());
         if (SkyforgeClusterSummits.hub()) {
             var lake = SkyforgeClusterLake.data(level);
-            if (java.util.Collections.disjoint(reviewCatchup, forestProofChunkKeys))
-                done &= lake.finishInteriors(level, 0, forestProofChunkKeys);
-            if (java.util.Collections.disjoint(reviewCatchup, providerProofChunkKeys))
-                done &= lake.finishInteriors(level, 1, providerProofChunkKeys);
+            if (java.util.Collections.disjoint(reviewCatchup, forestProofChunkKeys)
+                    && java.util.Collections.disjoint(reviewBiomeChunksPending, forestProofChunkKeys))
+                done &= finishMember(level, lake, 0, forestProofChunkKeys, Biomes.FOREST);
+            if (java.util.Collections.disjoint(reviewCatchup, providerProofChunkKeys)
+                    && java.util.Collections.disjoint(reviewBiomeChunksPending, providerProofChunkKeys))
+                done &= finishMember(level, lake, 1, providerProofChunkKeys, UPPER_BIOME);
             for (var s : satellites) if (s.pending.isEmpty())
-                done &= lake.finishInteriors(level, s.volume.id().groupOrdinal(), s.keys);
+                done &= finishMember(level, lake, s.volume.id().groupOrdinal(), s.keys, s.biome);
         }
         return done;
+    }
+
+    private static boolean finishMember(ServerLevel level, SkyforgeClusterLake lake, int ordinal,
+            Set<Long> keys, ResourceKey<Biome> base) {
+        if (finishedSurfaceFields.contains(ordinal)) return true;
+        if (!lake.finishInteriors(level, ordinal, keys)) return false;
+        var owner = SkyforgeNeoForge1211DevRuntime.catalog().volumes().get(ordinal).id();
+        if (keys.stream().noneMatch(k -> presentedReviewBiomeChunks.contains(new ReviewPresentationKey(owner, k))))
+            return true;
+        if (!SkyforgeClusterSurfaceReads.publish(level, owner, keys, base)) return false;
+        finishedSurfaceFields.add(ordinal);
+        return true;
     }
 
     private static void verifySatellites(ServerLevel level) {
         if (SkyforgeClusterSummits.hub()) {
             boolean reopen = REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId());
+            SkyforgeClusterSurfaceReads.audit(level, 0, forestProofChunkKeys, Biomes.FOREST);
+            SkyforgeClusterSurfaceReads.audit(level, 1, providerProofChunkKeys, UPPER_BIOME);
+            for (var s : satellites)
+                SkyforgeClusterSurfaceReads.audit(level, s.volume.id().groupOrdinal(), s.keys, s.biome);
             SkyforgeClusterGeology.audit(level, "member0", forestProofChunkKeys, reopen);
             SkyforgeClusterGeology.audit(level, "member1", providerProofChunkKeys, reopen);
             for (var s : satellites) SkyforgeClusterGeology.audit(level, s.label, s.keys, reopen);

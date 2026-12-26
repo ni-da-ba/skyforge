@@ -10,6 +10,18 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterProviderPassageTest {
     @Test
+    void drySurfaceExcludesUndergroundAndUnrelatedPalettes() {
+        var meadow = net.minecraft.world.level.biome.Biomes.MEADOW;
+        var grove = net.minecraft.world.level.biome.Biomes.CHERRY_GROVE;
+        assertTrue(SkyforgeClusterSurfaceReads.allowed(meadow, grove));
+        assertTrue(SkyforgeClusterSurfaceReads.allowed(meadow, meadow));
+        org.junit.jupiter.api.Assertions.assertFalse(SkyforgeClusterSurfaceReads.allowed(
+                meadow, net.minecraft.world.level.biome.Biomes.DRIPSTONE_CAVES));
+        org.junit.jupiter.api.Assertions.assertFalse(SkyforgeClusterSurfaceReads.allowed(
+                net.minecraft.world.level.biome.Biomes.TAIGA, grove));
+    }
+
+    @Test
     void uplandBoundaryMovesWithIslandAndPreservesOtherPalettes() {
         var meadow = net.minecraft.world.level.biome.Biomes.MEADOW;
         var forest = net.minecraft.world.level.biome.Biomes.FOREST;
