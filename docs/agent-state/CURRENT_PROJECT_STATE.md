@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1626 passed saved-center distance loading and released finished satellite ground and vegetation records. Next measure fresh arrival on both eastern layouts before issuing destination harness tickets. A simulated server player does not cover connected clients or multiplayer.
+
 #1625 matched 345 and 337 eastern chunks across same-session departure and return on both boots. Next release finished satellite generation records on unload and exercise player distance propagation before restoring the full comparison footprint. Unvisited terrain streaming and connected player travel remain open.
 
 #1624 passed both eastern layouts with intact bottom support and adjacent envelopes. Begin same-session departure and return on both fresh and reopened dedicated servers. Release only harness-owned eastern tickets. Player travel, progressive decoration and runtime cache reclamation remain open.

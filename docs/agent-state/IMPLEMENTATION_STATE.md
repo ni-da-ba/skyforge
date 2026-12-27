@@ -1,5 +1,9 @@
 # Skyforge Implementation lane state
 
+The first two six-stop runs peaked at 17 and 19 resident chunks out of 183 with nonempty geology and unresolved surface water. Compare resident-only enclosed water columns against the complete landscape at the same datum. Defer writes until containment, persistence, and downstream dependencies are established.
+
+After #1626 — move a server distance source across six chunk centers on the unvisited eastern massif. Require new chunk events, partial residency and physical provider terrain at the center. Record elapsed ticks and wall time independently of the subsequent full-footprint survey. Preserve the complete generation, departure, return and restart checks. Water and dependent population currently await the full survey.
+
 After #1625 — collect generator-only evidence before departure. Drop owner-matched ground and completed surface phases on unload for finished regional satellites. Preserve unfinished neighbors, shared provider caches and persisted data. Require no reconstruction of those ground records on return. Exercise one simulated player via the distance manager before restoring test tickets. This does not model a client or a fresh player approach.
 
 After #1624 — require actual NeoForge unload and existing-chunk load events for all eastern proof chunks, plus absence of the ticket footprint before re-entry. Compare block states and quart biomes in the same process, then perform normal regional checks. No interactive tickets, forced saves or client simulation. This measures chunk lifecycle separately from retained application state.

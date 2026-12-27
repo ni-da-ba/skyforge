@@ -115,9 +115,20 @@ verify_server_result() {
     grep -Eq '^travelProximityTicks=[1-9][0-9]*$' "$result"
     if [[ "$result" == "$server_result" ]]; then
       grep -Fxq "travelReleasedGround=$restored" "$result"
+      grep -Fxq 'approachStops=6' "$result"
+      grep -Eq '^approachWaterResident=[1-9][0-9]*$' "$result"
+      grep -Fxq 'partialWaterSamples=4' "$result"
+      grep -Eq '^partialWaterConfirmed=[0-9]+$' "$result"
+      grep -Eq '^partialWaterTotal=[1-9][0-9]*$' "$result"
+      for field in Fresh CenterBlocks GeologySamples Ticks Millis; do
+        grep -Eq "^approach${field}=[1-9][0-9]*$" "$result"
+      done
+      awk -F= '/^approachPeak=/ {peak=$2} /^approachFootprint=/ {all=$2}
+               END {exit !(peak>0 && peak<all)}' "$result"
       grep -Eq '^travelReleasedPhases=[1-9][0-9]*$' "$result"
     else
       grep -Fxq 'travelReleasedGround=0' "$result"
+      if grep -q '^approachStops=' "$result"; then return 1; fi
       grep -Fxq 'travelReleasedPhases=0' "$result"
     fi
     if [[ "$SF_BIOME_FIXTURE" == hub ]]; then
