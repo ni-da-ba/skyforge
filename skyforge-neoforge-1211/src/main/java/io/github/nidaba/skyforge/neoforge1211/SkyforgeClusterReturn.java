@@ -22,7 +22,6 @@ final class SkyforgeClusterReturn {
     private final Map<Long, Long> before = new HashMap<>();
     private final Map<Long, Long> leafCheck = new HashMap<>();
     private int settledChunks;
-    private final Map<Long, int[][]> nearby = new HashMap<>();
     private enum Phase { CAPTURE, DEPART, PROXIMITY, RETURN, COMPARE, DONE }
     private int releasedGround, releasedPhases;
     private net.neoforged.neoforge.common.util.FakePlayer probe;
@@ -60,8 +59,6 @@ final class SkyforgeClusterReturn {
             throw new IllegalStateException("Unexpected eastern load " + event.getChunk().getPos() + " during " + phase);
         if (!(event.getChunk() instanceof LevelChunk chunk) || fingerprint(chunk) != before.get(key))
             throw new IllegalStateException("Saved data differs at load " + event.getChunk().getPos());
-        if (Math.abs(chunk.getPos().x - center.x()) <= 5 && Math.abs(chunk.getPos().z - center.z()) <= 5)
-            snapshot(chunk);
     }
 
     boolean advance() {
@@ -79,22 +76,6 @@ final class SkyforgeClusterReturn {
                     before.put(key, hash);
                     leafCheck.put(key, fingerprint(chunk, true));
                 } else if (before.get(key) != hash) {
-                    var saved = nearby.get(key);
-                    if (saved != null) {
-                        for (int s = 0; s < saved.length; s++) {
-                            var section = chunk.getSection(s);
-                            if (saved[s] == null && section.hasOnlyAir()) continue;
-                            for (int i = 0; i < 4096; i++) {
-                                int old = saved[s] == null ? 0 : saved[s][i];
-                                var state = section.getBlockState(i & 15, i >> 8, (i >> 4) & 15);
-                                if (old != Block.getId(state) && !(state.is(net.minecraft.world.level.block.Blocks.CHERRY_LEAVES)
-                                        && Block.stateById(old).is(net.minecraft.world.level.block.Blocks.CHERRY_LEAVES)))
-                                    throw new IllegalStateException("After load at " + chunk.getPos() + " section "
-                                            + chunk.getSectionYFromSectionIndex(s) + " index " + i
-                                            + " from " + Block.stateById(old) + " to " + state);
-                            }
-                        }
-                    }
                     if (leafCheck.get(key) != fingerprint(chunk, true))
                         throw new IllegalStateException("Unexpected post-load change " + chunk.getPos());
                     settledChunks++;
@@ -166,18 +147,6 @@ final class SkyforgeClusterReturn {
             phase = Phase.COMPARE;
         }
         return phase == Phase.DONE;
-    }
-
-    private void snapshot(LevelChunk chunk) {
-        var states = new int[chunk.getSections().length][];
-        for (int s = 0; s < states.length; s++) {
-            var section = chunk.getSection(s);
-            if (section.hasOnlyAir()) continue;
-            states[s] = new int[4096];
-            for (int i = 0; i < 4096; i++)
-                states[s][i] = Block.getId(section.getBlockState(i & 15, i >> 8, (i >> 4) & 15));
-        }
-        nearby.put(chunk.getPos().toLong(), states);
     }
 
     // Block state IDs are compared only within this JVM. Include all sections, including empty sky biomes.

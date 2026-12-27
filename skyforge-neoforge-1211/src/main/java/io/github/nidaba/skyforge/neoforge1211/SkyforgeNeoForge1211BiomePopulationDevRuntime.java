@@ -719,6 +719,30 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         if (keys.stream().noneMatch(k -> presentedReviewBiomeChunks.contains(new ReviewPresentationKey(owner, k))))
             return true;
         if (!SkyforgeClusterSurfaceReads.publish(level, owner, keys, base)) return false;
+        if (SkyforgeAlphaClusterCatalog.regionalPairEnabled()) {
+            int removed = 0;
+            for (long key : keys) {
+                var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(key)).orElse(null);
+                if (ground == null || !ground.belongsTo(owner)) continue;
+                for (long packed : ground.grassWrites) {
+                    var p = BlockPos.of(packed);
+                    var grass = net.minecraft.world.level.block.Blocks.TALL_GRASS;
+                    var state = level.getBlockState(p);
+                    if (!state.is(grass)) continue;
+                    var half = net.minecraft.world.level.block.state.properties.BlockStateProperties.DOUBLE_BLOCK_HALF;
+                    boolean upper = state.getValue(half)
+                            == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER;
+                    var other = level.getBlockState(upper ? p.below() : p.above());
+                    if (other.is(grass) && state.getValue(half) != other.getValue(half)
+                            && state.canSurvive(level, p)) continue;
+                    if (!level.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 18))
+                        throw new IllegalStateException("Failed to remove orphan grass at " + p);
+                    removed++;
+                }
+                ground.grassWrites.clear();
+            }
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of("member" + ordinal + "OrphanGrass", removed));
+        }
         finishedSurfaceFields.add(ordinal);
         return true;
     }
