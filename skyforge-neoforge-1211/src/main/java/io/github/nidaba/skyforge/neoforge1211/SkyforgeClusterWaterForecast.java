@@ -18,8 +18,14 @@ final class SkyforgeClusterWaterForecast {
     private final SkyIslandWorldVolumeId owner;
     private final NoiseBasedChunkGenerator provider;
     private final RandomState state;
-    private final SkyforgeClusterSummits.Selection selection;
-    private final Edge edge;
+    private final ChunkPos offset;
+    private final java.util.function.Supplier<Edge> footprint;
+    private final SkyforgeNeoForge1211ChunkAdapter adapter;
+    private final MinecraftNativeSurfaceSnapshot.SourceInputs inputs;
+    private final java.util.concurrent.CompletableFuture<Void> finished = new java.util.concurrent.CompletableFuture<>();
+    private volatile boolean cancelled;
+    private int checks;
+    private long maxServerNanos;
     private final java.util.Iterator<Long> remaining;
     private final Map<Long, MinecraftNativeSurfaceSnapshot> prepared = new java.util.concurrent.ConcurrentHashMap<>();
     private final long start = System.nanoTime();
@@ -33,18 +39,23 @@ final class SkyforgeClusterWaterForecast {
         var generator = (SkyforgeNoiseBasedChunkGenerator) level.getChunkSource().getGenerator();
         provider = generator.terrainProviderGenerator();
         state = generator.terrainProviderRandomState(level.getSeed(), level.registryAccess());
-        selection = SkyforgeClusterSummits.existingSelection(state);
-        edge = SkyforgeNeoForge1211SurfaceStage.waterEdge(owner, new ChunkPos(keys.iterator().next()));
+        offset = SkyforgeClusterSummits.existingSelection(state).source(new ChunkPos(0, 0), ordinal);
+        adapter = SkyforgeNeoForge1211SurfaceStage.forecastAdapter();
+        footprint = SkyforgeNeoForge1211SurfaceStage.waterEdge(owner, new ChunkPos(keys.iterator().next()));
+        inputs = MinecraftNativeSurfaceSnapshot.SourceInputs.capture(level, level.structureManager());
         remaining = Set.copyOf(keys).iterator();
     }
 
-    // Deliberately bypass the western surface cache. One complete detached
-    // source per step measures the cost of indivisible work on the server.
-    boolean advance(ServerLevel level) {
-        long step = steps++ == 0 ? start : System.nanoTime();
+    void cancel() { cancelled = true; }
+
+    private void prepare() {
+        var edge = footprint.get();
         while (remaining.hasNext()) {
+            if (cancelled) return;
+            long step = System.nanoTime();
+            steps++;
             var chunk = new ChunkPos(remaining.next());
-            var source = selection.source(chunk, owner.groupOrdinal());
+            var source = new ChunkPos(chunk.x + offset.x, chunk.z + offset.z);
             MinecraftNativeSurfaceSnapshot tile = null;
             for (int i = 0; i < 256; i++) {
                 int x = chunk.getMinBlockX() + (i & 15);
@@ -55,7 +66,7 @@ final class SkyforgeClusterWaterForecast {
                 if (distance <= 12) continue;
                 if (tile == null) {
                     long before = System.nanoTime();
-                    tile = MinecraftNativeSurfaceSnapshot.forecastSurface(level, provider, state, source);
+                    tile = MinecraftNativeSurfaceSnapshot.forecastSurface(inputs, provider, state, source);
                     generationNanos += System.nanoTime() - before;
                     if (prepared.putIfAbsent(source.toLong(), tile) != null)
                         throw new IllegalStateException("Duplicate prepared tile " + source);
@@ -72,15 +83,37 @@ final class SkyforgeClusterWaterForecast {
                 if (depth <= 0) continue;
                 rawWet++;
                 int translated = bed + datum - (provider.getSeaLevel() - 1);
-                var range = SkyforgeNeoForge1211SurfaceStage.integerSolidRange(owner, x, z).orElseThrow();
+                var range = adapter.integerSolidRange(owner, x, z).orElseThrow();
                 int floor = projectedBed(datum, translated, depth, distance, range.minimumY());
                 if (floor < datum) floors.put(BlockPos.asLong(x, 0, z), floor);
             }
-            if (tile != null) break;
+            maxStepNanos = Math.max(maxStepNanos, System.nanoTime() - step);
         }
-        maxStepNanos = Math.max(maxStepNanos, System.nanoTime() - step);
-        if (remaining.hasNext()) return false;
         if (floors.isEmpty()) throw new IllegalStateException("Empty pre-arrival water forecast");
+    }
+
+    // One worker per staged massif. Never wait for provider futures on the tick thread.
+    boolean advance() {
+        long before = System.nanoTime();
+        if (++checks == 1) {
+            Thread.ofVirtual().name("skyforge-water-forecast").start(() -> {
+                try {
+                    prepare();
+                    finished.complete(null);
+                } catch (Throwable failure) {
+                    finished.completeExceptionally(failure);
+                }
+            });
+            maxServerNanos = System.nanoTime() - start;
+            return false;
+        }
+        boolean ready = finished.isDone();
+        maxServerNanos = Math.max(maxServerNanos, System.nanoTime() - before);
+        if (!ready) return false;
+        finished.join();
+        if (cancelled) throw new IllegalStateException("Cancelled forecast cannot be published");
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of("forecastServerChecks", checks,
+                "forecastMaxServerUs", maxServerNanos / 1000));
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("forecastSteps", steps, "forecastSampled", sampled,
                 "forecastMaxStepUs", maxStepNanos / 1000,
                 "forecastGenerated", generated, "forecastGenerationUs", generationNanos / 1000,

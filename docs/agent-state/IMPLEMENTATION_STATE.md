@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1630 — run one detached forecast worker per staged massif. Capture provider inputs and geometry references on the server, check completion without waiting and publish only complete results. Cancel between tiles on reset. Compare timings with the synchronous 12.4 s runs and verify all water beds, tile reuse and restart. First approach still waits for readiness. No concurrent player load or sustained tick budget claim.
+
 After #1629 — bypass both provider tile caches for the eastern massif interior. Prepare one complete source tile per advance including cave and geology samples. Publish only after completion, consume once by owner, provider, random state and source coordinates, and require no leftovers. Measure maximum step and wall time. Site selection and auxiliary caches remain warm. Acceptance only, no claim of live tick safety.
 
 Packed formation tiles at 3a242a4a4 missed 33 hub and 2 east beds despite complete east coverage. Use finished provider samples and build detached source chunks only for missing interior tiles. Keep the zero-error gate. This synchronous diagnostic does not establish a live tick budget.
