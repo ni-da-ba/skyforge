@@ -158,6 +158,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
 
     static synchronized void resetClusterWorld() {
         returnProof = null;
+        firstApproach = null;
         protectedTrunks.clear();
         satellites.clear();
         scannedProofChunks.clear();
@@ -516,9 +517,12 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
 
     private static final List<Satellite> satellites = new ArrayList<>();
     private static volatile SkyforgeClusterReturn returnProof;
+    private static volatile SkyforgeClusterApproach firstApproach;
 
     @SubscribeEvent
     static void observeReturn(net.neoforged.neoforge.event.level.ChunkEvent.Load event) {
+        var approach = firstApproach;
+        if (approach != null) approach.loaded(event);
         var proof = returnProof;
         if (proof != null) proof.loaded(event);
     }
@@ -604,6 +608,12 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                         .thenComparingInt(k -> ChunkPos.getZ(k))).toList();
                 startTick = level.getGameTime();
                 if (!reopen) MinecraftNativeSurfaceSnapshot.auditCaches(label + "Before");
+                if (!reopen && ordinal == 7)
+                    firstApproach = new SkyforgeClusterApproach(level, volume.id(), keys);
+            }
+            if (!reopen && ordinal == 7 && firstApproach != null) {
+                if (!firstApproach.advance()) return false;
+                firstApproach = null;
             }
             int end = Math.min(requested + 8, arrival.size());
             while (requested < end)
