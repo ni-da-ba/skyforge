@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+Direct provider column fallback cff9c5755 matched 95/95 missing beds on the hub run but took 103 seconds for 2819 samples. Remove that fallback. Use the existing compact density-stage height and depth tiles alone and require complete interior coverage and exact water floors on both layouts.
+
 Cache-only 7c373f2dd matched 2834/3019 and 4586/4586 beds with zero extras or wrong heights, leaving 3331 and 19 interior samples unknown. Probe missing source coordinates with raw provider noise columns before arrival and report their accuracy and cost separately. Noise omits surface rules and cannot establish containment.
 
 After #1628 — forecast eastern massif wet beds before the approach using the western provider cache and the destination footprint. Track unavailable interior samples separately from dry terrain. Compare floor heights and coordinates with physical selection and distinguish matching beds excluded by the survey. No new tickets, generation on cache miss, writes or cold-source guarantee. The approach still requires absent destination ground before movement.

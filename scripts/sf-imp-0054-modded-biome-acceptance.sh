@@ -121,8 +121,8 @@ verify_server_result() {
       grep -Eq '^partialWaterConfirmed=[0-9]+$' "$result"
       grep -Eq '^partialWaterTotal=[1-9][0-9]*$' "$result"
       grep -Eq '^forecastExact=[1-9][0-9]*$' "$result"
-      for field in Unknown Missed WrongFloor Extra MatchingBedExcluded Probes ProbeActual ProbeExact ProbeExtra; do
-        grep -Eq "^forecast${field}=[0-9]+$" "$result"
+      for field in Unknown Missed WrongFloor Extra MatchingBedExcluded; do
+        grep -Fxq "forecast${field}=0" "$result"
       done
       awk -F= '/^forecastColumns=/ {pred=$2} /^partialWaterTotal=/ {actual=$2}
                /^forecastExact=/ {hits=$2} /^forecastWrongFloor=/ {wrong=$2}

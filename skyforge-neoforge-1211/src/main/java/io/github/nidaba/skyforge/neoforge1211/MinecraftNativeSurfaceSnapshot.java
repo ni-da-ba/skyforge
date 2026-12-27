@@ -363,7 +363,7 @@ final class MinecraftNativeSurfaceSnapshot {
         return halo;
     }
 
-    static int firstSolidSurfaceY(NoiseColumn column, int minimumY, int maximumY) {
+    private static int firstSolidSurfaceY(NoiseColumn column, int minimumY, int maximumY) {
         for (int worldY = maximumY - 1; worldY >= minimumY; worldY--) {
             BlockState state = column.getBlock(worldY);
             if (!state.isAir() && state.getFluidState().isEmpty()) {
@@ -546,10 +546,12 @@ final class MinecraftNativeSurfaceSnapshot {
     }
 
     // Acceptance forecast only. A cache miss must never initiate provider generation.
-    static MinecraftNativeSurfaceSnapshot peekProviderSurface(NoiseBasedChunkGenerator generator,
+    static int[] peekFormation(NoiseBasedChunkGenerator generator,
             RandomState state, int minY, int maxY, ChunkPos source) {
-        return PROVIDER_SURFACE_CHUNKS.get(new ProviderSurfaceChunkKey(
+        int[] heights = PROVIDER_HEIGHT_CHUNKS.get(new ProviderSurfaceChunkKey(
                 generator, state, minY, maxY, source.x, source.z));
+        return heights == null || heights.length != SAMPLE_COUNT * 2 ? null
+                : Arrays.copyOfRange(heights, SAMPLE_COUNT, SAMPLE_COUNT * 2);
     }
 
     private static MinecraftNativeSurfaceSnapshot cachedProviderSurfaceChunk(
