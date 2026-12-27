@@ -582,6 +582,26 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         private int requested;
         private long startTick;
         private boolean arrived;
+        private final Set<SkyforgeClusterWaterSurvey.Fill> earlyWater = new HashSet<>();
+        private int partialSamples, nextThreshold = 1;
+
+        // Observe only complete resident components. Keep no live chunks between ticks.
+        private void samplePartialWater(ServerLevel level, boolean playerOnly) {
+            var audit = new SurfaceBiomeAudit(volume.id(), biome);
+            for (long key : keys) {
+                var chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key));
+                if (chunk != null) audit.collectGround(chunk);
+            }
+            int resident = audit.groundByChunk.size();
+            if (resident == 0 || resident >= keys.size()) return;
+            int y = SkyforgeClusterSummits.water(volume.id().groupOrdinal());
+            var choice = audit.water.landscape(y, audit, true);
+            earlyWater.addAll(choice.columns());
+            String stage = playerOnly ? "approachWater" : "partialWater" + nextThreshold;
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of(stage + "Resident", resident,
+                    stage + "Columns", choice.columns().size()));
+            partialSamples++;
+        }
 
         boolean staged() {
             return SkyforgeAutomatedAcceptanceHarness.serverMode() && SkyforgeAlphaClusterCatalog.regionalPairEnabled()
@@ -613,7 +633,17 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
             if (!reopen && ordinal == 7 && firstApproach != null) {
                 if (!firstApproach.advance()) return false;
+                samplePartialWater(level, true);
                 firstApproach = null;
+            }
+            if (!reopen && ordinal == 7 && nextThreshold <= 3) {
+                int loaded = 0;
+                for (long key : keys)
+                    if (source.getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key)) != null) loaded++;
+                if (loaded * 4 >= keys.size() * nextThreshold) {
+                    samplePartialWater(level, false);
+                    nextThreshold++;
+                }
             }
             int end = Math.min(requested + 8, arrival.size());
             while (requested < end)
@@ -657,6 +687,14 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 // Preserve the reviewed Spine component as the control.
                 var choice = audit.water.landscape(y, audit, SkyforgeClusterLandscape.expanded()
                         && !volume.id().groupIdentifier().equals("sf-imp-1526-spine"));
+                if (partialSamples > 0) {
+                    var complete = new HashSet<>(choice.columns());
+                    if (!complete.containsAll(earlyWater))
+                        throw new IllegalStateException("Partial water disagrees with complete survey for " + label);
+                    SkyforgeAutomatedAcceptanceHarness.record(Map.of("partialWaterSamples", partialSamples,
+                            "partialWaterConfirmed", earlyWater.size(), "partialWaterTotal", complete.size()));
+                    earlyWater.clear();
+                }
                 lake.installMember(level, volume, label, choice, audit.water, audit, biome);
                 return resolved = lake.passageReady(level, label, keys);
             }
