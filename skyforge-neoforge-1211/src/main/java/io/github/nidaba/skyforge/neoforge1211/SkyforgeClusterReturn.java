@@ -20,7 +20,11 @@ final class SkyforgeClusterReturn {
     private final Set<Long> unloaded = ConcurrentHashMap.newKeySet();
     private final Set<Long> loaded = ConcurrentHashMap.newKeySet();
     private final Map<Long, Long> before = new HashMap<>();
-    private enum Phase { CAPTURE, DEPART, RETURN, COMPARE, DONE }
+    private enum Phase { CAPTURE, DEPART, PROXIMITY, RETURN, COMPARE, DONE }
+    private int releasedGround, releasedPhases;
+    private net.neoforged.neoforge.common.util.FakePlayer probe;
+    private net.minecraft.core.SectionPos center;
+    private long proximityStart;
     private volatile Phase phase = Phase.CAPTURE;
     private int cursor;
     private long departure, arrival, returned;
@@ -39,11 +43,17 @@ final class SkyforgeClusterReturn {
         if (owned.contains(key)) unloaded.add(key);
     }
 
+    void released(long key, boolean ground, int phases) {
+        if (phase != Phase.DEPART || !owned.contains(key)) return;
+        if (ground) releasedGround++;
+        releasedPhases += phases;
+    }
+
     void loaded(ChunkEvent.Load event) {
         if (event.getLevel() != level || phase == Phase.CAPTURE || phase == Phase.DONE) return;
         long key = event.getChunk().getPos().toLong();
         if (!owned.contains(key)) return;
-        if (phase != Phase.RETURN || event.isNewChunk() || !loaded.add(key))
+        if ((phase != Phase.PROXIMITY && phase != Phase.RETURN) || event.isNewChunk() || !loaded.add(key))
             throw new IllegalStateException("Unexpected eastern load " + event.getChunk().getPos() + " during " + phase);
     }
 
@@ -55,6 +65,8 @@ final class SkyforgeClusterReturn {
                 long key = columns.get(cursor++);
                 var chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key));
                 if (chunk == null) throw new IllegalStateException("Missing return specimen " + new ChunkPos(key));
+                if (phase == Phase.COMPARE && SkyforgeNeoForge1211SurfaceStage.clusterGround(chunk.getPos()).isPresent())
+                    throw new IllegalStateException("Ground recreated on return " + chunk.getPos());
                 long hash = fingerprint(chunk);
                 if (phase == Phase.CAPTURE) before.put(key, hash);
                 else if (before.get(key) != hash)
@@ -66,7 +78,7 @@ final class SkyforgeClusterReturn {
                 phase = Phase.DONE;
                 SkyforgeAutomatedAcceptanceHarness.record(Map.of("travelTickets", tickets.size(),
                         "travelChunks", owned.size(), "travelUnloaded", unloaded.size(), "travelRestored", loaded.size(),
-                        "travelUnloadTicks", arrival - departure, "travelReturnTicks", returned - arrival,
+                        "travelUnloadTicks", proximityStart - departure, "travelReturnTicks", returned - arrival,
                         "travelMatched", before.size()));
                 return true;
             }
@@ -82,6 +94,33 @@ final class SkyforgeClusterReturn {
             for (long key : tickets)
                 if (level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key)) != null) return false;
             MinecraftNativeSurfaceSnapshot.auditCaches("travelAway");
+            for (long key : owned)
+                if (SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(key)).isPresent())
+                    throw new IllegalStateException("Retained departed terrain " + new ChunkPos(key));
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of("travelReleasedGround", releasedGround,
+                    "travelReleasedPhases", releasedPhases));
+            // Use Minecraft's player distance propagation alone before the wider comparison sweep.
+            var destination = new ChunkPos(SkyforgeClusterSummits.centerX(6) >> 4,
+                    SkyforgeClusterSummits.centerZ(6) >> 4);
+            if (!owned.contains(destination.toLong())) throw new IllegalStateException("Outside eastern footprint");
+            center = net.minecraft.core.SectionPos.of(destination, SkyforgeClusterSummits.water(6) >> 4);
+            probe = new net.neoforged.neoforge.common.util.FakePlayer(level, new com.mojang.authlib.GameProfile(
+                    java.util.UUID.fromString("eddf5f5d-1239-4507-886f-e5d2d23170da"), "SkyforgeTravel"));
+            probe.setPosRaw(center.minBlockX() + 8.5, center.minBlockY() + 1, center.minBlockZ() + 8.5);
+            phase = Phase.PROXIMITY;
+            proximityStart = now;
+            level.getChunkSource().chunkMap.getDistanceManager().addPlayer(center, probe);
+            return false;
+        }
+        if (phase == Phase.PROXIMITY) {
+            if (now - proximityStart > 600) throw new IllegalStateException("Player proximity load timed out");
+            var chunk = level.getChunkSource().getChunkNow(center.x(), center.z());
+            if (chunk == null) return false;
+            long key = chunk.getPos().toLong();
+            if (!loaded.contains(key) || fingerprint(chunk) != before.get(key))
+                throw new IllegalStateException("Player proximity restoration mismatch at " + center);
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of("travelProximityChunks", loaded.size(),
+                    "travelProximityTicks", now - proximityStart));
             phase = Phase.RETURN;
             arrival = now;
             return false;
@@ -93,6 +132,8 @@ final class SkyforgeClusterReturn {
             for (long key : tickets)
                 if (level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key)) == null) return false;
             returned = now;
+            level.getChunkSource().chunkMap.getDistanceManager().removePlayer(center, probe);
+            probe = null;
             cursor = 0;
             phase = Phase.COMPARE;
         }

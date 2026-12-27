@@ -108,6 +108,14 @@ final class SkyforgeNativeSurfacePopulationCoordinator {
         return completed.size();
     }
 
+    synchronized int releaseFinishedChunk(SkyIslandWorldVolumeId owner, long chunk) {
+        int count = 0;
+        for (var phase : GenerationStep.Decoration.values()) {
+            if (completed.remove(new PopulationKey(owner, chunk, phase)) != null) count++;
+        }
+        return count;
+    }
+
     synchronized List<SkyforgeNativeBiomePopulationRunner.Result> completedNativeResults(
             SkyIslandWorldVolumeId volumeId) {
         Objects.requireNonNull(volumeId, "volumeId");

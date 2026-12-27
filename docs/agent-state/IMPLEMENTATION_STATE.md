@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1625 — collect generator-only evidence before departure. Drop owner-matched ground and completed surface phases on unload for finished regional satellites. Preserve unfinished neighbors, shared provider caches and persisted data. Require no reconstruction of those ground records on return. Exercise one simulated player via the distance manager before restoring test tickets. This does not model a client or a fresh player approach.
+
 After #1624 — require actual NeoForge unload and existing-chunk load events for all eastern proof chunks, plus absence of the ticket footprint before re-entry. Compare block states and quart biomes in the same process, then perform normal regional checks. No interactive tickets, forced saves or client simulation. This measures chunk lifecycle separately from retained application state.
 
 The alternate eastern layout found a birch root in a meadow at (4608, 295, 393). The meadow selector includes super_birch_bees. Count this separately only when the active biome offers that configured choice. Preserve the required birch forest root evidence and zero unexplained roots. Both initial shell surveys had zero missing bottom blocks and zero disjoint adjacent column envelopes.

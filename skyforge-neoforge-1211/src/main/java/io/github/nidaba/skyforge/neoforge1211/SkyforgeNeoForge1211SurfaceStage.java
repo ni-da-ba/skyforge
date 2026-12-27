@@ -1024,6 +1024,13 @@ public final class SkyforgeNeoForge1211SurfaceStage {
                 ? Optional.empty() : Optional.ofNullable(binding.clusterGround().get(pos.toLong()));
     }
 
+    static boolean releaseFinishedGround(long key, SkyIslandWorldVolumeId owner) {
+        var binding = ACTIVE.get();
+        if (binding == null || binding.clusterGround() == null) return false;
+        var ground = binding.clusterGround().get(key);
+        return ground != null && ground.belongsTo(owner) && binding.clusterGround().remove(key, ground);
+    }
+
     private record RuntimeBinding(
             SkyforgeNeoForge1211ChunkAdapter adapter,
             SkyforgeNeoForge1211ChunkWriter writer,
