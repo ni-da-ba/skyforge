@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1627 — the western quarter of the footprint recovered 671/3019 and 1446/4586 columns. Test a single-datum detached plan on member 7 during staged arrival. Capture top, provider depth, continuous barrier base and clearance once per available chunk. Require exact ordered fill equality before the original install. This still visits every footprint chunk and leaves material selection, persistence and live writes unchanged. Next investigate obtaining equivalent facts before destination generation.
+
 The first two six-stop runs peaked at 17 and 19 resident chunks out of 183 with nonempty geology and unresolved surface water. Compare resident-only enclosed water columns against the complete landscape at the same datum. Defer writes until containment, persistence, and downstream dependencies are established.
 
 After #1626 — move a server distance source across six chunk centers on the unvisited eastern massif. Require new chunk events, partial residency and physical provider terrain at the center. Record elapsed ticks and wall time independently of the subsequent full-footprint survey. Preserve the complete generation, departure, return and restart checks. Water and dependent population currently await the full survey.
