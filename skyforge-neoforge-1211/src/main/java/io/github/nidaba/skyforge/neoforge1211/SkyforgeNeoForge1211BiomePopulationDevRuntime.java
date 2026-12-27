@@ -583,21 +583,26 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         private long startTick;
         private boolean arrived;
         private final Set<SkyforgeClusterWaterSurvey.Fill> earlyWater = new HashSet<>();
-        private int partialSamples, nextThreshold = 1;
+        private int partialSamples;
 
         // Observe only complete resident components. Keep no live chunks between ticks.
-        private void samplePartialWater(ServerLevel level, boolean playerOnly) {
+        private void samplePartialWater(ServerLevel level, int quarter) {
             var audit = new SurfaceBiomeAudit(volume.id(), biome);
-            for (long key : keys) {
+            // Replay fixed west-to-east prefixes independently of the server's completion order.
+            int limit = quarter == 0 ? keys.size() : keys.size() * quarter / 4;
+            for (long key : arrival) {
+                if (!keys.contains(key)) continue;
                 var chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key));
                 if (chunk != null) audit.collectGround(chunk);
+                if (audit.groundByChunk.size() == limit) break;
             }
             int resident = audit.groundByChunk.size();
-            if (resident == 0 || resident >= keys.size()) return;
+            if (resident == 0 || resident >= keys.size() || (quarter > 0 && resident != limit))
+                throw new IllegalStateException("Invalid partial survey coverage " + resident);
             int y = SkyforgeClusterSummits.water(volume.id().groupOrdinal());
             var choice = audit.water.landscape(y, audit, true);
             earlyWater.addAll(choice.columns());
-            String stage = playerOnly ? "approachWater" : "partialWater" + nextThreshold;
+            String stage = quarter == 0 ? "approachWater" : "partialWater" + quarter;
             SkyforgeAutomatedAcceptanceHarness.record(Map.of(stage + "Resident", resident,
                     stage + "Columns", choice.columns().size()));
             partialSamples++;
@@ -633,17 +638,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
             if (!reopen && ordinal == 7 && firstApproach != null) {
                 if (!firstApproach.advance()) return false;
-                samplePartialWater(level, true);
+                samplePartialWater(level, 0);
                 firstApproach = null;
-            }
-            if (!reopen && ordinal == 7 && nextThreshold <= 3) {
-                int loaded = 0;
-                for (long key : keys)
-                    if (source.getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key)) != null) loaded++;
-                if (loaded * 4 >= keys.size() * nextThreshold) {
-                    samplePartialWater(level, false);
-                    nextThreshold++;
-                }
             }
             int end = Math.min(requested + 8, arrival.size());
             while (requested < end)
@@ -654,6 +650,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "ArrivalCold", true,
                     label + "ArrivalTickets", requested, label + "ArrivalTicks", level.getGameTime() - startTick));
             if (!reopen) MinecraftNativeSurfaceSnapshot.auditCaches(label + "After");
+            if (!reopen && ordinal == 7)
+                for (int quarter = 1; quarter <= 3; quarter++) samplePartialWater(level, quarter);
             return arrived = true;
         }
 

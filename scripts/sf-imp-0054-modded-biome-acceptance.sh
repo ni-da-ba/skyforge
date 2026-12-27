@@ -117,7 +117,7 @@ verify_server_result() {
       grep -Fxq "travelReleasedGround=$restored" "$result"
       grep -Fxq 'approachStops=6' "$result"
       grep -Eq '^approachWaterResident=[1-9][0-9]*$' "$result"
-      grep -Eq '^partialWaterSamples=[2-4]$' "$result"
+      grep -Fxq 'partialWaterSamples=4' "$result"
       grep -Eq '^partialWaterConfirmed=[0-9]+$' "$result"
       grep -Eq '^partialWaterTotal=[1-9][0-9]*$' "$result"
       for field in Fresh CenterBlocks GeologySamples Ticks Millis; do
