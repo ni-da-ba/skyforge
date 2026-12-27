@@ -547,11 +547,21 @@ final class MinecraftNativeSurfaceSnapshot {
         return false;
     }
 
-    static MinecraftNativeSurfaceSnapshot forecastSurface(net.minecraft.server.level.ServerLevel level,
+    record SourceInputs(net.minecraft.world.level.LevelHeightAccessor height,
+            net.minecraft.core.RegistryAccess registries, net.minecraft.world.level.biome.BiomeManager biomes,
+            long seed, StructureManager structures) {
+        static SourceInputs capture(net.minecraft.world.level.WorldGenLevel level, StructureManager structures) {
+            return new SourceInputs(net.minecraft.world.level.LevelHeightAccessor.create(
+                    level.getMinBuildHeight(), level.getHeight()), level.registryAccess(),
+                    level.getBiomeManager(), level.getSeed(), structures);
+        }
+    }
+
+    static MinecraftNativeSurfaceSnapshot forecastSurface(SourceInputs inputs,
             NoiseBasedChunkGenerator generator, RandomState state, ChunkPos source) {
         if (!SkyforgeClusterSummits.enabled() || !SkyforgeAutomatedAcceptanceHarness.serverMode())
             throw new IllegalStateException("Detached forecast requires remote acceptance terrain");
-        return generateProviderSurfaceChunk(level, level.structureManager(), source, generator, state);
+        return generateProviderSurfaceChunk(inputs, null, source, generator, state);
     }
 
     private static MinecraftNativeSurfaceSnapshot cachedProviderSurfaceChunk(
@@ -567,7 +577,7 @@ final class MinecraftNativeSurfaceSnapshot {
                 ignored -> {
                     created.set(true);
                     return generateProviderSurfaceChunk(
-                            level, structureManager, chunkPos, generator, randomState);
+                            SourceInputs.capture(level, structureManager), level, chunkPos, generator, randomState);
                 });
         SkyforgeRuntimePerformanceMetrics.recordSample(
                 created.get()
@@ -583,14 +593,15 @@ final class MinecraftNativeSurfaceSnapshot {
     }
 
     private static MinecraftNativeSurfaceSnapshot generateProviderSurfaceChunk(
-            net.minecraft.world.level.WorldGenLevel level,
-            StructureManager structureManager,
+            SourceInputs inputs, WorldGenRegion region,
             ChunkPos chunkPos,
             NoiseBasedChunkGenerator generator,
             RandomState randomState) {
-        ProtoChunk providerChunk = detachedProviderChunk(level, chunkPos);
+        var level = inputs.height();
+        var structureManager = inputs.structures();
+        ProtoChunk providerChunk = new ProtoChunk(chunkPos, UpgradeData.EMPTY, level,
+                inputs.registries().registryOrThrow(Registries.BIOME), null);
         boolean remote = SkyforgeClusterSummits.enabled();
-        WorldGenRegion region = level instanceof WorldGenRegion r ? r : null;
         Blender blender = remote ? Blender.empty() : Blender.of(Objects.requireNonNull(region));
         if (remote) {
             // A remote source must never query structure starts in the destination region.
@@ -621,11 +632,11 @@ final class MinecraftNativeSurfaceSnapshot {
             var biomes = new HashMap<Long, net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>>();
             var sampler = randomState.sampler();
             var source = generator.getBiomeSource();
-            var sourceBiomes = level.getBiomeManager().withDifferentSource((x, y, z) ->
+            var sourceBiomes = inputs.biomes().withDifferentSource((x, y, z) ->
                     biomes.computeIfAbsent(BlockPos.asLong(x, y, z),
                             ignored -> source.getNoiseBiome(x, y, z, sampler)));
             generator.buildSurface(providerChunk, new net.minecraft.world.level.levelgen.WorldGenerationContext(generator, level),
-                    randomState, structureManager, sourceBiomes, level.registryAccess().registryOrThrow(Registries.BIOME), blender);
+                    randomState, structureManager, sourceBiomes, inputs.registries().registryOrThrow(Registries.BIOME), blender);
             SkyforgeRuntimePerformanceMetrics.recordSample("terrain.providerSnapshot.surfaceQuartSamples", biomes.size());
         } else {
             generator.buildSurface(Objects.requireNonNull(region), structureManager, randomState, providerChunk);
@@ -661,7 +672,7 @@ final class MinecraftNativeSurfaceSnapshot {
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.captureSurface", stageStart);
         if (SkyforgeClusterSummits.hub() && sample != null) {
             long started = SkyforgeRuntimePerformanceMetrics.start();
-            SkyforgeClusterSourceCarvers.capture(level, generator, randomState, providerChunk, sample);
+            SkyforgeClusterSourceCarvers.capture(inputs, generator, randomState, providerChunk, sample);
             SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.carvers", started);
         }
         return captured;

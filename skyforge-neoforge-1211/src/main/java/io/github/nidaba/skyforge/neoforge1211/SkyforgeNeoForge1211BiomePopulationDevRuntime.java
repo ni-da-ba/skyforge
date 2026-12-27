@@ -161,6 +161,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         firstApproach = null;
         preparedForecast = null;
         protectedTrunks.clear();
+        for (var satellite : satellites) if (satellite.forecast != null) satellite.forecast.cancel();
         satellites.clear();
         scannedProofChunks.clear();
         reviewBiomeChunksPending.clear();
@@ -664,7 +665,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 }
             }
             if (forecast != null && preparedForecast == null) {
-                if (!forecast.advance(level)) return false;
+                if (!forecast.advance()) return false;
                 preparedForecast = forecast;
                 firstApproach = new SkyforgeClusterApproach(level, volume.id(), keys);
             }

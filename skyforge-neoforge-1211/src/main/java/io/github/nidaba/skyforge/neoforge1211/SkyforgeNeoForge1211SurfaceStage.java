@@ -648,10 +648,14 @@ public final class SkyforgeNeoForge1211SurfaceStage {
      * <p>The interval comes from the accepted compiled support bridge and is therefore suitable for
      * physical-admission scans that need occupancy, not terrain-role classification.
      */
-    static SkyforgeClusterWaterForecast.Edge waterEdge(SkyIslandWorldVolumeId owner, ChunkPos chunk) {
+    static java.util.function.Supplier<SkyforgeClusterWaterForecast.Edge> waterEdge(SkyIslandWorldVolumeId owner, ChunkPos chunk) {
         var binding = ACTIVE.get();
-        return binding.nativeSurfaceTopAdapter().orElseThrow().waterEdge(binding.adapter(), owner, chunk);
+        var adapter = binding.adapter();
+        var surface = binding.nativeSurfaceTopAdapter().orElseThrow();
+        return () -> surface.waterEdge(adapter, owner, chunk);
     }
+
+    static SkyforgeNeoForge1211ChunkAdapter forecastAdapter() { return ACTIVE.get().adapter(); }
 
     static Optional<SkyforgeExactVoxelSupportBounds.ColumnRange> integerSolidRange(
             SkyIslandWorldVolumeId volumeId,

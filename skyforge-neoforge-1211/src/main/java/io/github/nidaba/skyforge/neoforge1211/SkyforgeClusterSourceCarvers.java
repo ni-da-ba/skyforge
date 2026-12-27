@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.CarvingMask;
 import net.minecraft.world.level.chunk.ProtoChunk;
@@ -75,20 +74,20 @@ final class SkyforgeClusterSourceCarvers {
         }
     }
 
-    static void capture(WorldGenLevel region, NoiseBasedChunkGenerator generator, RandomState state,
+    static void capture(MinecraftNativeSurfaceSnapshot.SourceInputs inputs, NoiseBasedChunkGenerator generator, RandomState state,
             ProtoChunk chunk, SkyforgeClusterProviderCaveSurvey.Sample sample) {
         var noise = chunk.getOrCreateNoiseChunk(unused -> {
             throw new IllegalStateException("Missing detached provider noise");
         });
-        var context = new CarvingContext(generator, region.registryAccess(), chunk.getHeightAccessorForGeneration(),
+        var context = new CarvingContext(generator, inputs.registries(), chunk.getHeightAccessorForGeneration(),
                 noise, state, generator.generatorSettings().value().surfaceRule());
         var mask = new CarvingMask(chunk.getHeight(), chunk.getMinBuildHeight());
         var source = generator.getBiomeSource();
         var sampler = state.sampler();
-        var biomes = region.getBiomeManager().withDifferentSource((x, y, z) -> source.getNoiseBiome(x, y, z, sampler));
+        var biomes = inputs.biomes().withDifferentSource((x, y, z) -> source.getNoiseBiome(x, y, z, sampler));
         var random = new WorldgenRandom(new LegacyRandomSource(0L));
         var target = chunk.getPos();
-        long seed = region.getSeed();
+        long seed = inputs.seed();
         var origins = origins(state, generator, seed);
         int misses = 0;
         for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 8; dz++) {
