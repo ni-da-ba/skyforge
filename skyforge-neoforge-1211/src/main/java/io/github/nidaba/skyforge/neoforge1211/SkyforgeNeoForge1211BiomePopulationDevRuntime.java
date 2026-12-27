@@ -157,6 +157,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     }
 
     static synchronized void resetClusterWorld() {
+        regionalClock = null;
         returnProof = null;
         firstApproach = null;
         preparedForecast = null;
@@ -521,6 +522,14 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     private static volatile SkyforgeClusterReturn returnProof;
     private static volatile SkyforgeClusterApproach firstApproach;
     private static volatile SkyforgeClusterWaterForecast preparedForecast;
+    private static RegionalClock regionalClock;
+
+    private record RegionalClock(long start, int launch) {
+        void mark(String phase) {
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of("regional" + phase + "Us",
+                    (System.nanoTime() - start) / 1000));
+        }
+    }
 
     static MinecraftNativeSurfaceSnapshot takeForecastTile(SkyIslandWorldVolumeId owner,
             net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator generator,
@@ -667,14 +676,20 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                         .thenComparingInt(k -> ChunkPos.getZ(k))).toList();
                 startTick = level.getGameTime();
                 if (!reopen) MinecraftNativeSurfaceSnapshot.auditCaches(label + "Before");
-                if (!reopen && ordinal == 6) {
-                    // Overlap only work the preceding island already requires.
+                if (!reopen && ordinal == 5) {
+                    int launch = Integer.parseInt(System.getenv().getOrDefault("SF_FORECAST_START", "5"));
+                    if (launch != 5 && launch != 6) throw new IllegalArgumentException("Invalid forecast start");
+                    regionalClock = new RegionalClock(System.nanoTime(), launch);
+                    SkyforgeAutomatedAcceptanceHarness.record(Map.of("regionalLaunch", launch));
+                }
+                if (!reopen && ordinal == regionalClock.launch()) {
                     satellites.stream().filter(s -> s.volume.id().groupOrdinal() == 7)
                             .findFirst().orElseThrow().startForecast(level);
                 }
                 if (!reopen && ordinal == 7) {
                     if (forecast == null) throw new IllegalStateException("Missing forecast at arrival");
                     demandNanos = System.nanoTime();
+                    regionalClock.mark("Demand");
                 }
             }
             if (forecast != null && preparedForecast == null) {
@@ -856,6 +871,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             SkyforgeAutomatedAcceptanceHarness.record(Map.of("member" + ordinal + "OrphanGrass", removed));
         }
         finishedSurfaceFields.add(ordinal);
+        if (regionalClock != null && ordinal >= 5 && ordinal <= 7)
+            regionalClock.mark("Finished" + ordinal);
         return true;
     }
 
