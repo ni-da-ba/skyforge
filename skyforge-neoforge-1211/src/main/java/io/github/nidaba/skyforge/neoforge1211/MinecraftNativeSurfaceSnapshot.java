@@ -545,6 +545,13 @@ final class MinecraftNativeSurfaceSnapshot {
         return false;
     }
 
+    // Acceptance forecast only. A cache miss must never initiate provider generation.
+    static MinecraftNativeSurfaceSnapshot peekProviderSurface(NoiseBasedChunkGenerator generator,
+            RandomState state, int minY, int maxY, ChunkPos source) {
+        return PROVIDER_SURFACE_CHUNKS.get(new ProviderSurfaceChunkKey(
+                generator, state, minY, maxY, source.x, source.z));
+    }
+
     private static MinecraftNativeSurfaceSnapshot cachedProviderSurfaceChunk(
             WorldGenRegion level,
             StructureManager structureManager,

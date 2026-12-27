@@ -510,6 +510,12 @@ public final class MinecraftNativeSurfaceTopAdapter {
                 maximumLayerCount * providerReliefInfluenceAtFootprintEdge(interiorDistance, blendRadius));
     }
 
+    SkyforgeClusterWaterForecast.Edge waterEdge(SkyforgeNeoForge1211ChunkAdapter adapter,
+            SkyIslandWorldVolumeId owner, ChunkPos chunk) {
+        var footprint = providerReliefFootprintForChunk(adapter, owner, adapter.volumeBounds(owner).orElseThrow(), chunk);
+        return footprint::interiorDistance;
+    }
+
     private ProviderReliefFootprint providerReliefFootprintForChunk(
             SkyforgeNeoForge1211ChunkAdapter adapter,
             SkyIslandWorldVolumeId volumeId,

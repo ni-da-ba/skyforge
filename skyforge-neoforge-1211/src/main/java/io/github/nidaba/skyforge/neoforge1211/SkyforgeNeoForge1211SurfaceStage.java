@@ -648,6 +648,11 @@ public final class SkyforgeNeoForge1211SurfaceStage {
      * <p>The interval comes from the accepted compiled support bridge and is therefore suitable for
      * physical-admission scans that need occupancy, not terrain-role classification.
      */
+    static SkyforgeClusterWaterForecast.Edge waterEdge(SkyIslandWorldVolumeId owner, ChunkPos chunk) {
+        var binding = ACTIVE.get();
+        return binding.nativeSurfaceTopAdapter().orElseThrow().waterEdge(binding.adapter(), owner, chunk);
+    }
+
     static Optional<SkyforgeExactVoxelSupportBounds.ColumnRange> integerSolidRange(
             SkyIslandWorldVolumeId volumeId,
             int worldX,

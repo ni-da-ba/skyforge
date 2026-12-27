@@ -11,6 +11,15 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterWaterSurveyTest {
     @Test
+    void forecastPreservesTheDryCollarNativeDepthAndShell() {
+        assertTrue(SkyforgeClusterWaterForecast.projectedBed(100, 92, 8, 12, 60) >= 100);
+        assertEquals(92, SkyforgeClusterWaterForecast.projectedBed(100, 92, 8, 28, 60));
+        assertEquals(97, SkyforgeClusterWaterForecast.projectedBed(100, 92, 3, 28, 60));
+        assertEquals(99, SkyforgeClusterWaterForecast.projectedBed(100, 92, 8, 28, 94));
+        assertEquals(100, SkyforgeClusterWaterForecast.projectedBed(100, 92, 0, 28, 60));
+    }
+
+    @Test
     void detachedSheetsRequireBothBanksAndRejectGapsAndObstructionsInEitherOrder() {
         var survey = new SkyforgeClusterWaterSurvey();
         for (int x = -2; x <= 1; x++) for (int z = 4; z <= 6; z++) {

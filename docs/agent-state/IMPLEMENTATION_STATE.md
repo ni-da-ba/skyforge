@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1628 — forecast eastern massif wet beds before the approach using the western provider cache and the destination footprint. Track unavailable interior samples separately from dry terrain. Compare floor heights and coordinates with physical selection and distinguish matching beds excluded by the survey. No new tickets, generation on cache miss, writes or cold-source guarantee. The approach still requires absent destination ground before movement.
+
 After #1627 — the western quarter of the footprint recovered 671/3019 and 1446/4586 columns. Test a single-datum detached plan on member 7 during staged arrival. Capture top, provider depth, continuous barrier base and clearance once per available chunk. Require exact ordered fill equality before the original install. This still visits every footprint chunk and leaves material selection, persistence and live writes unchanged. Next investigate obtaining equivalent facts before destination generation.
 
 The first two six-stop runs peaked at 17 and 19 resident chunks out of 183 with nonempty geology and unresolved surface water. Compare resident-only enclosed water columns against the complete landscape at the same datum. Defer writes until containment, persistence, and downstream dependencies are established.
