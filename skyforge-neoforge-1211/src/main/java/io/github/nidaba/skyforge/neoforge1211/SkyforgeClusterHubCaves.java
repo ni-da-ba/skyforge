@@ -102,7 +102,11 @@ final class SkyforgeClusterHubCaves {
             search.footprint = new HashSet<>(keys);
             search.chunks = keys.stream().mapToLong(Long::longValue).sorted().toArray();
         }
-        if (!search.advance(level, lake)) return false;
+        long searchStart = System.nanoTime();
+        boolean complete = search.advance(level, lake);
+        SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Search", searchStart);
+        if (!complete) return false;
+        long commitStart = System.nanoTime();
         searches.remove(label);
         if (SkyforgeAutomatedAcceptanceHarness.serverMode())
             System.out.println("Native cave selection " + label + " cells=" + search.best.size());
@@ -115,6 +119,7 @@ final class SkyforgeClusterHubCaves {
             protectedCells.addAll(search.decorated);
             lake.setDirty();
         }
+        SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Commit", commitStart);
         return true;
     }
 

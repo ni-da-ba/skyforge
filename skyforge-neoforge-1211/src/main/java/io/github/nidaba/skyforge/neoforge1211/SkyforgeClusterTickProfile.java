@@ -31,6 +31,10 @@ final class SkyforgeClusterTickProfile {
         }
     }
 
+    void subtotal(String name, long begin) {
+        peaks.merge(name, System.nanoTime() - begin, Math::max);
+    }
+
     void finish() { done = true; }
 
     boolean sample(long begin, long end) {

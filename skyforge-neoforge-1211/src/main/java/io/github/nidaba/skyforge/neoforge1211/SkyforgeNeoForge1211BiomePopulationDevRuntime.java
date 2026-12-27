@@ -527,6 +527,10 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     private static SkyforgeClusterTickProfile tickProfile;
     private static long tickStart;
 
+    static void regionalStep(String name, long begin) {
+        if (tickProfile != null) tickProfile.step(name, begin);
+    }
+
     @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
     static void startRegionalTick(ServerTickEvent.Pre event) {
         if (SkyforgeAutomatedAcceptanceHarness.serverMode()) tickStart = System.nanoTime();
@@ -580,6 +584,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     private static boolean returnReady(ServerLevel level) {
         if (!SkyforgeAlphaClusterCatalog.regionalPairEnabled()) return true;
         if (returnProof == null) {
+            long auditStart = System.nanoTime();
             var tickets = new LinkedHashSet<Long>();
             var owned = new LinkedHashSet<Long>();
             for (var s : satellites) if (s.staged()) {
@@ -598,6 +603,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 owned.addAll(s.keys);
             }
             returnProof = new SkyforgeClusterReturn(level, tickets, owned);
+            regionalStep("ReturnAudit", auditStart);
         }
         return returnProof.advance();
     }
@@ -786,7 +792,9 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                             "partialWaterConfirmed", earlyWater.size(), "partialWaterTotal", complete.size()));
                     earlyWater.clear();
                 }
+                long installStart = System.nanoTime();
                 lake.installMember(level, volume, label, choice, audit.water, audit, biome);
+                regionalStep(label + "Install", installStart);
                 return resolved = lake.passageReady(level, label, keys);
             }
             if (search == null) {
@@ -813,7 +821,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             if (!arrived) continue;
             begin = tickProfile == null ? 0 : System.nanoTime();
             boolean ready = s.waterReady(level);
-            if (tickProfile != null) tickProfile.step(s.label + "WaterAndPassage", begin);
+            if (tickProfile != null) tickProfile.subtotal(s.label + "WaterAndPassage", begin);
             if (!ready) continue;
             begin = tickProfile == null ? 0 : System.nanoTime();
             var it = s.pending.iterator();
