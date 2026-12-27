@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1627 confirmed partial surveys recover only a subset of eastern massif water. Compare detached per-chunk observations against complete landscape selection on both layouts. The full survey remains authoritative for placement. No live streaming or multiplayer claim.
+
 #1626 passed saved-center distance loading and released finished satellite ground and vegetation records. Next measure fresh arrival on both eastern layouts before issuing destination harness tickets. A simulated server player does not cover connected clients or multiplayer.
 
 #1625 matched 345 and 337 eastern chunks across same-session departure and return on both boots. Next release finished satellite generation records on unload and exercise player distance propagation before restoring the full comparison footprint. Unvisited terrain streaming and connected player travel remain open.

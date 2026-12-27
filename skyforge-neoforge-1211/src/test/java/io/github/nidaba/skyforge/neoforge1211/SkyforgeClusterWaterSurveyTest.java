@@ -11,6 +11,37 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterWaterSurveyTest {
     @Test
+    void detachedSheetsRequireBothBanksAndRejectGapsAndObstructionsInEitherOrder() {
+        var survey = new SkyforgeClusterWaterSurvey();
+        for (int x = -2; x <= 1; x++) for (int z = 4; z <= 6; z++) {
+            boolean bed = z == 5 && (x == -1 || x == 0);
+            survey.add(x, z, bed ? 7 : 12, bed ? 3 : 0, null);
+        }
+        for (String fault : new String[]{"none", "floor", "bank", "occupied"}) {
+            var terrain = new SkyforgeClusterWaterSurvey.Terrain() {
+                public boolean barrier(int x, int y, int z) {
+                    if (fault.equals("floor") && x == -1 && z == 5 && y == 6) return false;
+                    if (fault.equals("bank") && x == 1 && z == 5 && y == 9) return false;
+                    return y <= survey.top(x, z);
+                }
+
+                public boolean empty(int x, int y, int z) {
+                    return !(fault.equals("occupied") && x == 0 && z == 5 && y == 8);
+                }
+            };
+            var expected = survey.landscape(10, terrain, true);
+            assertEquals(fault.equals("none") ? 2 : 0, expected.columns().size());
+            for (int first : new int[]{-1, 0}) {
+                var plan = new SkyforgeClusterWaterPlan(10);
+                plan.capture(new ChunkPos(first, 0), 0, survey, terrain);
+                assertTrue(plan.select().columns().isEmpty());
+                plan.capture(new ChunkPos(-1 - first, 0), 0, survey, terrain);
+                assertEquals(expected, plan.select());
+            }
+        }
+    }
+
+    @Test
     void riverHabitatRequiresBothWaterAndProviderRiverIdentity() {
         var survey = new SkyforgeClusterWaterSurvey();
         survey.add(-1, 16, 230, 6, null, 56, true);
