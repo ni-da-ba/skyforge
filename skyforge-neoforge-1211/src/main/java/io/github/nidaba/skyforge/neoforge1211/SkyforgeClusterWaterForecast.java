@@ -24,10 +24,12 @@ final class SkyforgeClusterWaterForecast {
         var selection = SkyforgeClusterSummits.existingSelection(state);
         var edge = SkyforgeNeoForge1211SurfaceStage.waterEdge(owner, new ChunkPos(keys.iterator().next()));
         int sampled = 0, unknown = 0, rawWet = 0, tiles = 0;
+        int generated = 0;
+        long generationNanos = 0;
         for (long key : keys) {
             var chunk = new ChunkPos(key);
             var source = selection.source(chunk, ordinal);
-            var tile = MinecraftNativeSurfaceSnapshot.peekFormation(provider, state,
+            var tile = MinecraftNativeSurfaceSnapshot.peekProviderSurface(provider, state,
                     level.getMinBuildHeight(), level.getMaxBuildHeight(), source);
             if (tile != null) tiles++;
             for (int i = 0; i < 256; i++) {
@@ -37,12 +39,19 @@ final class SkyforgeClusterWaterForecast {
                 // Inside the dry collar the authored cap has zero weight.
                 // The summit policies preserve all elevations below the datum.
                 if (distance <= 12) continue;
-                if (tile == null || tile[i] == Integer.MIN_VALUE) {
+                if (tile == null) {
+                    long before = System.nanoTime();
+                    tile = MinecraftNativeSurfaceSnapshot.forecastSurface(level, provider, state, source);
+                    generationNanos += System.nanoTime() - before;
+                    generated++;
+                }
+                var surface = tile.surface(i & 15, i >> 4);
+                if (surface.isEmpty()) {
                     unknown++;
                     continue;
                 }
-                int bed = tile[i] >> 8;
-                int depth = tile[i] & 255;
+                int bed = surface.get().worldY();
+                int depth = tile.waterDepth(i & 15, i >> 4);
                 sampled++;
                 if (depth <= 0) continue;
                 rawWet++;
@@ -54,6 +63,7 @@ final class SkyforgeClusterWaterForecast {
         }
         if (floors.isEmpty()) throw new IllegalStateException("Empty pre-arrival water forecast");
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("forecastTiles", tiles, "forecastSampled", sampled,
+                "forecastGenerated", generated, "forecastGenerationUs", generationNanos / 1000,
                 "forecastUnknown", unknown, "forecastRawWet", rawWet, "forecastColumns", floors.size(),
                 "forecastUs", (System.nanoTime() - start) / 1000));
     }

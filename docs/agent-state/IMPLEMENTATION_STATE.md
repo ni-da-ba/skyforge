@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+Packed formation tiles at 3a242a4a4 missed 33 hub and 2 east beds despite complete east coverage. Use finished provider samples and build detached source chunks only for missing interior tiles. Keep the zero-error gate. This synchronous diagnostic does not establish a live tick budget.
+
 Direct provider column fallback cff9c5755 matched 95/95 missing beds on the hub run but took 103 seconds for 2819 samples. Remove that fallback. Use the existing compact density-stage height and depth tiles alone and require complete interior coverage and exact water floors on both layouts.
 
 Cache-only 7c373f2dd matched 2834/3019 and 4586/4586 beds with zero extras or wrong heights, leaving 3331 and 19 interior samples unknown. Probe missing source coordinates with raw provider noise columns before arrival and report their accuracy and cost separately. Noise omits surface rules and cannot establish containment.
