@@ -363,7 +363,7 @@ final class MinecraftNativeSurfaceSnapshot {
         return halo;
     }
 
-    private static int firstSolidSurfaceY(NoiseColumn column, int minimumY, int maximumY) {
+    static int firstSolidSurfaceY(NoiseColumn column, int minimumY, int maximumY) {
         for (int worldY = maximumY - 1; worldY >= minimumY; worldY--) {
             BlockState state = column.getBlock(worldY);
             if (!state.isAir() && state.getFluidState().isEmpty()) {
