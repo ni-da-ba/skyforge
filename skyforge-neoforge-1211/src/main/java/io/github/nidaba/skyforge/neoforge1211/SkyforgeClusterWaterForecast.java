@@ -26,6 +26,8 @@ final class SkyforgeClusterWaterForecast {
     private volatile boolean cancelled;
     private int checks;
     private long maxServerNanos;
+    private long completedNanos;
+    private boolean reported;
     private final java.util.Iterator<Long> remaining;
     private final Map<Long, MinecraftNativeSurfaceSnapshot> prepared = new java.util.concurrent.ConcurrentHashMap<>();
     private final long start = System.nanoTime();
@@ -94,11 +96,13 @@ final class SkyforgeClusterWaterForecast {
 
     // One worker per staged massif. Never wait for provider futures on the tick thread.
     boolean advance() {
+        if (reported) return true;
         long before = System.nanoTime();
         if (++checks == 1) {
             Thread.ofVirtual().name("skyforge-water-forecast").start(() -> {
                 try {
                     prepare();
+                    completedNanos = System.nanoTime();
                     finished.complete(null);
                 } catch (Throwable failure) {
                     finished.completeExceptionally(failure);
@@ -118,8 +122,19 @@ final class SkyforgeClusterWaterForecast {
                 "forecastMaxStepUs", maxStepNanos / 1000,
                 "forecastGenerated", generated, "forecastGenerationUs", generationNanos / 1000,
                 "forecastUnknown", unknown, "forecastRawWet", rawWet, "forecastColumns", floors.size(),
-                "forecastUs", (System.nanoTime() - start) / 1000));
+                "forecastUs", (completedNanos - start) / 1000));
+        reported = true;
         return true;
+    }
+
+    void recordLead(long demand) {
+        if (!reported || demand < start) throw new IllegalStateException("Invalid forecast timing");
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of(
+                "forecastLeadUs", (demand - start) / 1000,
+                "forecastOverlapUs", (Math.min(demand, completedNanos) - start) / 1000,
+                "forecastRemainingUs", Math.max(0L, completedNanos - demand) / 1000,
+                "forecastSpareUs", Math.max(0L, demand - completedNanos) / 1000,
+                "forecastGateUs", (System.nanoTime() - demand) / 1000));
     }
 
     MinecraftNativeSurfaceSnapshot take(SkyIslandWorldVolumeId target, NoiseBasedChunkGenerator generator,

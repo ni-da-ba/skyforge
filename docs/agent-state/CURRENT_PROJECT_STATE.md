@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1631 matched the synchronous reference with background preparation. Measure how much forecast time overlaps the prior island and how long the server waits for the first requested chunk. This uses staged generation as a proxy for lead time.
+
 #1630 reused 306/306 fresh provider tiles but synchronous steps reached 544 ms. Measure detached background preparation before arrival, preserving exact water and reuse checks. Server submission and completion checks measure only forecast overhead.
 
 #1629 matched all 7605 water beds with partially cached finished provider tiles. Measure cold tile generation and reuse before the same simulated approaches. Provider site selection remains warm. Keep actual fluid decisions on the physical survey.

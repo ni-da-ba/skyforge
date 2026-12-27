@@ -21,11 +21,13 @@ final class SkyforgeClusterApproach {
     private final FakePlayer player;
     private final int x, z;
     private final long start;
+    private final long demandNanos;
     private SectionPos current;
     private long startNanos;
     private int stops, firstCount, peak;
 
-    SkyforgeClusterApproach(ServerLevel level, SkyIslandWorldVolumeId owner, Set<Long> keys) {
+    SkyforgeClusterApproach(ServerLevel level, SkyIslandWorldVolumeId owner, Set<Long> keys, long demandNanos) {
+        this.demandNanos = demandNanos;
         this.level = level;
         this.owner = owner;
         footprint = Set.copyOf(keys);
@@ -70,7 +72,11 @@ final class SkyforgeClusterApproach {
         for (long key : footprint)
             if (source.getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key)) != null) loaded++;
         peak = Math.max(peak, loaded);
-        if (stops++ == 0) firstCount = loaded;
+        if (stops++ == 0) {
+            firstCount = loaded;
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of("approachDemandToFirstUs",
+                    (System.nanoTime() - demandNanos) / 1000));
+        }
         if (current.x() != x) {
             move();
             return false;
