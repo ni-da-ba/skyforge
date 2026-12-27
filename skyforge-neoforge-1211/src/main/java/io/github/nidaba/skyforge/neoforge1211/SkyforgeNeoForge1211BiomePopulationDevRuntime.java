@@ -585,6 +585,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         private final Set<SkyforgeClusterWaterSurvey.Fill> earlyWater = new HashSet<>();
         private int partialSamples;
         private SkyforgeClusterWaterPlan waterPlan;
+        private SkyforgeClusterWaterForecast forecast;
         private long captureNanos;
 
         private void captureWater(ServerLevel level) {
@@ -649,8 +650,10 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                         .thenComparingInt(k -> ChunkPos.getZ(k))).toList();
                 startTick = level.getGameTime();
                 if (!reopen) MinecraftNativeSurfaceSnapshot.auditCaches(label + "Before");
-                if (!reopen && ordinal == 7)
+                if (!reopen && ordinal == 7) {
+                    forecast = new SkyforgeClusterWaterForecast(level, volume.id(), keys);
                     firstApproach = new SkyforgeClusterApproach(level, volume.id(), keys);
+                }
             }
             if (!reopen && ordinal == 7 && firstApproach != null) {
                 if (!firstApproach.advance()) return false;
@@ -706,6 +709,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 var choice = audit.water.landscape(y, audit, SkyforgeClusterLandscape.expanded()
                         && !volume.id().groupIdentifier().equals("sf-imp-1526-spine"));
                 if (partialSamples > 0) {
+                    forecast.compare(choice, audit.water);
+                    forecast = null;
                     long start = System.nanoTime();
                     var planned = waterPlan.select();
                     if (waterPlan.size() != keys.size() || !choice.equals(planned))

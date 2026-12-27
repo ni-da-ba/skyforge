@@ -1,5 +1,13 @@
 # Skyforge Implementation lane state
 
+Packed formation tiles at 3a242a4a4 missed 33 hub and 2 east beds despite complete east coverage. Use finished provider samples and build detached source chunks only for missing interior tiles. Keep the zero-error gate. This synchronous diagnostic does not establish a live tick budget.
+
+Direct provider column fallback cff9c5755 matched 95/95 missing beds on the hub run but took 103 seconds for 2819 samples. Remove that fallback. Use the existing compact density-stage height and depth tiles alone and require complete interior coverage and exact water floors on both layouts.
+
+Cache-only 7c373f2dd matched 2834/3019 and 4586/4586 beds with zero extras or wrong heights, leaving 3331 and 19 interior samples unknown. Probe missing source coordinates with raw provider noise columns before arrival and report their accuracy and cost separately. Noise omits surface rules and cannot establish containment.
+
+After #1628 — forecast eastern massif wet beds before the approach using the western provider cache and the destination footprint. Track unavailable interior samples separately from dry terrain. Compare floor heights and coordinates with physical selection and distinguish matching beds excluded by the survey. No new tickets, generation on cache miss, writes or cold-source guarantee. The approach still requires absent destination ground before movement.
+
 After #1627 — the western quarter of the footprint recovered 671/3019 and 1446/4586 columns. Test a single-datum detached plan on member 7 during staged arrival. Capture top, provider depth, continuous barrier base and clearance once per available chunk. Require exact ordered fill equality before the original install. This still visits every footprint chunk and leaves material selection, persistence and live writes unchanged. Next investigate obtaining equivalent facts before destination generation.
 
 The first two six-stop runs peaked at 17 and 19 resident chunks out of 183 with nonempty geology and unresolved surface water. Compare resident-only enclosed water columns against the complete landscape at the same datum. Defer writes until containment, persistence, and downstream dependencies are established.

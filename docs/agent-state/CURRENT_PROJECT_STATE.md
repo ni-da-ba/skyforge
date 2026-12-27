@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1628 matched all ordered water fills on both eastern layouts after visiting every chunk. Next compare cached raw provider surfaces and authored island support against those fills before destination generation. This checks warm source reuse only. Physical containment remains mandatory.
+
 #1627 confirmed partial surveys recover only a subset of eastern massif water. Compare detached per-chunk observations against complete landscape selection on both layouts. The full survey remains authoritative for placement. No live streaming or multiplayer claim.
 
 #1626 passed saved-center distance loading and released finished satellite ground and vegetation records. Next measure fresh arrival on both eastern layouts before issuing destination harness tickets. A simulated server player does not cover connected clients or multiplayer.

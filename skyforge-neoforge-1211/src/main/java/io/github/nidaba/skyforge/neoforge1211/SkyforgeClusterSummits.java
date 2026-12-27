@@ -91,6 +91,9 @@ final class SkyforgeClusterSummits {
     }
 
     private static final Map<RandomState, Selection> CACHE = new WeakHashMap<>();
+    static synchronized Selection existingSelection(RandomState state) {
+        return java.util.Objects.requireNonNull(CACHE.get(state), "Missing western provider selection");
+    }
     static synchronized Selection select(RandomState state, int water, IntBinaryOperator sample) {
         return CACHE.computeIfAbsent(state, ignored -> search(water, sample));
     }
