@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1632 — time member 5 admission through member 7 interior and surface completion. Compare forecast launch at 5 and 6 in independent worlds on each layout's runner, reversing order between layouts. The extra replay is scoped to this experiment. Check saved generation digests and report total elapsed time separately from the gate. This remains a staged server workload.
+
 After #1631 — start the eastern massif forecast when member 6 begins requesting chunks. Record worker completion independently of polling. Separate remaining work, time at the readiness gate and time to the first loaded approach chunk. No extra travel delay, new tickets or early tile publication. Compare both islands against the serial reference and retain physical water checks.
 
 After #1630 — run one detached forecast worker per staged massif. Capture provider inputs and geometry references on the server, check completion without waiting and publish only complete results. Cancel between tiles on reset. Compare timings with the synchronous 12.4 s runs and verify all water beds, tile reuse and restart. First approach still waits for readiness. No concurrent player load or sustained tick budget claim.

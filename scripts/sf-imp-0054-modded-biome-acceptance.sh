@@ -121,6 +121,10 @@ verify_server_result() {
       grep -Eq '^partialWaterConfirmed=[0-9]+$' "$result"
       grep -Eq '^partialWaterTotal=[1-9][0-9]*$' "$result"
       grep -Eq '^forecastExact=[1-9][0-9]*$' "$result"
+      grep -Fxq "regionalLaunch=${SF_FORECAST_START:-5}" "$result"
+      awk -F= '/^regionalFinished5Us=/ {a=$2} /^regionalFinished6Us=/ {b=$2}
+               /^regionalDemandUs=/ {d=$2} /^regionalFinished7Us=/ {c=$2}
+               END {exit !(a>0 && b+0>a+0 && d+0>=b+0 && c+0>d+0)}' "$result"
       grep -Eq '^forecastMaxStepUs=[1-9][0-9]*$' "$result"
       grep -Eq '^forecastMaxServerUs=[1-9][0-9]*$' "$result"
       for field in Lead Overlap Remaining Spare Gate; do
