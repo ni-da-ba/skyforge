@@ -121,6 +121,10 @@ verify_server_result() {
       grep -Eq '^partialWaterConfirmed=[0-9]+$' "$result"
       grep -Eq '^partialWaterTotal=[1-9][0-9]*$' "$result"
       grep -Eq '^forecastExact=[1-9][0-9]*$' "$result"
+      grep -Eq '^forecastMaxStepUs=[1-9][0-9]*$' "$result"
+      awk -F= '/^forecastGenerated=/ {generated=$2} /^forecastReused=/ {reused=$2}
+               /^forecastSteps=/ {steps=$2} /^approachFootprint=/ {all=$2}
+               END {exit !(generated>0 && generated+0<=all+0 && reused==generated && steps+0>=generated+0)}' "$result"
       for field in Unknown Missed WrongFloor Extra MatchingBedExcluded; do
         grep -Fxq "forecast${field}=0" "$result"
       done

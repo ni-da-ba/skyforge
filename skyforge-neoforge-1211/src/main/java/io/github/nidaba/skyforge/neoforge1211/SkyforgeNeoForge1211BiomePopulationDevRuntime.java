@@ -159,6 +159,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     static synchronized void resetClusterWorld() {
         returnProof = null;
         firstApproach = null;
+        preparedForecast = null;
         protectedTrunks.clear();
         satellites.clear();
         scannedProofChunks.clear();
@@ -518,6 +519,14 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     private static final List<Satellite> satellites = new ArrayList<>();
     private static volatile SkyforgeClusterReturn returnProof;
     private static volatile SkyforgeClusterApproach firstApproach;
+    private static volatile SkyforgeClusterWaterForecast preparedForecast;
+
+    static MinecraftNativeSurfaceSnapshot takeForecastTile(SkyIslandWorldVolumeId owner,
+            net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator generator,
+            net.minecraft.world.level.levelgen.RandomState state, ChunkPos source) {
+        var forecast = preparedForecast;
+        return forecast == null ? null : forecast.take(owner, generator, state, source);
+    }
 
     @SubscribeEvent
     static void observeReturn(net.neoforged.neoforge.event.level.ChunkEvent.Load event) {
@@ -652,8 +661,12 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 if (!reopen) MinecraftNativeSurfaceSnapshot.auditCaches(label + "Before");
                 if (!reopen && ordinal == 7) {
                     forecast = new SkyforgeClusterWaterForecast(level, volume.id(), keys);
-                    firstApproach = new SkyforgeClusterApproach(level, volume.id(), keys);
                 }
+            }
+            if (forecast != null && preparedForecast == null) {
+                if (!forecast.advance(level)) return false;
+                preparedForecast = forecast;
+                firstApproach = new SkyforgeClusterApproach(level, volume.id(), keys);
             }
             if (!reopen && ordinal == 7 && firstApproach != null) {
                 if (!firstApproach.advance()) return false;
@@ -710,6 +723,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                         && !volume.id().groupIdentifier().equals("sf-imp-1526-spine"));
                 if (partialSamples > 0) {
                     forecast.compare(choice, audit.water);
+                    preparedForecast = null;
                     forecast = null;
                     long start = System.nanoTime();
                     var planned = waterPlan.select();

@@ -249,7 +249,9 @@ final class MinecraftNativeSurfaceSnapshot {
                     (x, z) -> generator.getBaseHeight(x, z,
                             net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, level, randomState) - 1);
             var source = selection.source(targetChunk.getPos(), owner.groupOrdinal());
-            var tile = cachedProviderSurfaceChunk(level, structureManager, source, generator, randomState);
+            var tile = SkyforgeNeoForge1211BiomePopulationDevRuntime.takeForecastTile(owner, generator, randomState, source);
+            if (tile == null)
+                tile = cachedProviderSurfaceChunk(level, structureManager, source, generator, randomState);
             // Only the western mixed profiles are revisited by the eastern
             // cluster. Do not retain one-use snapshots ahead of those tiles.
             if (SkyforgeAlphaClusterCatalog.regionalPairEnabled())
@@ -545,12 +547,6 @@ final class MinecraftNativeSurfaceSnapshot {
         return false;
     }
 
-    static MinecraftNativeSurfaceSnapshot peekProviderSurface(NoiseBasedChunkGenerator generator,
-            RandomState state, int minY, int maxY, ChunkPos source) {
-        return PROVIDER_SURFACE_CHUNKS.get(new ProviderSurfaceChunkKey(
-                generator, state, minY, maxY, source.x, source.z));
-    }
-
     static MinecraftNativeSurfaceSnapshot forecastSurface(net.minecraft.server.level.ServerLevel level,
             NoiseBasedChunkGenerator generator, RandomState state, ChunkPos source) {
         if (!SkyforgeClusterSummits.enabled() || !SkyforgeAutomatedAcceptanceHarness.serverMode())
@@ -587,7 +583,7 @@ final class MinecraftNativeSurfaceSnapshot {
     }
 
     private static MinecraftNativeSurfaceSnapshot generateProviderSurfaceChunk(
-            net.minecraft.world.level.ServerLevelAccessor level,
+            net.minecraft.world.level.WorldGenLevel level,
             StructureManager structureManager,
             ChunkPos chunkPos,
             NoiseBasedChunkGenerator generator,
@@ -613,7 +609,7 @@ final class MinecraftNativeSurfaceSnapshot {
         generator.fillFromNoise(blender, randomState, structureManager, providerChunk).join();
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.fillFromNoise", stageStart);
         var sample = remote ? null : SkyforgeClusterProviderCaveSurvey.observe(providerChunk, generator);
-        if (region != null && SkyforgeClusterSummits.hub()) {
+        if (SkyforgeClusterSummits.hub()) {
             sample = SkyforgeClusterProviderCaveSurvey.capture(providerChunk, generator);
         }
         var tile = Boolean.getBoolean(SkyforgeNeoForge1211DevRuntime.ALPHA_CLUSTER_REVIEW_PROPERTY)
@@ -636,7 +632,6 @@ final class MinecraftNativeSurfaceSnapshot {
         }
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.buildSurface", stageStart);
         // Noise supplies the accepted cavities. Surface rules can still replace the host rock.
-        if (region == null) return capture(providerChunk, generator.getSeaLevel() - 1, scanCeiling(providerChunk));
         stageStart = SkyforgeRuntimePerformanceMetrics.start();
         MinecraftNativeSurfaceSnapshot captured = capture(
                 providerChunk,
@@ -666,7 +661,7 @@ final class MinecraftNativeSurfaceSnapshot {
         SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.captureSurface", stageStart);
         if (SkyforgeClusterSummits.hub() && sample != null) {
             long started = SkyforgeRuntimePerformanceMetrics.start();
-            SkyforgeClusterSourceCarvers.capture(region, generator, randomState, providerChunk, sample);
+            SkyforgeClusterSourceCarvers.capture(level, generator, randomState, providerChunk, sample);
             SkyforgeRuntimePerformanceMetrics.recordSince("terrain.providerSnapshot.carvers", started);
         }
         return captured;

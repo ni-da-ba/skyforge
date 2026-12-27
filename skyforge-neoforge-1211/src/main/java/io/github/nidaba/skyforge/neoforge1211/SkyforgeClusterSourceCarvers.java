@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.server.level.WorldGenRegion;
+import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.CarvingMask;
 import net.minecraft.world.level.chunk.ProtoChunk;
@@ -75,7 +75,7 @@ final class SkyforgeClusterSourceCarvers {
         }
     }
 
-    static void capture(WorldGenRegion region, NoiseBasedChunkGenerator generator, RandomState state,
+    static void capture(WorldGenLevel region, NoiseBasedChunkGenerator generator, RandomState state,
             ProtoChunk chunk, SkyforgeClusterProviderCaveSurvey.Sample sample) {
         var noise = chunk.getOrCreateNoiseChunk(unused -> {
             throw new IllegalStateException("Missing detached provider noise");

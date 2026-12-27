@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1629 matched all 7605 water beds with partially cached finished provider tiles. Measure cold tile generation and reuse before the same simulated approaches. Provider site selection remains warm. Keep actual fluid decisions on the physical survey.
+
 #1628 matched all ordered water fills on both eastern layouts after visiting every chunk. Next compare cached raw provider surfaces and authored island support against those fills before destination generation. This checks warm source reuse only. Physical containment remains mandatory.
 
 #1627 confirmed partial surveys recover only a subset of eastern massif water. Compare detached per-chunk observations against complete landscape selection on both layouts. The full survey remains authoritative for placement. No live streaming or multiplayer claim.
