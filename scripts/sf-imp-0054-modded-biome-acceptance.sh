@@ -123,6 +123,16 @@ verify_server_result() {
       grep -Eq '^forecastExact=[1-9][0-9]*$' "$result"
       grep -Eq '^forecastMaxStepUs=[1-9][0-9]*$' "$result"
       grep -Eq '^forecastMaxServerUs=[1-9][0-9]*$' "$result"
+      for field in Lead Overlap Remaining Spare Gate; do
+        grep -Eq "^forecast${field}Us=[0-9]+$" "$result"
+      done
+      awk -F= '/^forecastLeadUs=/ {lead=$2} /^forecastOverlapUs=/ {overlap=$2}
+               /^forecastRemainingUs=/ {remaining=$2} /^forecastSpareUs=/ {spare=$2}
+               /^forecastGateUs=/ {gate=$2} /^forecastUs=/ {total=$2}
+               /^approachDemandToFirstUs=/ {first=$2}
+               END {exit !(overlap>0 && remaining*spare==0 && gate+0>=remaining+0 && first+0>=gate+0 &&
+                           lead-overlap-spare>=0 && lead-overlap-spare<=1 &&
+                           total-overlap-remaining>=0 && total-overlap-remaining<=1)}' "$result"
       awk -F= '/^forecastServerChecks=/ {checks=$2} END {exit !(checks>2)}' "$result"
       awk -F= '/^forecastGenerated=/ {generated=$2} /^forecastReused=/ {reused=$2}
                /^forecastSteps=/ {steps=$2} /^approachFootprint=/ {all=$2}

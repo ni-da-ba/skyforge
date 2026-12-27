@@ -596,6 +596,13 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         private int partialSamples;
         private SkyforgeClusterWaterPlan waterPlan;
         private SkyforgeClusterWaterForecast forecast;
+        private long demandNanos;
+
+        private void startForecast(ServerLevel level) {
+            if (forecast != null || keys.isEmpty()) throw new IllegalStateException("Invalid lookahead " + label);
+            forecast = new SkyforgeClusterWaterForecast(level, volume.id(), keys);
+            forecast.advance();
+        }
         private long captureNanos;
 
         private void captureWater(ServerLevel level) {
@@ -660,14 +667,21 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                         .thenComparingInt(k -> ChunkPos.getZ(k))).toList();
                 startTick = level.getGameTime();
                 if (!reopen) MinecraftNativeSurfaceSnapshot.auditCaches(label + "Before");
+                if (!reopen && ordinal == 6) {
+                    // Overlap only work the preceding island already requires.
+                    satellites.stream().filter(s -> s.volume.id().groupOrdinal() == 7)
+                            .findFirst().orElseThrow().startForecast(level);
+                }
                 if (!reopen && ordinal == 7) {
-                    forecast = new SkyforgeClusterWaterForecast(level, volume.id(), keys);
+                    if (forecast == null) throw new IllegalStateException("Missing forecast at arrival");
+                    demandNanos = System.nanoTime();
                 }
             }
             if (forecast != null && preparedForecast == null) {
                 if (!forecast.advance()) return false;
                 preparedForecast = forecast;
-                firstApproach = new SkyforgeClusterApproach(level, volume.id(), keys);
+                forecast.recordLead(demandNanos);
+                firstApproach = new SkyforgeClusterApproach(level, volume.id(), keys, demandNanos);
             }
             if (!reopen && ordinal == 7 && firstApproach != null) {
                 if (!firstApproach.advance()) return false;
@@ -757,6 +771,9 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     }
 
     private static boolean serviceSatellites(ServerLevel level) {
+        // Observe completion even when population consumes this tick's entire budget.
+        for (var s : satellites)
+            if (s.forecast != null && s.arrival == null) s.forecast.advance();
         int budget = REVIEW_CHUNKS_PER_TICK;
         for (var s : satellites) {
             if (s.pending.isEmpty() || !s.approach(level, false) || !s.waterReady(level)) continue;

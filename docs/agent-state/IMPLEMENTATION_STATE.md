@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1631 — start the eastern massif forecast when member 6 begins requesting chunks. Record worker completion independently of polling. Separate remaining work, time at the readiness gate and time to the first loaded approach chunk. No extra travel delay, new tickets or early tile publication. Compare both islands against the serial reference and retain physical water checks.
+
 After #1630 — run one detached forecast worker per staged massif. Capture provider inputs and geometry references on the server, check completion without waiting and publish only complete results. Cancel between tiles on reset. Compare timings with the synchronous 12.4 s runs and verify all water beds, tile reuse and restart. First approach still waits for readiness. No concurrent player load or sustained tick budget claim.
 
 After #1629 — bypass both provider tile caches for the eastern massif interior. Prepare one complete source tile per advance including cave and geology samples. Publish only after completion, consume once by owner, provider, random state and source coordinates, and require no leftovers. Measure maximum step and wall time. Site selection and auxiliary caches remain warm. Acceptance only, no claim of live tick safety.
