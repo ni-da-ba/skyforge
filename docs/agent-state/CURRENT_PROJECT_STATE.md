@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1633 finished planning before demand on both layouts with member 5 launch. Measure server tick distributions over the eastern sequence and the concurrent forecast window before considering live use.
+
 #1632 overlapped 90–92% of eastern massif work with member 6, leaving about 1.8 seconds at the forecast gate. Compare starting at member 5 against member 6 on the same runner, timing through completion of all three eastern islands.
 
 #1631 matched the synchronous reference with background preparation. Measure how much forecast time overlaps the prior island and how long the server waits for the first requested chunk. This uses staged generation as a proxy for lead time.

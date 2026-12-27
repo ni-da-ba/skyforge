@@ -158,6 +158,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
 
     static synchronized void resetClusterWorld() {
         regionalClock = null;
+        tickProfile = null;
         returnProof = null;
         firstApproach = null;
         preparedForecast = null;
@@ -523,6 +524,22 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     private static volatile SkyforgeClusterApproach firstApproach;
     private static volatile SkyforgeClusterWaterForecast preparedForecast;
     private static RegionalClock regionalClock;
+    private static SkyforgeClusterTickProfile tickProfile;
+    private static long tickStart;
+
+    static void regionalStep(String name, long begin) {
+        if (tickProfile != null) tickProfile.step(name, begin);
+    }
+
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
+    static void startRegionalTick(ServerTickEvent.Pre event) {
+        if (SkyforgeAutomatedAcceptanceHarness.serverMode()) tickStart = System.nanoTime();
+    }
+
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
+    static void endRegionalTick(ServerTickEvent.Post event) {
+        if (tickProfile != null && tickProfile.sample(tickStart, System.nanoTime())) tickProfile = null;
+    }
 
     private record RegionalClock(long start, int launch) {
         void mark(String phase) {
@@ -567,6 +584,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     private static boolean returnReady(ServerLevel level) {
         if (!SkyforgeAlphaClusterCatalog.regionalPairEnabled()) return true;
         if (returnProof == null) {
+            long auditStart = System.nanoTime();
             var tickets = new LinkedHashSet<Long>();
             var owned = new LinkedHashSet<Long>();
             for (var s : satellites) if (s.staged()) {
@@ -585,6 +603,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 owned.addAll(s.keys);
             }
             returnProof = new SkyforgeClusterReturn(level, tickets, owned);
+            regionalStep("ReturnAudit", auditStart);
         }
         return returnProof.advance();
     }
@@ -610,6 +629,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         private void startForecast(ServerLevel level) {
             if (forecast != null || keys.isEmpty()) throw new IllegalStateException("Invalid lookahead " + label);
             forecast = new SkyforgeClusterWaterForecast(level, volume.id(), keys);
+            tickProfile.track(forecast);
             forecast.advance();
         }
         private long captureNanos;
@@ -680,6 +700,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     int launch = Integer.parseInt(System.getenv().getOrDefault("SF_FORECAST_START", "5"));
                     if (launch != 5 && launch != 6) throw new IllegalArgumentException("Invalid forecast start");
                     regionalClock = new RegionalClock(System.nanoTime(), launch);
+                    tickProfile = new SkyforgeClusterTickProfile();
                     SkyforgeAutomatedAcceptanceHarness.record(Map.of("regionalLaunch", launch));
                 }
                 if (!reopen && ordinal == regionalClock.launch()) {
@@ -771,7 +792,9 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                             "partialWaterConfirmed", earlyWater.size(), "partialWaterTotal", complete.size()));
                     earlyWater.clear();
                 }
+                long installStart = System.nanoTime();
                 lake.installMember(level, volume, label, choice, audit.water, audit, biome);
+                regionalStep(label + "Install", installStart);
                 return resolved = lake.passageReady(level, label, keys);
             }
             if (search == null) {
@@ -791,7 +814,16 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             if (s.forecast != null && s.arrival == null) s.forecast.advance();
         int budget = REVIEW_CHUNKS_PER_TICK;
         for (var s : satellites) {
-            if (s.pending.isEmpty() || !s.approach(level, false) || !s.waterReady(level)) continue;
+            if (s.pending.isEmpty()) continue;
+            long begin = s.staged() ? System.nanoTime() : 0;
+            boolean arrived = s.approach(level, false);
+            if (tickProfile != null && s.staged()) tickProfile.step(s.label + "Arrival", begin);
+            if (!arrived) continue;
+            begin = tickProfile == null ? 0 : System.nanoTime();
+            boolean ready = s.waterReady(level);
+            if (tickProfile != null) tickProfile.subtotal(s.label + "WaterAndPassage", begin);
+            if (!ready) continue;
+            begin = tickProfile == null ? 0 : System.nanoTime();
             var it = s.pending.iterator();
             while (it.hasNext()) {
                 var pos = new ChunkPos(it.next());
@@ -820,8 +852,12 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     persistReviewBiome(level, chunk, s.volume, resolver);
                 }
                 it.remove();
-                if (--budget == 0) return false;
+                if (--budget == 0) {
+                    if (tickProfile != null) tickProfile.step(s.label + "Population", begin);
+                    return false;
+                }
             }
+            if (tickProfile != null) tickProfile.step(s.label + "Population", begin);
         }
         boolean done = satellites.stream().allMatch(s -> s.pending.isEmpty());
         if (SkyforgeClusterSummits.hub()) {
@@ -832,8 +868,11 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             if (java.util.Collections.disjoint(reviewCatchup, providerProofChunkKeys)
                     && java.util.Collections.disjoint(reviewBiomeChunksPending, providerProofChunkKeys))
                 done &= finishMember(level, lake, 1, providerProofChunkKeys, UPPER_BIOME);
-            for (var s : satellites) if (s.pending.isEmpty())
+            for (var s : satellites) if (s.pending.isEmpty()) {
+                long begin = tickProfile == null ? 0 : System.nanoTime();
                 done &= finishMember(level, lake, s.volume.id().groupOrdinal(), s.keys, s.biome);
+                if (tickProfile != null) tickProfile.step(s.label + "Finish", begin);
+            }
         }
         return done;
     }
@@ -871,6 +910,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             SkyforgeAutomatedAcceptanceHarness.record(Map.of("member" + ordinal + "OrphanGrass", removed));
         }
         finishedSurfaceFields.add(ordinal);
+        if (tickProfile != null && ordinal == 7) tickProfile.finish();
         if (regionalClock != null && ordinal >= 5 && ordinal <= 7)
             regionalClock.mark("Finished" + ordinal);
         return true;

@@ -1,0 +1,26 @@
+package io.github.nidaba.skyforge.neoforge1211;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+final class SkyforgeClusterTickProfileTest {
+    @Test
+    void nearestRanksAndStrictOverrunsUseNanosecondsBeforeRounding() {
+        var result = new HashMap<String, Object>();
+        var times = new ArrayList<Long>();
+        for (long i = 100; i > 0; i--) times.add(i * 1_000_000L);
+        SkyforgeClusterTickProfile.summarize(result, "test", times);
+        for (int rank : new int[]{50, 95, 99, 100})
+            assertEquals(rank * 1000L, result.get("testP" + rank + "Us"));
+        assertEquals(50L, result.get("testOver50"));
+        assertEquals(0L, result.get("testOver100"));
+        SkyforgeClusterTickProfile.summarize(result, "one", new ArrayList<>(List.of(50_000_001L)));
+        assertEquals(1L, result.get("oneOver50"));
+        assertThrows(IllegalStateException.class, () -> SkyforgeClusterTickProfile.summarize(result, "empty", List.of()));
+    }
+}
