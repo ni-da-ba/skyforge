@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1633 — sample highest-priority Pre through lowest-priority Post and consecutive Pre intervals from first eastern admission through final member completion. Compare both forecast schedules, worker overlap and stage peaks. Include harness work in the measurement. No connected-player or production tick guarantee.
+
 After #1632 — time member 5 admission through member 7 interior and surface completion. Compare forecast launch at 5 and 6 in independent worlds on each layout's runner, reversing order between layouts. The extra replay is scoped to this experiment. Check saved generation digests and report total elapsed time separately from the gate. This remains a staged server workload.
 
 After #1631 — start the eastern massif forecast when member 6 begins requesting chunks. Record worker completion independently of polling. Separate remaining work, time at the readiness gate and time to the first loaded approach chunk. No extra travel delay, new tickets or early tile publication. Compare both islands against the serial reference and retain physical water checks.

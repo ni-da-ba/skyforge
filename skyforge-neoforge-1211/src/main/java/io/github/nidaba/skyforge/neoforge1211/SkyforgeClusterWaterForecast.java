@@ -26,7 +26,12 @@ final class SkyforgeClusterWaterForecast {
     private volatile boolean cancelled;
     private int checks;
     private long maxServerNanos;
-    private long completedNanos;
+    private volatile long completedNanos;
+
+    boolean overlaps(long begin, long end) {
+        long completion = completedNanos;
+        return end > start && (completion == 0 || begin < completion);
+    }
     private boolean reported;
     private final java.util.Iterator<Long> remaining;
     private final Map<Long, MinecraftNativeSurfaceSnapshot> prepared = new java.util.concurrent.ConcurrentHashMap<>();

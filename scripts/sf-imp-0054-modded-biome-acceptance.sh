@@ -122,6 +122,13 @@ verify_server_result() {
       grep -Eq '^partialWaterTotal=[1-9][0-9]*$' "$result"
       grep -Eq '^forecastExact=[1-9][0-9]*$' "$result"
       grep -Fxq "regionalLaunch=${SF_FORECAST_START:-5}" "$result"
+      for phase in Active Concurrent Interval; do
+        for metric in Count P50Us P95Us P99Us P100Us Over50 Over100 Over250 Over1000; do
+          grep -Eq "^tick${phase}${metric}=[0-9]+$" "$result"
+        done
+      done
+      awk -F= '/^tickActiveCount=/ {a=$2} /^tickConcurrentCount=/ {c=$2} /^tickIntervalCount=/ {i=$2}
+               END {exit !(a>1 && c>0 && c+0<=a+0 && i+1==a)}' "$result"
       awk -F= '/^regionalFinished5Us=/ {a=$2} /^regionalFinished6Us=/ {b=$2}
                /^regionalDemandUs=/ {d=$2} /^regionalFinished7Us=/ {c=$2}
                END {exit !(a>0 && b+0>a+0 && d+0>=b+0 && c+0>d+0)}' "$result"

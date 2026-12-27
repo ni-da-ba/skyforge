@@ -81,7 +81,7 @@ jobs:
         run: |
           set -euo pipefail
           script=scripts/sf-imp-0054-modded-biome-acceptance.sh
-          if [[ "$GITHUB_HEAD_REF" != codex/cluster-forecast-horizon || ! "$SF_BIOME_FIXTURE" =~ ^(hub|east)$ ]]; then
+          if [[ "$GITHUB_HEAD_REF" != codex/cluster-tick-latency || ! "$SF_BIOME_FIXTURE" =~ ^(hub|east)$ ]]; then
             exec bash "$script"
           fi
           # Same runner, independent worlds. Reverse execution order across layouts.
