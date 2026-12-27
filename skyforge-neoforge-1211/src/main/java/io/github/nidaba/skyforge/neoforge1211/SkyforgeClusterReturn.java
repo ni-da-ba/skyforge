@@ -55,6 +55,8 @@ final class SkyforgeClusterReturn {
         if (!owned.contains(key)) return;
         if ((phase != Phase.PROXIMITY && phase != Phase.RETURN) || event.isNewChunk() || !loaded.add(key))
             throw new IllegalStateException("Unexpected eastern load " + event.getChunk().getPos() + " during " + phase);
+        if (!(event.getChunk() instanceof LevelChunk chunk) || fingerprint(chunk) != before.get(key))
+            throw new IllegalStateException("Saved data differs at load " + event.getChunk().getPos());
     }
 
     boolean advance() {
@@ -70,7 +72,7 @@ final class SkyforgeClusterReturn {
                 long hash = fingerprint(chunk);
                 if (phase == Phase.CAPTURE) before.put(key, hash);
                 else if (before.get(key) != hash)
-                    throw new IllegalStateException("Blocks or biomes changed on return " + chunk.getPos());
+                    throw new IllegalStateException("Blocks or biomes changed after load " + chunk.getPos());
             }
             if (cursor < columns.size()) return false;
             cursor = 0;
@@ -104,6 +106,8 @@ final class SkyforgeClusterReturn {
                     SkyforgeClusterSummits.centerZ(6) >> 4);
             if (!owned.contains(destination.toLong())) throw new IllegalStateException("Outside eastern footprint");
             center = net.minecraft.core.SectionPos.of(destination, SkyforgeClusterSummits.water(6) >> 4);
+            if (level.getGameRules().getInt(net.minecraft.world.level.GameRules.RULE_RANDOMTICKING) != 0)
+                throw new IllegalStateException("Regional reconstruction requires deterministic random ticks");
             probe = new net.neoforged.neoforge.common.util.FakePlayer(level, new com.mojang.authlib.GameProfile(
                     java.util.UUID.fromString("eddf5f5d-1239-4507-886f-e5d2d23170da"), "SkyforgeTravel"));
             probe.setPosRaw(center.minBlockX() + 8.5, center.minBlockY() + 1, center.minBlockZ() + 8.5);
