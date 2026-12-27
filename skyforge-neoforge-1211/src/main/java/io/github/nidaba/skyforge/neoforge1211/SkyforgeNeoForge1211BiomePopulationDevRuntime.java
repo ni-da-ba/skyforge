@@ -527,6 +527,18 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     static void observeDeparture(net.neoforged.neoforge.event.level.ChunkEvent.Unload event) {
         var proof = returnProof;
         if (proof != null) proof.unloaded(event);
+        if (!SkyforgeAlphaClusterCatalog.regionalPairEnabled()
+                || !(event.getLevel() instanceof ServerLevel level) || level != level.getServer().overworld()
+                || !level.getServer().isSameThread()) return;
+        long key = event.getChunk().getPos().toLong();
+        for (var s : satellites) {
+            var owner = s.volume.id();
+            // Incomplete islands still need their exact ground for neighboring origins.
+            if (!s.keys.contains(key) || !finishedSurfaceFields.contains(owner.groupOrdinal())) continue;
+            boolean ground = SkyforgeNeoForge1211SurfaceStage.releaseFinishedGround(key, owner);
+            int phases = surfaceEcologyCoordinator.releaseFinishedChunk(owner, key);
+            if (proof != null) proof.released(key, ground, phases);
+        }
     }
 
     private static boolean returnReady(ServerLevel level) {
@@ -535,6 +547,17 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             var tickets = new LinkedHashSet<Long>();
             var owned = new LinkedHashSet<Long>();
             for (var s : satellites) if (s.staged()) {
+                if (!REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId())) {
+                    // Capture source-only evidence while the generator inputs still exist.
+                    var audit = new SurfaceBiomeAudit(s.volume.id(), s.biome);
+                    for (long key : s.keys.stream().sorted().toList())
+                        audit.collectGround(Objects.requireNonNull(level.getChunkSource().getChunkNow(
+                                ChunkPos.getX(key), ChunkPos.getZ(key))));
+                    SkyforgeAutomatedAcceptanceHarness.record(audit.water.evidence(s.label));
+                    SkyforgeAutomatedAcceptanceHarness.record(SkyforgeSurfaceComparison.evidence(s.label, audit.groundByChunk));
+                    audit.recordOverlap(s.label);
+                    SkyforgeClusterGeology.audit(level, s.label, s.keys, false);
+                }
                 tickets.addAll(s.arrival);
                 owned.addAll(s.keys);
             }
@@ -696,6 +719,30 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         if (keys.stream().noneMatch(k -> presentedReviewBiomeChunks.contains(new ReviewPresentationKey(owner, k))))
             return true;
         if (!SkyforgeClusterSurfaceReads.publish(level, owner, keys, base)) return false;
+        if (SkyforgeAlphaClusterCatalog.regionalPairEnabled()) {
+            int removed = 0;
+            for (long key : keys) {
+                var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(key)).orElse(null);
+                if (ground == null || !ground.belongsTo(owner)) continue;
+                for (long packed : ground.grassWrites) {
+                    var p = BlockPos.of(packed);
+                    var grass = net.minecraft.world.level.block.Blocks.TALL_GRASS;
+                    var state = level.getBlockState(p);
+                    if (!state.is(grass)) continue;
+                    var half = net.minecraft.world.level.block.state.properties.BlockStateProperties.DOUBLE_BLOCK_HALF;
+                    boolean upper = state.getValue(half)
+                            == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER;
+                    var other = level.getBlockState(upper ? p.below() : p.above());
+                    if (other.is(grass) && state.getValue(half) != other.getValue(half)
+                            && state.canSurvive(level, p)) continue;
+                    if (!level.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 18))
+                        throw new IllegalStateException("Failed to remove orphan grass at " + p);
+                    removed++;
+                }
+                ground.grassWrites.clear();
+            }
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of("member" + ordinal + "OrphanGrass", removed));
+        }
         finishedSurfaceFields.add(ordinal);
         return true;
     }
@@ -709,7 +756,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 SkyforgeClusterSurfaceReads.audit(level, s.volume.id().groupOrdinal(), s.keys, s.biome);
             SkyforgeClusterGeology.audit(level, "member0", forestProofChunkKeys, reopen);
             SkyforgeClusterGeology.audit(level, "member1", providerProofChunkKeys, reopen);
-            for (var s : satellites) SkyforgeClusterGeology.audit(level, s.label, s.keys, reopen);
+            for (var s : satellites) SkyforgeClusterGeology.audit(level, s.label, s.keys, reopen || s.staged());
         }
         for (var s : satellites) {
             var audit = new SurfaceBiomeAudit(s.volume.id(), s.biome);
@@ -741,7 +788,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     s.label + "InventoryRegionalRoots", audit.regionalRoots,
                     s.label + "InventoryMeadowBirch", audit.meadowBirch,
                     s.label + "InventoryOutsideRoots", audit.outsideRoots));
-            if (!REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId())) {
+            if (!s.staged() && !REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId())) {
                 SkyforgeAutomatedAcceptanceHarness.record(audit.water.evidence(s.label));
                 SkyforgeAutomatedAcceptanceHarness.record(SkyforgeSurfaceComparison.evidence(s.label, audit.groundByChunk));
                 audit.recordOverlap(s.label);

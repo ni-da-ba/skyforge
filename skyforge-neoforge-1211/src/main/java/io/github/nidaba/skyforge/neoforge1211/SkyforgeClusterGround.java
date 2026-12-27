@@ -9,6 +9,7 @@ import net.minecraft.world.level.ChunkPos;
 
 /** Confirmed writes before decoration of a single-owner alpha review chunk. */
 final class SkyforgeClusterGround {
+    final java.util.Set<Long> grassWrites = new java.util.HashSet<>();
     final SkyforgeClusterBiomeField field = new SkyforgeClusterBiomeField();
     boolean belongsTo(SkyIslandWorldVolumeId expected) { return owner.equals(expected); }
 

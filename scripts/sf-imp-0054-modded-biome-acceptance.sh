@@ -111,6 +111,15 @@ verify_server_result() {
     done
     grep -Eq '^travelUnloadTicks=[1-9][0-9]*$' "$result"
     grep -Eq '^travelReturnTicks=[1-9][0-9]*$' "$result"
+    grep -Eq '^travelProximityChunks=[1-9][0-9]*$' "$result"
+    grep -Eq '^travelProximityTicks=[1-9][0-9]*$' "$result"
+    if [[ "$result" == "$server_result" ]]; then
+      grep -Fxq "travelReleasedGround=$restored" "$result"
+      grep -Eq '^travelReleasedPhases=[1-9][0-9]*$' "$result"
+    else
+      grep -Fxq 'travelReleasedGround=0' "$result"
+      grep -Fxq 'travelReleasedPhases=0' "$result"
+    fi
     if [[ "$SF_BIOME_FIXTURE" == hub ]]; then
       grep -Fxq 'member6PassageHash=1066002857' "$result"
       grep -Fxq 'member6VolumeHash=7807652546517878820' "$result"

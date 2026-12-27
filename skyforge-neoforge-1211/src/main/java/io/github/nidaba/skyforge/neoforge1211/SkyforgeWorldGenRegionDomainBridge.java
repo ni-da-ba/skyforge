@@ -53,6 +53,14 @@ public final class SkyforgeWorldGenRegionDomainBridge {
     /** Resolve leaf/log conflicts against physical storage, without changing virtual feature reads. */
     public static boolean protectsTrunk(net.minecraft.world.level.chunk.LevelChunk chunk,
             BlockPos pos, BlockState incoming) {
+        if (incoming.is(net.minecraft.world.level.block.Blocks.TALL_GRASS)
+                && populationHeightVirtualizationActive() && SkyforgeAlphaClusterCatalog.regionalPairEnabled()
+                && !chunk.isOutsideBuildHeight(pos)) {
+            SkyforgeNeoForge1211SurfaceStage.clusterGround(chunk.getPos())
+                    .filter(g -> g.belongsTo(SkyforgePopulationExecutionStage.activeExecution().orElseThrow()
+                            .operation().volumeId()))
+                    .ifPresent(g -> g.grassWrites.add(pos.asLong()));
+        }
         if (!populationHeightVirtualizationActive() || !incoming.is(net.minecraft.tags.BlockTags.LEAVES)
                 || chunk.isOutsideBuildHeight(pos)) return false;
         var section = chunk.getSection(chunk.getSectionIndex(pos.getY()));

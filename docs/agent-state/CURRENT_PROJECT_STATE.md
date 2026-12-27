@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1625 matched 345 and 337 eastern chunks across same-session departure and return on both boots. Next release finished satellite generation records on unload and exercise player distance propagation before restoring the full comparison footprint. Unvisited terrain streaming and connected player travel remain open.
+
 #1624 passed both eastern layouts with intact bottom support and adjacent envelopes. Begin same-session departure and return on both fresh and reopened dedicated servers. Release only harness-owned eastern tickets. Player travel, progressive decoration and runtime cache reclamation remain open.
 
 #1623 matched both fresh groves and their reopens. Assess pre-live shell continuity, fresh snapshot cost and provider cache residency. Keep provider seed 592850352 and western controls fixed while varying the eastern catalog. This does not establish arbitrary provider seeds or live unloading.
