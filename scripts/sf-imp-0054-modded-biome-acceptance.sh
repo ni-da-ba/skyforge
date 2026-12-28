@@ -121,7 +121,7 @@ verify_server_result() {
       grep -Eq '^partialWaterConfirmed=[0-9]+$' "$result"
       grep -Eq '^partialWaterTotal=[1-9][0-9]*$' "$result"
       grep -Eq '^forecastExact=[1-9][0-9]*$' "$result"
-      for phase in ReturnAudit member7Search member7Install member7Commit; do
+      for phase in ReturnAudit member7Search member7Shell member7Install member7Commit member7Validate member7Write member7Habitat; do
         grep -Eq "^tickPeak${phase}Us=[1-9][0-9]*$" "$result"
       done
       grep -Fxq "regionalLaunch=${SF_FORECAST_START:-5}" "$result"

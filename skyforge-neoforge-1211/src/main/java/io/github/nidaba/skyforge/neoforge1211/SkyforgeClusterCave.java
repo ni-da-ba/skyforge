@@ -18,7 +18,7 @@ import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 /** Retain the lake witness and a native passage in fresh Basin review worlds. */
 final class SkyforgeClusterCave {
     private static final int WIDTH = 4;
-    private static final int SHELL = 3;
+    static final int SHELL = 3;
     static final int MAX_COMPONENT = 768;
     static final int MAX_Y = SkyforgeClusterLake.Y - 8 - SHELL - 1;
     private SkyforgeClusterProviderPassage search;

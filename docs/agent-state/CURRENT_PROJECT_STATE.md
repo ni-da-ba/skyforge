@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1634 isolated roughly one second each in massif cave commit and the unrelated pre-unload audit. Stage cave shell planning over ticks and measure validation, writes and habitat separately. Preserve live clearance and rollback.
+
 #1633 finished planning before demand on both layouts with member 5 launch. Measure server tick distributions over the eastern sequence and the concurrent forecast window before considering live use.
 
 #1632 overlapped 90–92% of eastern massif work with member 6, leaving about 1.8 seconds at the forecast gate. Compare starting at member 5 against member 6 on the same runner, timing through completion of all three eastern islands.
