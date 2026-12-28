@@ -73,14 +73,18 @@ final class SkyforgeClusterHubCaves {
 
     private void protect(BlockPos p) { protectedCells.add(p.asLong()); }
 
-    boolean protects(BlockPos p) { return protectedCells.contains(p.asLong()); }
+    private final SkyforgeClusterCaveShell.Protection openPassages =
+            new SkyforgeClusterCaveShell.Protection(Set.of());
+
+    boolean protects(BlockPos p) { return protectedCells.contains(p.asLong()) || openPassages.contains(p); }
     void auditField(ServerLevel level, String label, Set<Long> water,
             net.minecraft.resources.ResourceKey<net.minecraft.world.level.biome.Biome> land) {
         SkyforgeClusterBiomeField.audit(level, label, passages.getOrDefault(label, Set.of()), water, land);
     }
     boolean air(String label, BlockPos p) { return passages.getOrDefault(label, Set.of()).contains(p); }
 
-    private void remember(String label, Set<BlockPos> air, Set<BlockPos> exterior) {
+    private void remember(String label, Set<BlockPos> air, Set<BlockPos> exterior,
+            SkyforgeClusterCaveShell.Protection protection) {
         // Both the detached plan and restore transfer their final dry set.
         passages.put(label, java.util.Collections.unmodifiableSet(air));
         openings.put(label, java.util.Collections.unmodifiableSet(new HashSet<>(exterior)));
@@ -88,7 +92,7 @@ final class SkyforgeClusterHubCaves {
             protect(p);
             protect(p.below());
         }
-        if (!exterior.isEmpty()) air.forEach(this::protect);
+        if (!exterior.isEmpty()) openPassages.absorb(protection);
     }
 
     // No tickets or retained level/chunk references. A missing fresh sample
@@ -119,7 +123,8 @@ final class SkyforgeClusterHubCaves {
             throw new IllegalStateException("Early passage failed final admission " + label);
         if (committed) {
             long publishStart = System.nanoTime();
-            remember(label, search.geometry.join().dry(), search.exterior);
+            var plan = search.geometry.join();
+            remember(label, plan.dry(), search.exterior, plan.protection());
             rememberPool(label, search.pool);
             decorations.put(label, search.decorated);
             pending.put(label, search.land);
@@ -464,14 +469,13 @@ final class SkyforgeClusterHubCaves {
                 start = System.nanoTime();
                 // Keep the original host materials through native ore and moss
                 // placement. Trees can also turn a grass support into dirt.
-                for (var p : shell.positions()) {
+                for (var p : shell.faces()) {
                     if (exterior.contains(p)) continue;
                     var state = loaded(level, p).getBlockState(p);
-                    if (!state.is(net.minecraft.tags.BlockTags.DIRT)) continue;
-                    for (var direction : net.minecraft.core.Direction.values()) {
-                        if (best.contains(p.relative(direction))) { soil.add(p); break; }
-                    }
+                    if (state.is(net.minecraft.tags.BlockTags.DIRT)) soil.add(p);
                 }
+                SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Soil", start);
+                long plantsStart = System.nanoTime();
                 var cave = plan.air();
                 var lush = SkyforgeClusterBiomeField.publish(plan.votes(), biomeUndo);
                 var plants = SkyforgeClusterCaveHabitat.plan(level, water, cave, plan.origins(), label);
@@ -484,6 +488,8 @@ final class SkyforgeClusterHubCaves {
                         throw new IllegalStateException("Invalid cave decoration at " + p);
                     decorated.add(p);
                 }
+                SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Plants", plantsStart);
+                long lushStart = System.nanoTime();
                 long patchStart = SkyforgeRuntimePerformanceMetrics.start();
                 var patches = SkyforgeClusterLushPatch.plan(level, cave, lush, p -> solid(level, lake, p)
                         && !SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
@@ -496,6 +502,7 @@ final class SkyforgeClusterHubCaves {
                     if (cave.contains(p)) decorated.add(p);
                 }
                 SkyforgeRuntimePerformanceMetrics.recordSince("cluster.lushPatches", patchStart);
+                SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Lush", lushStart);
                 SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Habitat", start);
                 return true;
             } catch (RuntimeException failure) {
@@ -561,7 +568,7 @@ final class SkyforgeClusterHubCaves {
                     || SkyforgeClusterCave.buffered(p, q -> !air.contains(q)))
                 throw new IllegalStateException("Invalid daylight cell " + p);
         }
-        remember(label, air, sky);
+        remember(label, air, sky, new SkyforgeClusterCaveShell.Protection(sky.isEmpty() ? Set.of() : air));
         var pool = new SkyforgeClusterAquifer();
         for (String suffix : java.util.List.of("AquiferWater", "AquiferHead")) {
             for (long key : tag.getLongArray(label + suffix)) {

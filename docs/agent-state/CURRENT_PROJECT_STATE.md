@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1639 reduced validation and write time on both layouts, with mixed overall cave timings. Measure soil, plants, lush patches and publication separately while reusing the shell's first layer and preparing passage protection off-thread. Server fixture only.
+
 #1638 reused 186,982 of 240,979 dry passage cells across two layouts with matching final evidence. Commit still took 410–414 ms. Test a compact late write list with chunk-local validation. Live readiness remains open.
 
 #1637 reused 70943 early dry cells across two layouts. Test cross-chunk shell evidence from immutable FEATURES rock masks before LIGHT on the fresh server fixture. Live deployment and interrupted saves remain unproven.

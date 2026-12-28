@@ -78,13 +78,30 @@ final class SkyforgeClusterCaveTest {
                 return true;
             });
             expected.removeAll(cells);
+            var faces = new java.util.HashSet<BlockPos>();
+            for (var p : expected) for (var side : net.minecraft.core.Direction.values())
+                if (cells.contains(p.relative(side))) faces.add(p);
             for (int budget : new int[]{1, 17, 256, Integer.MAX_VALUE}) {
                 var plan = new SkyforgeClusterCaveShell(cells);
                 int remaining = expected.size() + cells.size();
                 while (!plan.advance(budget)) assertTrue(remaining-- > 0);
                 assertEquals(expected, plan.positions());
+                assertEquals(faces.size(), plan.faces().size());
+                assertEquals(faces, Set.copyOf(plan.faces()));
             }
         }
+    }
+
+    @Test
+    void passageMasksPreserveOverlappingSectionsAndNegativeCoordinates() {
+        var a = new BlockPos(-1, -1, 15);
+        var b = a.below(15);
+        var c = a.east();
+        var mask = new SkyforgeClusterCaveShell.Protection(Set.of(a, c));
+        mask.absorb(new SkyforgeClusterCaveShell.Protection(Set.of(b, a.south())));
+        var expected = Set.of(a, b, c, a.south());
+        for (var p : BlockPos.betweenClosed(-17, -17, -1, 16, 16, 31))
+            assertEquals(expected.contains(p), mask.contains(p));
     }
 
     @Test
