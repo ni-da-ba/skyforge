@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1636 — carve local provider components meeting the existing minimum after geology confirmation on fresh protochunks. Require the complete shell in owned rock with eight blocks of cover. Keep original states in transient ground for full selection. Verify every early cell remains air, belongs to the final dry set and is skipped exactly once. Compare approach solids adjusted for early air and final digests against the base. Server fixture only. A failed final check rejects the disposable world. No crash recovery or production promotion.
+
 At 0c0172cc2, habitat work took 69/75 ms while publication remained synchronous. Prepare the dry-only passage set separately from headroom and index protected block coordinates as packed longs, preserving saved passage membership.
 
 After #1635 — prepare cave air membership, sorted origins, biome counts and ordered writes from fixed geometry and copied habitat masks. Validate against live blocks and discard rejected aquifer contributions. Restore biome overrides and reverse the write journal on failure. Compare to the base on matched runners. Streaming partial edits still requires a visibility and save boundary.

@@ -162,6 +162,9 @@ public final class SkyforgeNeoForge1211SurfaceStage {
                     nativeSurfaceSnapshot, referenceTops);
             ground.comparison = comparison;
             if (transfer != null) ground.geology = transfer.confirm(chunk, written);
+            var owner = candidates.getFirst().id();
+            if (SkyforgeNeoForge1211BiomePopulationDevRuntime.earlyCaveFixture(owner))
+                SkyforgeClusterEarlyCave.carve(chunk, ground, owner);
             binding.clusterGround().put(chunk.getPos().toLong(), ground);
         }
         applyHydrology(chunk, binding);

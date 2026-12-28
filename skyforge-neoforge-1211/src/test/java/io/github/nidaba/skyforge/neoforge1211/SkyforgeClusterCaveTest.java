@@ -10,6 +10,15 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterCaveTest {
     @Test
+    void earlyPassagesKeepEveryShellCheckInsideTheirChunk() {
+        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+            boolean inside = SkyforgeClusterCave.buffered(new BlockPos(x - 16, 64, z),
+                    p -> (p.getX() >> 4) == -1 && (p.getZ() >> 4) == 0);
+            assertEquals(inside, SkyforgeClusterEarlyCave.interior(x) && SkyforgeClusterEarlyCave.interior(z));
+        }
+    }
+
+    @Test
     void detachedPlanKeepsAquiferFirstAndExcludesRejectedWaterFromBiomeVotes() {
         var bed = new BlockPos(0, 64, 0);
         var head = bed.above();
