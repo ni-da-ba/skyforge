@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+Matched runs at 0e3df7756 halved cave commit peaks but added 3.5–4.2 s to regional completion. Move only the two fixed coordinate expansions to a background task. Check residency again before joining a completed plan and keep all world operations synchronous.
+
 Dry shell slicing at 5bcaa9d4e matched 144 tracked values per layout. Live validation still took 503/393 ms. Extend the disjoint shell to wet cells with strict solid support, and use full-height chunk candidate bounds to prove exclusive ownership. Retain point classification for ambiguous chunks.
 
 After #1634 — replace overlapping radius-three scans at cave commit with a sliced multi-source expansion of the same Manhattan shell. Keep physical validation, ownership checks, mutation and rollback together. Compare the shell to the original predicate and verify generation against both prior layouts. The pre-unload acceptance audit remains a separate cost.

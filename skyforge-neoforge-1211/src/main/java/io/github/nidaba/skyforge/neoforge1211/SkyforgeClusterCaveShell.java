@@ -8,7 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 
 /** Multi-source Manhattan expansion. The selected passage stays fixed during planning.
- * Only geometry survives a yield. No block state or clearance result is cached. */
+ * No block state or clearance result is cached. */
 final class SkyforgeClusterCaveShell {
     private static final Direction[] SIDES = Direction.values();
     private final Set<BlockPos> passage;
@@ -21,6 +21,16 @@ final class SkyforgeClusterCaveShell {
     SkyforgeClusterCaveShell(Set<BlockPos> passage) {
         this.passage = passage;
         seeds = passage.iterator();
+    }
+
+    // Transfer exclusive access to both plans until join. No world, chunk or
+    // search reference escapes, even if the world closes before completion.
+    static java.util.concurrent.CompletableFuture<Void> prepare(
+            SkyforgeClusterCaveShell dry, SkyforgeClusterCaveShell wet) {
+        return java.util.concurrent.CompletableFuture.runAsync(() -> {
+            while (!dry.advance(4096)) { }
+            while (!wet.advance(4096)) { }
+        }, task -> Thread.ofVirtual().name("skyforge-cave-shell").start(task));
     }
 
     boolean advance(int budget) {

@@ -156,6 +156,7 @@ final class SkyforgeClusterHubCaves {
         private SkyforgeClusterCaveShell shell;
         private SkyforgeClusterCaveShell wetShell;
         private Set<BlockPos> wetCells;
+        private java.util.concurrent.CompletableFuture<Void> geometry;
         private final Set<Long> exclusive = new HashSet<>();
         private SkyforgeNeoForge1211ChunkAdapter checkedAdapter;
 
@@ -245,26 +246,18 @@ final class SkyforgeClusterHubCaves {
             }
             long started = System.nanoTime();
             if (shell != null) {
-                do {
-                    if (!shell.advance(256)) continue;
-                    if (wetShell == null) {
-                        wetCells = new HashSet<>(pool.water);
-                        wetCells.addAll(pool.head);
-                        wetShell = new SkyforgeClusterCaveShell(wetCells);
-                    }
-                    if (!wetShell.advance(256)) continue;
-                    // A sole candidate for a whole chunk excludes other owners
-                    // for every in-height point. Ambiguous chunks use exact checks.
-                    checkedAdapter = SkyforgeNeoForge1211SurfaceStage.activeAdapter();
-                    for (long key : chunks) {
-                        var chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key));
-                        var candidates = checkedAdapter.candidateVolumes(chunk);
-                        if (candidates.size() == 1 && candidates.getFirst().id().equals(volume.id()))
-                            exclusive.add(key);
-                    }
-                    return true;
-                } while (System.nanoTime() - started < 3_000_000L);
-                return false;
+                if (!geometry.isDone()) return false;
+                geometry.join();
+                // A sole candidate for a whole chunk excludes other owners
+                // for every in-height point. Ambiguous chunks use exact checks.
+                checkedAdapter = SkyforgeNeoForge1211SurfaceStage.activeAdapter();
+                for (long key : chunks) {
+                    var chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key));
+                    var candidates = checkedAdapter.candidateVolumes(chunk);
+                    if (candidates.size() == 1 && candidates.getFirst().id().equals(volume.id()))
+                        exclusive.add(key);
+                }
+                return true;
             }
             var checked = new HashMap<BlockPos, Boolean>();
             var edge = new HashMap<BlockPos, Boolean>();
@@ -321,6 +314,10 @@ final class SkyforgeClusterHubCaves {
                     pool.seal(best);
                     if (best.isEmpty()) return true;
                     shell = new SkyforgeClusterCaveShell(best);
+                    wetCells = new HashSet<>(pool.water);
+                    wetCells.addAll(pool.head);
+                    wetShell = new SkyforgeClusterCaveShell(wetCells);
+                    geometry = SkyforgeClusterCaveShell.prepare(shell, wetShell);
                     return false;
                 }
             } while (System.nanoTime() - started < 3_000_000L);
