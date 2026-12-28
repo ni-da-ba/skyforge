@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1635 reduced massif commit peaks to 394–510 ms. Stage biome votes, decoration origins and write ordering before commit. Keep mutations in one server turn while chunks are visible and saveable.
+
 #1634 isolated roughly one second each in massif cave commit and the unrelated pre-unload audit. Stage cave shell planning over ticks and measure validation, writes and habitat separately. Preserve live clearance and rollback.
 
 #1633 finished planning before demand on both layouts with member 5 launch. Measure server tick distributions over the eastern sequence and the concurrent forecast window before considering live use.

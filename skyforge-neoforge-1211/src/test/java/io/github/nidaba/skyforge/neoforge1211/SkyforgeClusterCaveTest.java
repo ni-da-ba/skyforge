@@ -10,6 +10,28 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterCaveTest {
     @Test
+    void detachedPlanKeepsAquiferFirstAndExcludesRejectedWaterFromBiomeVotes() {
+        var bed = new BlockPos(0, 64, 0);
+        var head = bed.above();
+        var dry = bed.east();
+        var inputs = java.util.Map.of(0L, new SkyforgeClusterBiomeField.Habitat(
+                new byte[]{SkyforgeClusterBiomeField.LUSH}, 64));
+        var wet = new java.util.LinkedHashSet<>(java.util.List.of(bed, head));
+        var plan = SkyforgeClusterCaveShell.prepare(new SkyforgeClusterCaveShell(Set.of(dry)),
+                new SkyforgeClusterCaveShell(wet), Set.of(head), Set.of(bed), inputs).join();
+        assertEquals(java.util.List.of(bed, head, dry), java.util.Arrays.asList(plan.order()));
+        assertEquals(Set.of(head, dry), plan.air());
+        assertEquals(Set.of(dry), plan.dry());
+        assertEquals(Set.of(0L), plan.origins());
+        var key = SkyforgeClusterBiomeField.cell(dry);
+        assertEquals(3, plan.votes().get(key)[0]);
+        var fallback = SkyforgeClusterCaveShell.plan(Set.of(dry), Set.of(), Set.of(), Set.of(), inputs);
+        assertEquals(0, fallback.wetCount());
+        assertEquals(Set.of(dry), fallback.air());
+        assertEquals(1, fallback.votes().get(key)[2]);
+    }
+
+    @Test
     void slicedShellMatchesEveryOriginalBufferAcrossSeamsAndDisconnectedPockets() {
         var random = new java.util.Random(1629L);
         for (int round = 0; round < 16; round++) {
