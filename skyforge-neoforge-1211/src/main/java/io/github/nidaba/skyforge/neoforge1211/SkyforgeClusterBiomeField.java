@@ -91,24 +91,49 @@ final class SkyforgeClusterBiomeField {
         return false;
     }
 
-    static Set<BlockPos> compile(Set<BlockPos> cave, Set<BlockPos> submerged, int datum) {
-        var lush = new java.util.TreeSet<BlockPos>();
+    record Habitat(byte[] masks, int bottom) {}
+
+    static Map<Long, Habitat> snapshot(long[] chunks, int datum) {
+        var inputs = new HashMap<Long, Habitat>();
+        for (long key : chunks) {
+            var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(key)).orElse(null);
+            if (ground == null || ground.caveSample == null) continue;
+            var sample = ground.caveSample;
+            inputs.put(key, new Habitat(sample.habitats.clone(), sample.bottom + datum - ground.sourceWater));
+        }
+        return inputs;
+    }
+
+    static Map<Long, int[]> votes(Set<BlockPos> cave, Set<BlockPos> submerged, Map<Long, Habitat> inputs) {
         var counts = new HashMap<Long, int[]>();
         for (var group : java.util.List.of(cave, submerged)) for (var p : group) {
-            var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(p)).orElseThrow();
-            if (ground.caveSample == null) continue;
-            int mask = SkyforgeClusterCaveHabitat.lookup(ground.caveSample, p, datum - ground.sourceWater);
+            var habitat = inputs.get(ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4));
+            if (habitat == null) continue;
+            int mask = SkyforgeClusterCaveHabitat.lookup(habitat.masks, habitat.bottom, p);
             var votes = counts.computeIfAbsent(cell(p), unused -> new int[3]);
             if ((mask & LUSH) != 0) votes[0]++;
             if ((mask & DRIPSTONE) != 0) votes[1]++;
             votes[2]++;
         }
+        return counts;
+    }
+
+    record Change(SkyforgeClusterBiomeField field, long key, ResourceKey<Biome> previous) {
+        void restore() {
+            if (previous == null) field.overrides.remove(key);
+            else field.overrides.put(key, previous);
+        }
+    }
+
+    static Set<BlockPos> publish(Map<Long, int[]> counts, java.util.List<Change> undo) {
+        var lush = new java.util.TreeSet<BlockPos>();
         counts.forEach((key, votes) -> {
             var biome = choose(votes[0], votes[1], votes[2]);
             if (biome == null) return;
             var base = BlockPos.of(key).multiply(4);
             var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(base)).orElseThrow();
             if (!ground.buried(base) || ground.field.waterReads.contains(key)) return;
+            undo.add(new Change(ground.field, key, ground.field.overrides.get(key)));
             ground.field.overrides.put(key, biome);
             if (biome.equals(Biomes.LUSH_CAVES)) lush.add(base);
         });

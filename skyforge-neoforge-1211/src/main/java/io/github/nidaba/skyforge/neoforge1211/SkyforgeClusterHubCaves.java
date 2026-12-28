@@ -156,7 +156,7 @@ final class SkyforgeClusterHubCaves {
         private SkyforgeClusterCaveShell shell;
         private SkyforgeClusterCaveShell wetShell;
         private Set<BlockPos> wetCells;
-        private java.util.concurrent.CompletableFuture<Void> geometry;
+        private java.util.concurrent.CompletableFuture<SkyforgeClusterCaveShell.Plan> geometry;
         private final Set<Long> exclusive = new HashSet<>();
         private SkyforgeNeoForge1211ChunkAdapter checkedAdapter;
 
@@ -317,7 +317,8 @@ final class SkyforgeClusterHubCaves {
                     wetCells = new HashSet<>(pool.water);
                     wetCells.addAll(pool.head);
                     wetShell = new SkyforgeClusterCaveShell(wetCells);
-                    geometry = SkyforgeClusterCaveShell.prepare(shell, wetShell);
+                    geometry = SkyforgeClusterCaveShell.prepare(shell, wetShell, pool.head, pool.water,
+                            SkyforgeClusterBiomeField.snapshot(chunks, water));
                     return false;
                 }
             } while (System.nanoTime() - started < 3_000_000L);
@@ -378,24 +379,28 @@ final class SkyforgeClusterHubCaves {
             for (var p : best) {
                 if (!terrain(level, lake, p) || otherOwner(level, p)) return false;
             }
-            var written = new HashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
+            var plan = geometry.join();
             if (!validatePool(level, lake)) {
                 pool.water.clear();
                 pool.head.clear();
+                // A rejected aquifer must contribute neither headroom nor biome votes.
+                plan = SkyforgeClusterCaveShell.plan(best, Set.of(), Set.of(), Set.of(),
+                        SkyforgeClusterBiomeField.snapshot(chunks, water));
             }
             SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Validate", start);
             start = System.nanoTime();
+            var written = new HashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
+            var order = plan.order();
+            var biomeUndo = new java.util.ArrayList<SkyforgeClusterBiomeField.Change>();
+            var old = new net.minecraft.world.level.block.state.BlockState[order.length];
+            int saved = 0;
             try {
-                for (var p : wetCells) {
-                    if (pool.water.isEmpty()) break;
-                    written.put(p, level.getBlockState(p));
-                    var block = pool.water.contains(p) ? Blocks.WATER : Blocks.CAVE_AIR;
+                for (int i = 0; i < order.length; i++) {
+                    var p = order[i];
+                    old[i] = level.getBlockState(p);
+                    saved++;
+                    var block = i < plan.wetCount() && pool.water.contains(p) ? Blocks.WATER : Blocks.CAVE_AIR;
                     if (!level.setBlock(p, block.defaultBlockState(), FLAGS))
-                        throw new IllegalStateException("Failed native aquifer write at " + p);
-                }
-                for (var p : best) {
-                    written.put(p, level.getBlockState(p));
-                    if (!level.setBlock(p, Blocks.CAVE_AIR.defaultBlockState(), FLAGS))
                         throw new IllegalStateException("Failed native passage write at " + p);
                 }
                 SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Write", start);
@@ -410,10 +415,9 @@ final class SkyforgeClusterHubCaves {
                         if (best.contains(p.relative(direction))) { soil.add(p); break; }
                     }
                 }
-                var cave = new HashSet<>(best);
-                cave.addAll(pool.head);
-                var lush = SkyforgeClusterBiomeField.compile(cave, pool.water, water);
-                var plants = SkyforgeClusterCaveHabitat.plan(level, water, cave, "member" + volume.id().groupOrdinal());
+                var cave = plan.air();
+                var lush = SkyforgeClusterBiomeField.publish(plan.votes(), biomeUndo);
+                var plants = SkyforgeClusterCaveHabitat.plan(level, water, cave, plan.origins(), label);
                 for (var entry : plants.entrySet()) {
                     var p = entry.getKey();
                     if (!cave.contains(p) || !level.getBlockState(p).isAir()
@@ -436,7 +440,10 @@ final class SkyforgeClusterHubCaves {
                 SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Habitat", start);
                 return true;
             } catch (RuntimeException failure) {
+                biomeUndo.forEach(SkyforgeClusterBiomeField.Change::restore);
                 written.forEach((p, state) -> level.setBlock(p, state, FLAGS));
+                // Undo patch overlays first, then restore the original host in reverse order.
+                for (int i = saved - 1; i >= 0; i--) level.setBlock(order[i], old[i], FLAGS);
                 throw failure;
             }
         }

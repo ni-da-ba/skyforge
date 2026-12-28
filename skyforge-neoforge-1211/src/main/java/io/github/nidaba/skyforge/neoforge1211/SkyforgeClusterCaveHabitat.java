@@ -52,9 +52,13 @@ final class SkyforgeClusterCaveHabitat {
     }
 
     static int lookup(SkyforgeClusterProviderCaveSurvey.Sample sample, BlockPos p, int shift) {
-        int layer = (p.getY() - shift - sample.bottom) >> 2;
+        return lookup(sample.habitats, sample.bottom + shift, p);
+    }
+
+    static int lookup(byte[] habitats, int bottom, BlockPos p) {
+        int layer = (p.getY() - bottom) >> 2;
         int index = layer * 16 + (p.getZ() & 12) + ((p.getX() & 15) >> 2);
-        return index < 0 || index >= sample.habitats.length ? 0 : sample.habitats[index];
+        return index < 0 || index >= habitats.length ? 0 : habitats[index];
     }
 
     static boolean decoration(BlockState state) {
@@ -66,9 +70,7 @@ final class SkyforgeClusterCaveHabitat {
     // Run count, spread, source height and offset modifiers in source space.
     // Scan and depth filters require the final island, and BiomeFilter would
     // see the old palette until the completed chunk is published.
-    private static Map<BlockPos, Integer> sites(ServerLevel level, int datum, Set<BlockPos> cave) {
-        var chunks = new java.util.TreeSet<Long>();
-        for (var p : cave) chunks.add(ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4));
+    private static Map<BlockPos, Integer> sites(ServerLevel level, int datum, Set<BlockPos> cave, Set<Long> chunks) {
         var registry = level.registryAccess().registryOrThrow(Registries.PLACED_FEATURE);
         var generator = level.getChunkSource().getGenerator();
         var sites = new HashMap<BlockPos, Integer>();
@@ -119,7 +121,7 @@ final class SkyforgeClusterCaveHabitat {
         return sites;
     }
 
-    static Map<BlockPos, BlockState> plan(ServerLevel level, int water, Set<BlockPos> cave, String label) {
+    static Map<BlockPos, BlockState> plan(ServerLevel level, int water, Set<BlockPos> cave, Set<Long> chunks, String label) {
         var registry = level.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE);
         var lichen = registry.getHolderOrThrow(CaveFeatures.GLOW_LICHEN).value();
         var drip = registry.getHolderOrThrow(CaveFeatures.POINTED_DRIPSTONE).value();
@@ -127,7 +129,7 @@ final class SkyforgeClusterCaveHabitat {
         var result = new HashMap<BlockPos, BlockState>();
         var positions = RandomSource.create(level.getSeed()).forkPositional();
         int common = 0, mineral = 0, lush = 0;
-        var sites = sites(level, water, cave);
+        var sites = sites(level, water, cave, chunks);
         for (var p : sites.keySet().stream().sorted().toList()) {
             int flags = sites.get(p);
             if ((flags & LICHEN) != 0) common++;
