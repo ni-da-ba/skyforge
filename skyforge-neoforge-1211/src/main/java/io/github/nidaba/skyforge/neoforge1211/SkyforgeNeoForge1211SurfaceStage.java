@@ -655,7 +655,7 @@ public final class SkyforgeNeoForge1211SurfaceStage {
         return () -> surface.waterEdge(adapter, owner, chunk);
     }
 
-    static SkyforgeNeoForge1211ChunkAdapter forecastAdapter() { return ACTIVE.get().adapter(); }
+    static SkyforgeNeoForge1211ChunkAdapter activeAdapter() { return ACTIVE.get().adapter(); }
 
     static Optional<SkyforgeExactVoxelSupportBounds.ColumnRange> integerSolidRange(
             SkyIslandWorldVolumeId volumeId,

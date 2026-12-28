@@ -154,6 +154,10 @@ final class SkyforgeClusterHubCaves {
         private int column;
         private int waits;
         private SkyforgeClusterCaveShell shell;
+        private SkyforgeClusterCaveShell wetShell;
+        private Set<BlockPos> wetCells;
+        private final Set<Long> exclusive = new HashSet<>();
+        private SkyforgeNeoForge1211ChunkAdapter checkedAdapter;
 
         Search(SkyIslandWorldVolume volume, ResourceKey<Biome> land) {
             this.land = land;
@@ -242,7 +246,23 @@ final class SkyforgeClusterHubCaves {
             long started = System.nanoTime();
             if (shell != null) {
                 do {
-                    if (shell.advance(256)) return true;
+                    if (!shell.advance(256)) continue;
+                    if (wetShell == null) {
+                        wetCells = new HashSet<>(pool.water);
+                        wetCells.addAll(pool.head);
+                        wetShell = new SkyforgeClusterCaveShell(wetCells);
+                    }
+                    if (!wetShell.advance(256)) continue;
+                    // A sole candidate for a whole chunk excludes other owners
+                    // for every in-height point. Ambiguous chunks use exact checks.
+                    checkedAdapter = SkyforgeNeoForge1211SurfaceStage.activeAdapter();
+                    for (long key : chunks) {
+                        var chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key));
+                        var candidates = checkedAdapter.candidateVolumes(chunk);
+                        if (candidates.size() == 1 && candidates.getFirst().id().equals(volume.id()))
+                            exclusive.add(key);
+                    }
+                    return true;
                 } while (System.nanoTime() - started < 3_000_000L);
                 return false;
             }
@@ -334,7 +354,21 @@ final class SkyforgeClusterHubCaves {
                     prefix + "At", witness));
         }
 
+        private boolean otherOwner(ServerLevel level, BlockPos p) {
+            if (!level.isOutsideBuildHeight(p) && exclusive.contains(ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4)))
+                return false;
+            return checkedAdapter.isSolidOwnedByOtherVolume(volume.id(), p.getX(), p.getY(), p.getZ());
+        }
+
+        private boolean validatePool(ServerLevel level, SkyforgeClusterLake lake) {
+            for (var p : wetShell.positions()) if (!solid(level, lake, p)) return false;
+            for (var p : wetCells) if (!solid(level, lake, p) || otherOwner(level, p)) return false;
+            return true;
+        }
+
         boolean commit(ServerLevel level, SkyforgeClusterLake lake) {
+            if (checkedAdapter != SkyforgeNeoForge1211SurfaceStage.activeAdapter())
+                throw new IllegalStateException("Cave ownership binding changed");
             String label = "member" + volume.id().groupOrdinal();
             long start = System.nanoTime();
             // A passage cell must itself be solid terrain. Only the disjoint
@@ -345,21 +379,12 @@ final class SkyforgeClusterHubCaves {
                 exterior.add(p);
             }
             for (var p : best) {
-                if (!terrain(level, lake, p)
-                        || SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
-                                volume.id(), p.getX(), p.getY(), p.getZ()).orElse(true)) return false;
+                if (!terrain(level, lake, p) || otherOwner(level, p)) return false;
             }
             var written = new HashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
-            var wetCells = new HashSet<>(pool.water);
-            wetCells.addAll(pool.head);
-            for (var p : wetCells) {
-                if (!SkyforgeClusterCave.buffered(p, q -> solid(level, lake, q))
-                        || SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
-                                volume.id(), p.getX(), p.getY(), p.getZ()).orElse(true)) {
-                    pool.water.clear();
-                    pool.head.clear();
-                    break;
-                }
+            if (!validatePool(level, lake)) {
+                pool.water.clear();
+                pool.head.clear();
             }
             SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Validate", start);
             start = System.nanoTime();

@@ -47,7 +47,7 @@ final class SkyforgeClusterWaterForecast {
         provider = generator.terrainProviderGenerator();
         state = generator.terrainProviderRandomState(level.getSeed(), level.registryAccess());
         offset = SkyforgeClusterSummits.existingSelection(state).source(new ChunkPos(0, 0), ordinal);
-        adapter = SkyforgeNeoForge1211SurfaceStage.forecastAdapter();
+        adapter = SkyforgeNeoForge1211SurfaceStage.activeAdapter();
         footprint = SkyforgeNeoForge1211SurfaceStage.waterEdge(owner, new ChunkPos(keys.iterator().next()));
         inputs = MinecraftNativeSurfaceSnapshot.SourceInputs.capture(level, level.structureManager());
         remaining = Set.copyOf(keys).iterator();
