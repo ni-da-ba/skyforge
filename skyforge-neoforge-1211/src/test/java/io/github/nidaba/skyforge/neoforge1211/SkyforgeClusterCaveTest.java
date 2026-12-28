@@ -27,17 +27,41 @@ final class SkyforgeClusterCaveTest {
                 new byte[]{SkyforgeClusterBiomeField.LUSH}, 64));
         var wet = new java.util.LinkedHashSet<>(java.util.List.of(bed, head));
         var plan = SkyforgeClusterCaveShell.prepare(new SkyforgeClusterCaveShell(Set.of(dry)),
-                new SkyforgeClusterCaveShell(wet), Set.of(head), Set.of(bed), inputs).join();
+                new SkyforgeClusterCaveShell(wet), Set.of(head), Set.of(bed), Set.of(), inputs).join();
         assertEquals(java.util.List.of(bed, head, dry), java.util.Arrays.asList(plan.order()));
         assertEquals(Set.of(head, dry), plan.air());
         assertEquals(Set.of(dry), plan.dry());
         assertEquals(Set.of(0L), plan.origins());
         var key = SkyforgeClusterBiomeField.cell(dry);
         assertEquals(3, plan.votes().get(key)[0]);
-        var fallback = SkyforgeClusterCaveShell.plan(Set.of(dry), Set.of(), Set.of(), Set.of(), inputs);
+        var fallback = SkyforgeClusterCaveShell.plan(Set.of(dry), Set.of(), Set.of(), Set.of(), Set.of(), inputs);
         assertEquals(0, fallback.wetCount());
         assertEquals(Set.of(dry), fallback.air());
         assertEquals(1, fallback.votes().get(key)[2]);
+    }
+
+    @Test
+    void earlyAirRemainsInHabitatButNeverInTheLateJournal() {
+        var left = new BlockPos(-1, 64, 0);
+        var right = left.east();
+        var late = right.east();
+        var bed = late.east();
+        var dry = Set.of(left, right, late);
+        var early = Set.of(left, right);
+        var inputs = java.util.Map.of(0L, new SkyforgeClusterBiomeField.Habitat(
+                new byte[]{SkyforgeClusterBiomeField.LUSH}, 64));
+        var plan = SkyforgeClusterCaveShell.plan(dry, Set.of(), Set.of(bed), Set.of(bed), early, inputs);
+        assertEquals(java.util.List.of(bed, late), java.util.Arrays.asList(plan.order()));
+        assertEquals(2, plan.preCarved().size());
+        assertEquals(java.util.List.of(right), plan.preCarved().get(0L));
+        assertEquals(dry, plan.air());
+        var fallback = SkyforgeClusterCaveShell.plan(dry, Set.of(), Set.of(), Set.of(), early, inputs);
+        assertEquals(java.util.List.of(late), java.util.Arrays.asList(fallback.order()));
+        assertEquals(2, fallback.votes().get(SkyforgeClusterBiomeField.cell(right))[2]);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () ->
+                SkyforgeClusterCaveShell.plan(dry, Set.of(), Set.of(), Set.of(), Set.of(bed), inputs));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () ->
+                SkyforgeClusterCaveShell.plan(dry, early, Set.of(), early, early, inputs));
     }
 
     @Test

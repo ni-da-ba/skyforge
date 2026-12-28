@@ -357,7 +357,7 @@ final class SkyforgeClusterHubCaves {
                     wetCells = new HashSet<>(pool.water);
                     wetCells.addAll(pool.head);
                     wetShell = new SkyforgeClusterCaveShell(wetCells);
-                    geometry = SkyforgeClusterCaveShell.prepare(shell, wetShell, pool.head, pool.water,
+                    geometry = SkyforgeClusterCaveShell.prepare(shell, wetShell, pool.head, pool.water, early.keySet(),
                             SkyforgeClusterBiomeField.snapshot(chunks, water));
                     return false;
                 }
@@ -409,9 +409,15 @@ final class SkyforgeClusterHubCaves {
                 throw new IllegalStateException("Cave ownership binding changed");
             String label = "member" + volume.id().groupOrdinal();
             long start = System.nanoTime();
-            for (var p : early.keySet()) {
-                if (!best.contains(p) || wetCells.contains(p) || !loaded(level, p).getBlockState(p).is(Blocks.CAVE_AIR))
-                    throw new IllegalStateException("Early cave disagrees with full selection at " + p);
+            var plan = geometry.join();
+            int verified = 0;
+            for (var batch : plan.preCarved().values()) {
+                var chunk = loaded(level, batch.getFirst());
+                for (var p : batch) {
+                    if (!chunk.getBlockState(p).is(Blocks.CAVE_AIR) || otherOwner(level, p))
+                        throw new IllegalStateException("Early cave changed at " + p);
+                    verified++;
+                }
             }
             // A passage cell must itself be solid terrain. Only the disjoint
             // outer shell may use the supported daylight exception.
@@ -420,17 +426,15 @@ final class SkyforgeClusterHubCaves {
                 if (!daylight(level, lake, p)) return false;
                 exterior.add(p);
             }
-            for (var p : best) {
-                // Early cells were checked for actual cave air above. Their full
-                // external shell is still validated against current terrain.
-                if ((!early.containsKey(p) && !terrain(level, lake, p)) || otherOwner(level, p)) return false;
+            for (int i = plan.wetCount(); i < plan.order().length; i++) {
+                var p = plan.order()[i];
+                if (!terrain(level, lake, p) || otherOwner(level, p)) return false;
             }
-            var plan = geometry.join();
             if (!validatePool(level, lake)) {
                 pool.water.clear();
                 pool.head.clear();
                 // A rejected aquifer must contribute neither headroom nor biome votes.
-                plan = SkyforgeClusterCaveShell.plan(best, Set.of(), Set.of(), Set.of(),
+                plan = SkyforgeClusterCaveShell.plan(best, Set.of(), Set.of(), Set.of(), early.keySet(),
                         SkyforgeClusterBiomeField.snapshot(chunks, water));
             }
             SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Validate", start);
@@ -440,14 +444,12 @@ final class SkyforgeClusterHubCaves {
             var biomeUndo = new java.util.ArrayList<SkyforgeClusterBiomeField.Change>();
             var old = new net.minecraft.world.level.block.state.BlockState[order.length];
             int saved = 0;
-            int skipped = 0;
+            int late = order.length - plan.wetCount();
+            if (verified != early.size() || verified + late != best.size())
+                throw new IllegalStateException("Early cave partition mismatch");
             try {
                 for (int i = 0; i < order.length; i++) {
                     var p = order[i];
-                    if (!early.isEmpty() && early.containsKey(p)) {
-                        skipped++;
-                        continue;
-                    }
                     old[i] = level.getBlockState(p);
                     saved = i + 1;
                     var block = i < plan.wetCount() && pool.water.contains(p) ? Blocks.WATER : Blocks.CAVE_AIR;
@@ -455,8 +457,8 @@ final class SkyforgeClusterHubCaves {
                         throw new IllegalStateException("Failed native passage write at " + p);
                 }
                 if (!early.isEmpty()) {
-                    if (skipped != early.size()) throw new IllegalStateException("Early cave reuse mismatch");
-                    SkyforgeAutomatedAcceptanceHarness.record(Map.of("earlyCaveReused", skipped));
+                    SkyforgeAutomatedAcceptanceHarness.record(Map.of("earlyCaveReused", verified,
+                            "earlyCaveLateDry", late, "earlyCaveBatches", plan.preCarved().size()));
                 }
                 SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Write", start);
                 start = System.nanoTime();
@@ -475,6 +477,8 @@ final class SkyforgeClusterHubCaves {
                 var plants = SkyforgeClusterCaveHabitat.plan(level, water, cave, plan.origins(), label);
                 for (var entry : plants.entrySet()) {
                     var p = entry.getKey();
+                    // Pre-carved air has no host entry in the late undo array.
+                    if (early.containsKey(p)) written.putIfAbsent(p, level.getBlockState(p));
                     if (!cave.contains(p) || !level.getBlockState(p).isAir()
                             || !level.setBlock(p, entry.getValue(), FLAGS))
                         throw new IllegalStateException("Invalid cave decoration at " + p);

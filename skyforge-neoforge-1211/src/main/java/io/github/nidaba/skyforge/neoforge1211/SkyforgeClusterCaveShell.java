@@ -27,29 +27,38 @@ final class SkyforgeClusterCaveShell {
     // Transfer exclusive access to both plans until join. No world, chunk or
     // search reference escapes, even if the world closes before completion.
     record Plan(Set<BlockPos> dry, Set<BlockPos> air, Set<Long> origins, Map<Long, int[]> votes,
-            BlockPos[] order, int wetCount) {}
+            BlockPos[] order, int wetCount, Map<Long, java.util.List<BlockPos>> preCarved) {}
 
     static Plan plan(Set<BlockPos> passage, Set<BlockPos> head, Set<BlockPos> water,
-            Set<BlockPos> wet, Map<Long, SkyforgeClusterBiomeField.Habitat> inputs) {
+            Set<BlockPos> wet, Set<BlockPos> early, Map<Long, SkyforgeClusterBiomeField.Habitat> inputs) {
+        // Group the live air check by chunk. Omit only these cells from the
+        // rollback journal, never from the shell, habitat or saved passage.
+        var batches = new java.util.HashMap<Long, java.util.List<BlockPos>>();
+        for (var p : early) {
+            if (!passage.contains(p) || wet.contains(p))
+                throw new IllegalStateException("Early cave disagrees with full selection at " + p);
+            long key = net.minecraft.world.level.ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4);
+            batches.computeIfAbsent(key, ignored -> new java.util.ArrayList<>()).add(p);
+        }
         var air = new HashSet<>(passage);
         air.addAll(head);
         var origins = new java.util.TreeSet<Long>();
         for (var p : air) origins.add(net.minecraft.world.level.ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4));
-        var order = new BlockPos[wet.size() + passage.size()];
+        var order = new BlockPos[wet.size() + passage.size() - early.size()];
         int i = 0;
         for (var p : wet) order[i++] = p;
-        for (var p : passage) order[i++] = p;
+        for (var p : passage) if (!early.contains(p)) order[i++] = p;
         return new Plan(new HashSet<>(passage), air, origins, SkyforgeClusterBiomeField.votes(air, water, inputs),
-                order, wet.size());
+                order, wet.size(), batches);
     }
 
     static java.util.concurrent.CompletableFuture<Plan> prepare(
             SkyforgeClusterCaveShell dry, SkyforgeClusterCaveShell wet, Set<BlockPos> head,
-            Set<BlockPos> water, Map<Long, SkyforgeClusterBiomeField.Habitat> inputs) {
+            Set<BlockPos> water, Set<BlockPos> early, Map<Long, SkyforgeClusterBiomeField.Habitat> inputs) {
         return java.util.concurrent.CompletableFuture.supplyAsync(() -> {
             while (!dry.advance(4096)) { }
             while (!wet.advance(4096)) { }
-            return plan(dry.passage, head, water, wet.passage, inputs);
+            return plan(dry.passage, head, water, wet.passage, early, inputs);
         }, task -> Thread.ofVirtual().name("skyforge-cave-shell").start(task));
     }
 
