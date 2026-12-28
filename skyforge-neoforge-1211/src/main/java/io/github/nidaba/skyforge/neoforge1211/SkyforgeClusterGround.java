@@ -41,11 +41,24 @@ final class SkyforgeClusterGround {
         return geology.wasStone(i, state);
     }
     final SkyforgeClusterProviderCaveSurvey.Sample caveSample;
-    java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> earlyAir = java.util.Map.of();
-    long earlyNanos;
+    volatile java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> earlyAir = java.util.Map.of();
+    volatile long earlyNanos;
+    private BitSet buriedRock;
 
-    int originalTop(int x, int z) {
-        return tops[(x & 15) + 16 * (z & 15)];
+    void captureBuriedRock(net.minecraft.world.level.chunk.ChunkAccess terrain) {
+        var mask = new BitSet();
+        for (int i = solids.nextSetBit(0); i >= 0; i = solids.nextSetBit(i + 1)) {
+            int y = minimumY + (i >> 8);
+            if (tops[i & 255] - y < 8) continue;
+            var section = terrain.getSection(terrain.getSectionIndex(y));
+            if (SkyforgeClusterGeology.host(section.getBlockState(i & 15, y & 15, (i >> 4) & 15))) mask.set(i);
+        }
+        buriedRock = mask;
+    }
+
+    boolean buriedRock(BlockPos p) {
+        return buriedRock != null && p.getY() >= minimumY
+                && buriedRock.get((p.getY() - minimumY) * 256 + (p.getZ() & 15) * 16 + (p.getX() & 15));
     }
     final int sourceWater;
     private final SkyIslandWorldVolumeId owner;

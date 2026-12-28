@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1637 reused 70943 early dry cells across two layouts. Test cross-chunk shell evidence from immutable FEATURES rock masks before LIGHT on the fresh server fixture. Live deployment and interrupted saves remain unproven.
+
 #1636 left physical cave writes on the live server. Test only deeply buried, chunk-contained dry runs on fresh eastern massif protochunks. Require full-survey agreement and final saved terrain equivalence before expanding coverage.
 
 #1635 reduced massif commit peaks to 394–510 ms. Stage biome votes, decoration origins and write ordering before commit. Keep mutations in one server turn while chunks are visible and saveable.
