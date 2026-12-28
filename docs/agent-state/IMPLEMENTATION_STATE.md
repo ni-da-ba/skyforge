@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1639 — retain all three shell layers for containment. Use only immediate dry neighbours for post-carve soil inspection. Index open passage protection by section, rebuilding from saved dry positions on restore. Compare mantle counts, saved terrain and approach evidence in both layouts.
+
 After #1638 — partition sealed dry passages on the worker. Verify early air per chunk with current ownership and retain the full shell, habitat and saved passages. Journal only wet and remaining dry writes, including separate undo for decoration in pre-carved air. Require unchanged early counts and matched server results. Three WBY screens still report the pre-existing Sable rope failure.
 
 After #1637 — read same-owner buried rock masks across the LIGHT dependency ring while mutating only the target protochunk. Keep the minimum component proof local, defer uncertain runs and verify actual seam pairs. Reuse early dry admission during selection and retain final air, shell and ownership checks. Compare both layouts to the independent local-core path.

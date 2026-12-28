@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 
 /** Multi-source Manhattan expansion. The selected passage stays fixed during planning.
  * No block state or clearance result is cached. */
@@ -15,6 +16,7 @@ final class SkyforgeClusterCaveShell {
     private final Set<BlockPos> passage;
     private final Iterator<BlockPos> seeds;
     private final Set<BlockPos> shell = new HashSet<>();
+    private final java.util.List<BlockPos> faces = new java.util.ArrayList<>();
     private final ArrayDeque<BlockPos> frontier = new ArrayDeque<>();
     private int depth;
     private int left;
@@ -24,10 +26,41 @@ final class SkyforgeClusterCaveShell {
         seeds = passage.iterator();
     }
 
+    // Transfer section masks once. Two vertically stacked passages can share
+    // a section, so publishing a later member must preserve earlier bits.
+    static final class Protection {
+        private final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<java.util.BitSet> sections =
+                new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+
+        Protection(Set<BlockPos> dry) {
+            for (var p : dry) {
+                long key = SectionPos.asLong(p);
+                var bits = sections.get(key);
+                if (bits == null) {
+                    bits = new java.util.BitSet(4096);
+                    sections.put(key, bits);
+                }
+                bits.set(SectionPos.sectionRelativePos(p));
+            }
+        }
+
+        void absorb(Protection incoming) {
+            for (var entry : incoming.sections.long2ObjectEntrySet()) {
+                var prior = sections.putIfAbsent(entry.getLongKey(), entry.getValue());
+                if (prior != null) prior.or(entry.getValue());
+            }
+        }
+
+        boolean contains(BlockPos p) {
+            var bits = sections.get(SectionPos.asLong(p));
+            return bits != null && bits.get(SectionPos.sectionRelativePos(p));
+        }
+    }
+
     // Transfer exclusive access to both plans until join. No world, chunk or
     // search reference escapes, even if the world closes before completion.
     record Plan(Set<BlockPos> dry, Set<BlockPos> air, Set<Long> origins, Map<Long, int[]> votes,
-            BlockPos[] order, int wetCount, Map<Long, java.util.List<BlockPos>> preCarved) {}
+            BlockPos[] order, int wetCount, Map<Long, java.util.List<BlockPos>> preCarved, Protection protection) {}
 
     static Plan plan(Set<BlockPos> passage, Set<BlockPos> head, Set<BlockPos> water,
             Set<BlockPos> wet, Set<BlockPos> early, Map<Long, SkyforgeClusterBiomeField.Habitat> inputs) {
@@ -49,7 +82,7 @@ final class SkyforgeClusterCaveShell {
         for (var p : wet) order[i++] = p;
         for (var p : passage) if (!early.contains(p)) order[i++] = p;
         return new Plan(new HashSet<>(passage), air, origins, SkyforgeClusterBiomeField.votes(air, water, inputs),
-                order, wet.size(), batches);
+                order, wet.size(), batches, new Protection(passage));
     }
 
     static java.util.concurrent.CompletableFuture<Plan> prepare(
@@ -79,12 +112,15 @@ final class SkyforgeClusterCaveShell {
             }
             for (var side : SIDES) {
                 var q = p.relative(side);
-                if (!passage.contains(q) && shell.add(q) && depth + 1 < SkyforgeClusterCave.SHELL)
-                    frontier.addLast(q);
+                if (!passage.contains(q) && shell.add(q)) {
+                    if (depth == 0) faces.add(q);
+                    if (depth + 1 < SkyforgeClusterCave.SHELL) frontier.addLast(q);
+                }
             }
         }
         return false;
     }
 
     Set<BlockPos> positions() { return shell; }
+    java.util.List<BlockPos> faces() { return faces; }
 }
