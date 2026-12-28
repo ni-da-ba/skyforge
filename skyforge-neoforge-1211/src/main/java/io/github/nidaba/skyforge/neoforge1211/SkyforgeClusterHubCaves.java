@@ -175,7 +175,15 @@ final class SkyforgeClusterHubCaves {
                 peak = Math.max(peak, ground.earlyNanos);
                 early.putAll(ground.earlyAir);
             }
+            int seams = 0, pairs = 0;
+            for (var p : early.keySet()) {
+                if (!SkyforgeClusterEarlyCave.interior(p.getX() & 15)
+                        || !SkyforgeClusterEarlyCave.interior(p.getZ() & 15)) seams++;
+                if ((p.getX() & 15) == 15 && early.containsKey(p.east())) pairs++;
+                if ((p.getZ() & 15) == 15 && early.containsKey(p.south())) pairs++;
+            }
             if (count > 0) SkyforgeAutomatedAcceptanceHarness.record(Map.of(
+                    "earlyCaveSeamCells", seams, "earlyCavePairs", pairs,
                     "earlyCaveChunks", count, "earlyCaveCarved", carved, "earlyCaveCells", early.size(),
                     "earlyCaveTotalUs", total / 1000, "earlyCavePeakUs", peak / 1000));
         }
@@ -329,10 +337,10 @@ final class SkyforgeClusterHubCaves {
                                         && SkyforgeClusterCave.buffered(p, q -> checked.computeIfAbsent(q,
                                                 key -> solid(level, lake, key))));
                         SkyforgeClusterProviderPassage.collectVolume(ground.caveSample, pos, i,
-                                water - ground.sourceWater, p -> ground.owns(volume.id(), p)
+                                water - ground.sourceWater, p -> ground.earlyAir.containsKey(p) || (ground.owns(volume.id(), p)
                                         && SkyforgeClusterGeology.host(original(p, chunk.getBlockState(p)))
                                         && SkyforgeClusterCave.buffered(p, q ->
-                                                checked.computeIfAbsent(q, key -> solid(level, lake, key))), remaining);
+                                                checked.computeIfAbsent(q, key -> solid(level, lake, key)))), remaining);
                     }
                 } else if (!remaining.isEmpty()) {
                     networks.consider(SkyforgeClusterProviderPassage.take(remaining, Integer.MAX_VALUE));
@@ -413,7 +421,9 @@ final class SkyforgeClusterHubCaves {
                 exterior.add(p);
             }
             for (var p : best) {
-                if (!terrain(level, lake, p) || otherOwner(level, p)) return false;
+                // Early cells were checked for actual cave air above. Their full
+                // external shell is still validated against current terrain.
+                if ((!early.containsKey(p) && !terrain(level, lake, p)) || otherOwner(level, p)) return false;
             }
             var plan = geometry.join();
             if (!validatePool(level, lake)) {

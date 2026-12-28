@@ -1,6 +1,5 @@
 package io.github.nidaba.skyforge.neoforge1211;
 
-import io.github.nidaba.skyforge.world.SkyIslandWorldVolumeId;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import net.minecraft.core.BlockPos;
@@ -12,26 +11,39 @@ import net.minecraft.world.level.chunk.ImposterProtoChunk;
 
 /** Fresh server fixture only. A local connected subset meeting the normal minimum
  * cannot become too small when adjacent chunks add the rest of the component. */
-final class SkyforgeClusterEarlyCave {
+public final class SkyforgeClusterEarlyCave {
     static boolean interior(int local) {
         return local >= SkyforgeClusterCave.SHELL && local < 16 - SkyforgeClusterCave.SHELL;
     }
 
-    static void carve(ChunkAccess chunk, SkyforgeClusterGround ground, SkyIslandWorldVolumeId owner) {
-        if (!(chunk instanceof ProtoChunk) || chunk instanceof ImposterProtoChunk || ground.caveSample == null) return;
+    public static void beforeLight(net.minecraft.server.level.ServerLevel level, ChunkAccess chunk) {
+        if (!SkyforgeAutomatedAcceptanceHarness.serverMode() || !SkyforgeAlphaClusterCatalog.regionalPairEnabled()
+                || level != level.getServer().overworld() || !(chunk instanceof ProtoChunk)
+                || chunk instanceof ImposterProtoChunk || chunk.getPersistedStatus()
+                        .isOrAfter(net.minecraft.world.level.chunk.status.ChunkStatus.LIGHT)) return;
+        var owner = SkyforgeNeoForge1211DevRuntime.catalog().volumes().get(7).id();
+        if (!SkyforgeNeoForge1211BiomePopulationDevRuntime.earlyCaveFixture(owner)) return;
+        var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(chunk.getPos()).orElse(null);
+        if (ground == null || !ground.belongsTo(owner) || ground.caveSample == null || ground.earlyNanos != 0) return;
         long start = System.nanoTime();
         var pos = chunk.getPos();
         int shift = SkyforgeClusterSummits.water(owner.groupOrdinal()) - ground.sourceWater;
         var candidates = new LinkedHashSet<BlockPos>();
-        var checked = new HashMap<BlockPos, Boolean>();
+        // LIGHT requires INITIALIZE_LIGHT in the surrounding ring. Read only
+        // pre-carve masks published at FEATURES, never a neighbor's live state.
+        var ring = new SkyforgeClusterGround[9];
+        for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+            var neighbor = new net.minecraft.world.level.ChunkPos(pos.x + dx, pos.z + dz);
+            ring[4 + dx + 3 * dz] = SkyforgeNeoForge1211SurfaceStage.clusterGround(neighbor)
+                    .filter(g -> g.belongsTo(owner)).orElse(null);
+        }
         for (int i = 0; i < 256; i++) {
-            if (!interior(i & 15) || !interior(i >> 4)) continue;
             SkyforgeClusterProviderPassage.collectVolume(ground.caveSample, pos, i, shift,
                     p -> ground.owns(owner, p) && SkyforgeClusterGeology.host(chunk.getBlockState(p))
-                            && SkyforgeClusterCave.buffered(p, q -> checked.computeIfAbsent(q, key ->
-                                    ground.owns(owner, key)
-                                    && ground.originalTop(key.getX(), key.getZ()) - key.getY() >= 8
-                                    && SkyforgeClusterGeology.host(chunk.getBlockState(key)))), candidates);
+                            && SkyforgeClusterCave.buffered(p, q -> {
+                                var g = ring[4 + ((q.getX() >> 4) - pos.x) + 3 * ((q.getZ() >> 4) - pos.z)];
+                                return g != null && g.buriedRock(q);
+                            }), candidates);
         }
         var networks = new SkyforgeClusterHubCaves.Networks();
         while (!candidates.isEmpty())
