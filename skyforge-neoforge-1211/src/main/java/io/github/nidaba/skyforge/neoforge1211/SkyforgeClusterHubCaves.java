@@ -103,8 +103,9 @@ final class SkyforgeClusterHubCaves {
             search.chunks = keys.stream().mapToLong(Long::longValue).sorted().toArray();
         }
         long searchStart = System.nanoTime();
+        boolean planning = search.shell != null;
         boolean complete = search.advance(level, lake);
-        SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Search", searchStart);
+        SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + (planning ? "Shell" : "Search"), searchStart);
         if (!complete) return false;
         long commitStart = System.nanoTime();
         searches.remove(label);
@@ -152,6 +153,7 @@ final class SkyforgeClusterHubCaves {
         private final Set<BlockPos> decorated = new HashSet<>();
         private int column;
         private int waits;
+        private SkyforgeClusterCaveShell shell;
 
         Search(SkyIslandWorldVolume volume, ResourceKey<Biome> land) {
             this.land = land;
@@ -238,6 +240,12 @@ final class SkyforgeClusterHubCaves {
                 }
             }
             long started = System.nanoTime();
+            if (shell != null) {
+                do {
+                    if (shell.advance(256)) return true;
+                } while (System.nanoTime() - started < 3_000_000L);
+                return false;
+            }
             var checked = new HashMap<BlockPos, Boolean>();
             var edge = new HashMap<BlockPos, Boolean>();
             do {
@@ -291,7 +299,9 @@ final class SkyforgeClusterHubCaves {
                         System.out.println("Native aquifer candidates " + volume.id().groupOrdinal()
                                 + " water=" + pool.water.size() + " headroom=" + pool.head.size());
                     pool.seal(best);
-                    return true;
+                    if (best.isEmpty()) return true;
+                    shell = new SkyforgeClusterCaveShell(best);
+                    return false;
                 }
             } while (System.nanoTime() - started < 3_000_000L);
             return false;
@@ -325,14 +335,17 @@ final class SkyforgeClusterHubCaves {
         }
 
         boolean commit(ServerLevel level, SkyforgeClusterLake lake) {
-            var checked = new HashMap<BlockPos, Boolean>();
+            String label = "member" + volume.id().groupOrdinal();
+            long start = System.nanoTime();
+            // A passage cell must itself be solid terrain. Only the disjoint
+            // outer shell may use the supported daylight exception.
+            for (var p : shell.positions()) {
+                if (solid(level, lake, p)) continue;
+                if (!daylight(level, lake, p)) return false;
+                exterior.add(p);
+            }
             for (var p : best) {
-                if (!SkyforgeClusterCave.buffered(p, q -> checked.computeIfAbsent(q, key -> {
-                    if (solid(level, lake, key)) return true;
-                    if (!daylight(level, lake, key)) return false;
-                    exterior.add(key);
-                    return true;
-                })) || !terrain(level, lake, p)
+                if (!terrain(level, lake, p)
                         || SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
                                 volume.id(), p.getX(), p.getY(), p.getZ()).orElse(true)) return false;
             }
@@ -348,6 +361,8 @@ final class SkyforgeClusterHubCaves {
                     break;
                 }
             }
+            SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Validate", start);
+            start = System.nanoTime();
             try {
                 for (var p : wetCells) {
                     if (pool.water.isEmpty()) break;
@@ -361,10 +376,12 @@ final class SkyforgeClusterHubCaves {
                     if (!level.setBlock(p, Blocks.CAVE_AIR.defaultBlockState(), FLAGS))
                         throw new IllegalStateException("Failed native passage write at " + p);
                 }
+                SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Write", start);
+                start = System.nanoTime();
                 // Keep the original host materials through native ore and moss
                 // placement. Trees can also turn a grass support into dirt.
-                for (var p : checked.keySet()) {
-                    if (best.contains(p) || exterior.contains(p)) continue;
+                for (var p : shell.positions()) {
+                    if (exterior.contains(p)) continue;
                     var state = loaded(level, p).getBlockState(p);
                     if (!state.is(net.minecraft.tags.BlockTags.DIRT)) continue;
                     for (var direction : net.minecraft.core.Direction.values()) {
@@ -394,6 +411,7 @@ final class SkyforgeClusterHubCaves {
                     if (cave.contains(p)) decorated.add(p);
                 }
                 SkyforgeRuntimePerformanceMetrics.recordSince("cluster.lushPatches", patchStart);
+                SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Habitat", start);
                 return true;
             } catch (RuntimeException failure) {
                 written.forEach((p, state) -> level.setBlock(p, state, FLAGS));

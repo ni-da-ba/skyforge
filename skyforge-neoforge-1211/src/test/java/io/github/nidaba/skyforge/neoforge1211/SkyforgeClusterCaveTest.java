@@ -10,6 +10,29 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterCaveTest {
     @Test
+    void slicedShellMatchesEveryOriginalBufferAcrossSeamsAndDisconnectedPockets() {
+        var random = new java.util.Random(1629L);
+        for (int round = 0; round < 16; round++) {
+            var cells = new java.util.LinkedHashSet<BlockPos>();
+            for (int i = 0; i < round * 8; i++)
+                cells.add(new BlockPos(random.nextInt(12) - 6, random.nextInt(9) - 4, 12 + random.nextInt(10)));
+            if (round > 0) cells.add(new BlockPos(-32, -10, 32));
+            var expected = new java.util.HashSet<BlockPos>();
+            for (var p : cells) SkyforgeClusterCave.buffered(p, q -> {
+                expected.add(q);
+                return true;
+            });
+            expected.removeAll(cells);
+            for (int budget : new int[]{1, 17, 256, Integer.MAX_VALUE}) {
+                var plan = new SkyforgeClusterCaveShell(cells);
+                int remaining = expected.size() + cells.size();
+                while (!plan.advance(budget)) assertTrue(remaining-- > 0);
+                assertEquals(expected, plan.positions());
+            }
+        }
+    }
+
+    @Test
     void variableLedgesKeepBothDirectionsAndLandingSupport() {
         for (int sign : new int[]{-1, 1}) {
             for (int dz : new int[]{0, 9, 18, 24}) {

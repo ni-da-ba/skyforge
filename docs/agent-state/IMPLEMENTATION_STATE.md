@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1634 — replace overlapping radius-three scans at cave commit with a sliced multi-source expansion of the same Manhattan shell. Keep physical validation, ownership checks, mutation and rollback together. Compare the shell to the original predicate and verify generation against both prior layouts. The pre-unload acceptance audit remains a separate cost.
+
 After #1633 — sample highest-priority Pre through lowest-priority Post and consecutive Pre intervals from first eastern admission through final member completion. Compare both forecast schedules, worker overlap and stage peaks. Include harness work in the measurement. No connected-player or production tick guarantee.
 
 After #1632 — time member 5 admission through member 7 interior and surface completion. Compare forecast launch at 5 and 6 in independent worlds on each layout's runner, reversing order between layouts. The extra replay is scoped to this experiment. Check saved generation digests and report total elapsed time separately from the gate. This remains a staged server workload.
