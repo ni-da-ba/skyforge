@@ -81,7 +81,7 @@ jobs:
         run: |
           set -euo pipefail
           script=scripts/sf-imp-0054-modded-biome-acceptance.sh
-          if [[ "$GITHUB_HEAD_REF" != codex/cluster-cave-staging || ! "$SF_BIOME_FIXTURE" =~ ^(hub|east)$ ]]; then
+          if [[ "$GITHUB_HEAD_REF" != codex/cluster-early-cave-core || ! "$SF_BIOME_FIXTURE" =~ ^(hub|east)$ ]]; then
             exec bash "$script"
           fi
           # Compare the PR base and merge on the same runner. Reverse order across layouts.
@@ -96,7 +96,10 @@ jobs:
           fi
           evidence=skyforge-neoforge-1211/build/acceptance/sf-imp-0054-modded-biome
           cp "$control/$evidence/server.properties" "$evidence/cave-base.properties"
-          fields='^(member[0-7].*(Hash|Digest|PassageCells)|travel.*(Hash|Digest)|approach(CenterBlocks|GeologySamples))='
+          awk -F= '/^approachCenterBlocks=/ {if (NR==FNR) base=$2; else current=$2}
+                   /^approachEarlyAir=/ {air=$2}
+                   END {exit !(base>0 && current+air==base)}' "$evidence/cave-base.properties" "$evidence/server.properties"
+          fields='^(member[0-7].*(Hash|Digest|PassageCells)|travel.*(Hash|Digest)|approachGeologySamples)='
           grep -E "$fields" "$evidence/server.properties" | sort > "$RUNNER_TEMP/long.fields"
           grep -E "$fields" "$evidence/cave-base.properties" | sort > "$RUNNER_TEMP/short.fields"
           diff -u "$RUNNER_TEMP/short.fields" "$RUNNER_TEMP/long.fields"

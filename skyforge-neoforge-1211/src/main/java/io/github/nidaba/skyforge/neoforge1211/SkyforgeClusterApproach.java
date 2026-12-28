@@ -92,6 +92,10 @@ final class SkyforgeClusterApproach {
                 if (!section.getBlockState(i & 15, i >> 8, (i >> 4) & 15).isAir()) solids++;
         }
         if (solids == 0) throw new IllegalStateException("Empty approach center");
+        for (var p : ground.earlyAir.keySet())
+            if (!chunk.getBlockState(p).is(net.minecraft.world.level.block.Blocks.CAVE_AIR))
+                throw new IllegalStateException("Lost early passage at " + p);
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of("approachEarlyAir", ground.earlyAir.size()));
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("approachStops", stops, "approachTicks", elapsed,
                 "approachMillis", (System.nanoTime() - startNanos) / 1_000_000L, "approachFirst", firstCount,
                 "approachPeak", peak, "approachFootprint", footprint.size(), "approachFresh", fresh.size(),

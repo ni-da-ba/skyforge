@@ -41,6 +41,12 @@ final class SkyforgeClusterGround {
         return geology.wasStone(i, state);
     }
     final SkyforgeClusterProviderCaveSurvey.Sample caveSample;
+    java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> earlyAir = java.util.Map.of();
+    long earlyNanos;
+
+    int originalTop(int x, int z) {
+        return tops[(x & 15) + 16 * (z & 15)];
+    }
     final int sourceWater;
     private final SkyIslandWorldVolumeId owner;
     private final ChunkPos chunk;

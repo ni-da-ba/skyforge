@@ -523,6 +523,12 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     private static volatile SkyforgeClusterReturn returnProof;
     private static volatile SkyforgeClusterApproach firstApproach;
     private static volatile SkyforgeClusterWaterForecast preparedForecast;
+
+    static boolean earlyCaveFixture(SkyIslandWorldVolumeId owner) {
+        return preparedForecast != null && owner.groupOrdinal() == 7
+                && SkyforgeAutomatedAcceptanceHarness.serverMode() && SkyforgeAlphaClusterCatalog.regionalPairEnabled()
+                && !REOPEN_ACCEPTANCE_CASE.equals(SkyforgeAutomatedAcceptanceHarness.caseId());
+    }
     private static RegionalClock regionalClock;
     private static SkyforgeClusterTickProfile tickProfile;
     private static long tickStart;

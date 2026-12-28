@@ -121,6 +121,9 @@ verify_server_result() {
       grep -Eq '^partialWaterConfirmed=[0-9]+$' "$result"
       grep -Eq '^partialWaterTotal=[1-9][0-9]*$' "$result"
       grep -Eq '^forecastExact=[1-9][0-9]*$' "$result"
+      awk -F= '/^earlyCaveCells=/ {cells=$2} /^earlyCaveReused=/ {reuse=$2}
+               /^earlyCaveCarved=/ {carved=$2} /^member7PassageCells=/ {total=$2}
+               END {exit !(carved>0 && cells>0 && reuse==cells && cells+0<=total+0)}' "$result"
       for phase in ReturnAudit member7Search member7Shell member7Install member7Commit member7Validate member7Write member7Habitat; do
         grep -Eq "^tickPeak${phase}Us=[1-9][0-9]*$" "$result"
       done

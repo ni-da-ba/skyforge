@@ -103,6 +103,7 @@ final class SkyforgeClusterHubCaves {
         if (search.footprint == null) {
             search.footprint = new HashSet<>(keys);
             search.chunks = keys.stream().mapToLong(Long::longValue).sorted().toArray();
+            search.captureEarly();
         }
         long searchStart = System.nanoTime();
         boolean planning = search.shell != null;
@@ -113,7 +114,10 @@ final class SkyforgeClusterHubCaves {
         searches.remove(label);
         if (SkyforgeAutomatedAcceptanceHarness.serverMode())
             System.out.println("Native cave selection " + label + " cells=" + search.best.size());
-        if (!search.best.isEmpty() && search.commit(level, lake)) {
+        boolean committed = !search.best.isEmpty() && search.commit(level, lake);
+        if (!committed && !search.early.isEmpty())
+            throw new IllegalStateException("Early passage failed final admission " + label);
+        if (committed) {
             long publishStart = System.nanoTime();
             remember(label, search.geometry.join().dry(), search.exterior);
             rememberPool(label, search.pool);
@@ -157,6 +161,30 @@ final class SkyforgeClusterHubCaves {
         private final Set<BlockPos> decorated = new HashSet<>();
         private int column;
         private int waits;
+        private final Map<BlockPos, net.minecraft.world.level.block.state.BlockState> early = new HashMap<>();
+
+        private void captureEarly() {
+            int count = 0, carved = 0;
+            long total = 0, peak = 0;
+            for (long key : chunks) {
+                var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(key)).orElse(null);
+                if (ground == null || ground.earlyNanos == 0) continue;
+                count++;
+                if (!ground.earlyAir.isEmpty()) carved++;
+                total += ground.earlyNanos;
+                peak = Math.max(peak, ground.earlyNanos);
+                early.putAll(ground.earlyAir);
+            }
+            if (count > 0) SkyforgeAutomatedAcceptanceHarness.record(Map.of(
+                    "earlyCaveChunks", count, "earlyCaveCarved", carved, "earlyCaveCells", early.size(),
+                    "earlyCaveTotalUs", total / 1000, "earlyCavePeakUs", peak / 1000));
+        }
+
+        private net.minecraft.world.level.block.state.BlockState original(BlockPos p,
+                net.minecraft.world.level.block.state.BlockState actual) {
+            if (!actual.is(Blocks.CAVE_AIR)) return actual;
+            return early.getOrDefault(p, actual);
+        }
         private SkyforgeClusterCaveShell shell;
         private SkyforgeClusterCaveShell wetShell;
         private Set<BlockPos> wetCells;
@@ -178,7 +206,7 @@ final class SkyforgeClusterHubCaves {
             if (ground == null || !ground.owns(volume.id(), p) || lake.contains(p)) return false;
             var chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
             if (chunk == null) return false;
-            var state = chunk.getBlockState(p);
+            var state = original(p, chunk.getBlockState(p));
             return state.getFluidState().isEmpty() && !(state.getBlock() instanceof FallingBlock)
                     && state.isCollisionShapeFullBlock(chunk, p);
         }
@@ -200,7 +228,7 @@ final class SkyforgeClusterHubCaves {
 
         private boolean terrain(ServerLevel level, SkyforgeClusterLake lake, BlockPos p) {
             if (!solid(level, lake, p)) return false;
-            var state = level.getBlockState(p);
+            var state = original(p, level.getBlockState(p));
             return SkyforgeClusterGeology.host(state)
                     || state.is(Blocks.DIRT) || state.is(Blocks.GRASS_BLOCK)
                     || state.is(Blocks.COARSE_DIRT) || state.is(Blocks.ANDESITE);
@@ -279,7 +307,7 @@ final class SkyforgeClusterHubCaves {
                     if ((column & 255) == 0)
                         SkyforgeClusterSourceCarvers.collect(ground.caveSample, pos, water - ground.sourceWater,
                                 p -> (Math.abs(p.getX()) > 12 || Math.abs(p.getZ()) > 12)
-                                        && ground.owns(volume.id(), p) && SkyforgeClusterGeology.host(chunk.getBlockState(p))
+                                        && ground.owns(volume.id(), p) && SkyforgeClusterGeology.host(original(p, chunk.getBlockState(p)))
                                         && SkyforgeClusterCave.buffered(p, q -> checked.computeIfAbsent(q,
                                                 key -> solid(level, lake, key))), cuts);
                     int until = column + 16;
@@ -297,12 +325,12 @@ final class SkyforgeClusterHubCaves {
                             for (int y = free; y < free + 12; y++) approach.remove(new BlockPos(x, y, z));
                         }
                         pool.collect(ground.caveSample, pos, i, water - ground.sourceWater,
-                                p -> ground.owns(volume.id(), p) && SkyforgeClusterGeology.host(chunk.getBlockState(p))
+                                p -> ground.owns(volume.id(), p) && SkyforgeClusterGeology.host(original(p, chunk.getBlockState(p)))
                                         && SkyforgeClusterCave.buffered(p, q -> checked.computeIfAbsent(q,
                                                 key -> solid(level, lake, key))));
                         SkyforgeClusterProviderPassage.collectVolume(ground.caveSample, pos, i,
                                 water - ground.sourceWater, p -> ground.owns(volume.id(), p)
-                                        && SkyforgeClusterGeology.host(chunk.getBlockState(p))
+                                        && SkyforgeClusterGeology.host(original(p, chunk.getBlockState(p)))
                                         && SkyforgeClusterCave.buffered(p, q ->
                                                 checked.computeIfAbsent(q, key -> solid(level, lake, key))), remaining);
                     }
@@ -373,6 +401,10 @@ final class SkyforgeClusterHubCaves {
                 throw new IllegalStateException("Cave ownership binding changed");
             String label = "member" + volume.id().groupOrdinal();
             long start = System.nanoTime();
+            for (var p : early.keySet()) {
+                if (!best.contains(p) || wetCells.contains(p) || !loaded(level, p).getBlockState(p).is(Blocks.CAVE_AIR))
+                    throw new IllegalStateException("Early cave disagrees with full selection at " + p);
+            }
             // A passage cell must itself be solid terrain. Only the disjoint
             // outer shell may use the supported daylight exception.
             for (var p : shell.positions()) {
@@ -398,14 +430,23 @@ final class SkyforgeClusterHubCaves {
             var biomeUndo = new java.util.ArrayList<SkyforgeClusterBiomeField.Change>();
             var old = new net.minecraft.world.level.block.state.BlockState[order.length];
             int saved = 0;
+            int skipped = 0;
             try {
                 for (int i = 0; i < order.length; i++) {
                     var p = order[i];
+                    if (!early.isEmpty() && early.containsKey(p)) {
+                        skipped++;
+                        continue;
+                    }
                     old[i] = level.getBlockState(p);
-                    saved++;
+                    saved = i + 1;
                     var block = i < plan.wetCount() && pool.water.contains(p) ? Blocks.WATER : Blocks.CAVE_AIR;
                     if (!level.setBlock(p, block.defaultBlockState(), FLAGS))
                         throw new IllegalStateException("Failed native passage write at " + p);
+                }
+                if (!early.isEmpty()) {
+                    if (skipped != early.size()) throw new IllegalStateException("Early cave reuse mismatch");
+                    SkyforgeAutomatedAcceptanceHarness.record(Map.of("earlyCaveReused", skipped));
                 }
                 SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Write", start);
                 start = System.nanoTime();
@@ -447,7 +488,7 @@ final class SkyforgeClusterHubCaves {
                 biomeUndo.forEach(SkyforgeClusterBiomeField.Change::restore);
                 written.forEach((p, state) -> level.setBlock(p, state, FLAGS));
                 // Undo patch overlays first, then restore the original host in reverse order.
-                for (int i = saved - 1; i >= 0; i--) level.setBlock(order[i], old[i], FLAGS);
+                for (int i = saved - 1; i >= 0; i--) if (old[i] != null) level.setBlock(order[i], old[i], FLAGS);
                 throw failure;
             }
         }
