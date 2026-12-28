@@ -21,6 +21,7 @@ final class SkyforgeClusterCaveTest {
                 new SkyforgeClusterCaveShell(wet), Set.of(head), Set.of(bed), inputs).join();
         assertEquals(java.util.List.of(bed, head, dry), java.util.Arrays.asList(plan.order()));
         assertEquals(Set.of(head, dry), plan.air());
+        assertEquals(Set.of(dry), plan.dry());
         assertEquals(Set.of(0L), plan.origins());
         var key = SkyforgeClusterBiomeField.cell(dry);
         assertEquals(3, plan.votes().get(key)[0]);

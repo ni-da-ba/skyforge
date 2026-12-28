@@ -26,7 +26,7 @@ final class SkyforgeClusterCaveShell {
 
     // Transfer exclusive access to both plans until join. No world, chunk or
     // search reference escapes, even if the world closes before completion.
-    record Plan(Set<BlockPos> air, Set<Long> origins, Map<Long, int[]> votes,
+    record Plan(Set<BlockPos> dry, Set<BlockPos> air, Set<Long> origins, Map<Long, int[]> votes,
             BlockPos[] order, int wetCount) {}
 
     static Plan plan(Set<BlockPos> passage, Set<BlockPos> head, Set<BlockPos> water,
@@ -39,7 +39,8 @@ final class SkyforgeClusterCaveShell {
         int i = 0;
         for (var p : wet) order[i++] = p;
         for (var p : passage) order[i++] = p;
-        return new Plan(air, origins, SkyforgeClusterBiomeField.votes(air, water, inputs), order, wet.size());
+        return new Plan(new HashSet<>(passage), air, origins, SkyforgeClusterBiomeField.votes(air, water, inputs),
+                order, wet.size());
     }
 
     static java.util.concurrent.CompletableFuture<Plan> prepare(

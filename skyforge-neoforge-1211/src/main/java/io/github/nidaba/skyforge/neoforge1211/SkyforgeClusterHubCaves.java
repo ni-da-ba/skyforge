@@ -52,7 +52,7 @@ final class SkyforgeClusterHubCaves {
             throw failure;
         }
         decorations.get(label).addAll(formations.keySet());
-        protectedCells.addAll(formations.keySet());
+        formations.keySet().forEach(this::protect);
         pending.remove(label);
         pendingSoil.remove(label);
         SkyforgeClusterLake.data(level).setDirty();
@@ -65,12 +65,15 @@ final class SkyforgeClusterHubCaves {
 
     private void rememberPool(String label, SkyforgeClusterAquifer pool) {
         pools.put(label, pool);
-        protectedCells.addAll(pool.water);
-        protectedCells.addAll(pool.head);
+        pool.water.forEach(this::protect);
+        pool.head.forEach(this::protect);
     }
-    private final Set<BlockPos> protectedCells = new HashSet<>();
+    private final it.unimi.dsi.fastutil.longs.LongOpenHashSet protectedCells =
+            new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
 
-    boolean protects(BlockPos p) { return protectedCells.contains(p); }
+    private void protect(BlockPos p) { protectedCells.add(p.asLong()); }
+
+    boolean protects(BlockPos p) { return protectedCells.contains(p.asLong()); }
     void auditField(ServerLevel level, String label, Set<Long> water,
             net.minecraft.resources.ResourceKey<net.minecraft.world.level.biome.Biome> land) {
         SkyforgeClusterBiomeField.audit(level, label, passages.getOrDefault(label, Set.of()), water, land);
@@ -78,15 +81,14 @@ final class SkyforgeClusterHubCaves {
     boolean air(String label, BlockPos p) { return passages.getOrDefault(label, Set.of()).contains(p); }
 
     private void remember(String label, Set<BlockPos> air, Set<BlockPos> exterior) {
-        // Nearby BlockPos values have correlated hashes. Avoid linear probing
-        // a dense immutable set on every neighbouring shell lookup.
-        passages.put(label, java.util.Collections.unmodifiableSet(new HashSet<>(air)));
+        // Both the detached plan and restore transfer their final dry set.
+        passages.put(label, java.util.Collections.unmodifiableSet(air));
         openings.put(label, java.util.Collections.unmodifiableSet(new HashSet<>(exterior)));
         for (var p : exterior) {
-            protectedCells.add(p);
-            protectedCells.add(p.below());
+            protect(p);
+            protect(p.below());
         }
-        if (!exterior.isEmpty()) protectedCells.addAll(air);
+        if (!exterior.isEmpty()) air.forEach(this::protect);
     }
 
     // No tickets or retained level/chunk references. A missing fresh sample
@@ -112,13 +114,15 @@ final class SkyforgeClusterHubCaves {
         if (SkyforgeAutomatedAcceptanceHarness.serverMode())
             System.out.println("Native cave selection " + label + " cells=" + search.best.size());
         if (!search.best.isEmpty() && search.commit(level, lake)) {
-            remember(label, search.best, search.exterior);
+            long publishStart = System.nanoTime();
+            remember(label, search.geometry.join().dry(), search.exterior);
             rememberPool(label, search.pool);
             decorations.put(label, search.decorated);
             pending.put(label, search.land);
             pendingSoil.put(label, search.soil);
-            protectedCells.addAll(search.decorated);
+            search.decorated.forEach(this::protect);
             lake.setDirty();
+            SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Publish", publishStart);
         }
         SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Commit", commitStart);
         return true;
@@ -524,7 +528,7 @@ final class SkyforgeClusterHubCaves {
                 throw new IllegalStateException("Invalid saved cave decoration at " + p);
         }
         decorations.put(label, decor);
-        protectedCells.addAll(decor);
+        decor.forEach(this::protect);
     }
 
     private static long[] packed(Set<BlockPos> cells) {
