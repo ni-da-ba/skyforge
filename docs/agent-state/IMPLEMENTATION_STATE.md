@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1638 — partition sealed dry passages on the worker. Verify early air per chunk with current ownership and retain the full shell, habitat and saved passages. Journal only wet and remaining dry writes, including separate undo for decoration in pre-carved air. Require unchanged early counts and matched server results. Three WBY screens still report the pre-existing Sable rope failure.
+
 After #1637 — read same-owner buried rock masks across the LIGHT dependency ring while mutating only the target protochunk. Keep the minimum component proof local, defer uncertain runs and verify actual seam pairs. Reuse early dry admission during selection and retain final air, shell and ownership checks. Compare both layouts to the independent local-core path.
 
 After #1636 — carve local provider components meeting the existing minimum after geology confirmation on fresh protochunks. Require the complete shell in owned rock with eight blocks of cover. Keep original states in transient ground for full selection. Verify every early cell remains air, belongs to the final dry set and is skipped exactly once. Compare approach solids adjusted for early air and final digests against the base. Server fixture only. A failed final check rejects the disposable world. No crash recovery or production promotion.

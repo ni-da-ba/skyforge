@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1638 reused 186,982 of 240,979 dry passage cells across two layouts with matching final evidence. Commit still took 410–414 ms. Test a compact late write list with chunk-local validation. Live readiness remains open.
+
 #1637 reused 70943 early dry cells across two layouts. Test cross-chunk shell evidence from immutable FEATURES rock masks before LIGHT on the fresh server fixture. Live deployment and interrupted saves remain unproven.
 
 #1636 left physical cave writes on the live server. Test only deeply buried, chunk-contained dry runs on fresh eastern massif protochunks. Require full-survey agreement and final saved terrain equivalence before expanding coverage.
