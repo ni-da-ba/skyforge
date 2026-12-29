@@ -65,13 +65,21 @@ final class SkyforgeClusterAquatics {
     // the palette. Shared feature keys get one placement pass per origin.
     Map<BlockPos, BlockState> planBiomes(ResourceKey<Biome> land, int y) {
         var registry = level.registryAccess().registryOrThrow(Registries.BIOME);
+        // The island palette and heightmap are stable until this plan returns.
+        // Preserve vanilla zoom per block but resolve each sampled quart once.
+        var quarts = new HashMap<Long, net.minecraft.core.Holder<Biome>>();
         var zoom = level.getBiomeManager().withDifferentSource((qx, qy, qz) -> {
+            long key = BlockPos.asLong(qx, qy, qz);
+            var cached = quarts.get(key);
+            if (cached != null) return cached;
             var pos = new ChunkPos(qx >> 2, qz >> 2);
             var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(pos).orElse(null);
             var biome = ground == null ? land : ground.field.at(qx, qy, qz, land);
             if (!biome.equals(land) && SkyforgeClusterBiomeField.exposed(
                     level.getChunkSource().getChunkNow(pos.x, pos.z), qx, qy, qz)) biome = land;
-            return registry.getHolderOrThrow(biome);
+            var resolved = registry.getHolderOrThrow(biome);
+            quarts.put(key, resolved);
+            return resolved;
         });
         var chunks = new java.util.TreeMap<Long, java.util.List<BlockPos>>();
         for (long key : water.stream().sorted().toList()) {
