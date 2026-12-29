@@ -81,18 +81,18 @@ jobs:
         run: |
           set -euo pipefail
           script=scripts/sf-imp-0054-modded-biome-acceptance.sh
-          if [[ "$GITHUB_HEAD_REF" != codex/cluster-aquifer-planning || ! "$SF_BIOME_FIXTURE" =~ ^(hub|east)$ ]]; then
+          if [[ "$GITHUB_HEAD_REF" != codex/cluster-tick-budget || ! "$SF_BIOME_FIXTURE" =~ ^(hub|east)$ ]]; then
             exec bash "$script"
           fi
-          # Compare the PR base and merge on the same runner. Reverse order across layouts.
+          # Identical instrumentation in both arms. Reverse order across layouts.
           control=$(mktemp -d "$RUNNER_TEMP/cave.XXXXXXXX")
-          git archive HEAD^1 | tar -x -C "$control"
+          git archive HEAD | tar -x -C "$control"
           if [[ "$SF_BIOME_FIXTURE" == hub ]]; then
-            (cd "$control" && SF_FORECAST_START=5 bash "$script")
-            SF_FORECAST_START=5 bash "$script"
+            (cd "$control" && SF_ADAPTIVE_POPULATION=false bash "$script")
+            SF_ADAPTIVE_POPULATION=true bash "$script"
           else
-            SF_FORECAST_START=5 bash "$script"
-            (cd "$control" && SF_FORECAST_START=5 bash "$script")
+            SF_ADAPTIVE_POPULATION=true bash "$script"
+            (cd "$control" && SF_ADAPTIVE_POPULATION=false bash "$script")
           fi
           evidence=skyforge-neoforge-1211/build/acceptance/sf-imp-0054-modded-biome
           cp "$control/$evidence/server.properties" "$evidence/cave-base.properties"
@@ -102,7 +102,7 @@ jobs:
                    /^earlyCaveCarvers=/ {if (NR==FNR) cuts=$2; else added=$2}
                    /^earlyCaveLateDry=/ {if (NR==FNR) late=$2; else left=$2}
                    END {exit !(base>0 && current==base && air==old && added>0 && added==cuts && now==prior && late==left)}' "$evidence/cave-base.properties" "$evidence/server.properties"
-          fields='^(member[0-7].*(Hash|Digest|PassageCells|MantleStone|MantleBuried|CarverAdded|CarverJoins|CarverCrossings)|travel.*(Hash|Digest)|approachGeologySamples)='
+          fields='^(member[0-7].*(Hash|Digest|PassageCells|MantleStone|MantleBuried|CarverAdded|CarverJoins|CarverCrossings)|travel.*(Hash|Digest)|approachGeologySamples|populationProcessed)='
           grep -E "$fields" "$evidence/server.properties" | sort > "$RUNNER_TEMP/long.fields"
           grep -E "$fields" "$evidence/cave-base.properties" | sort > "$RUNNER_TEMP/short.fields"
           diff -u "$RUNNER_TEMP/short.fields" "$RUNNER_TEMP/long.fields"
