@@ -42,6 +42,7 @@ final class SkyforgeClusterGround {
     }
     final SkyforgeClusterProviderCaveSurvey.Sample caveSample;
     volatile java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> earlyAir = java.util.Map.of();
+    int earlyCarvers;
     volatile long earlyNanos;
     private BitSet buriedRock;
 

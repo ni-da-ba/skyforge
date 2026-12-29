@@ -122,6 +122,8 @@ verify_server_result() {
       grep -Eq '^partialWaterTotal=[1-9][0-9]*$' "$result"
       grep -Eq '^forecastExact=[1-9][0-9]*$' "$result"
       grep -Eq '^earlyCavePairs=[1-9][0-9]*$' "$result"
+      grep -Eq '^earlyCaveCarvers=[1-9][0-9]*$' "$result"
+      grep -Eq '^tickPeakmember7WetWriteUs=[1-9][0-9]*$' "$result"
       grep -Eq '^earlyCaveSeamCells=[1-9][0-9]*$' "$result"
       awk -F= '/^earlyCaveCells=/ {cells=$2} /^earlyCaveReused=/ {reuse=$2}
                /^earlyCaveCarved=/ {carved=$2} /^member7PassageCells=/ {total=$2}

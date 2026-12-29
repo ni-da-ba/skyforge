@@ -115,6 +115,10 @@ final class SkyforgeClusterSourceCarvers {
         });
     }
 
+    static boolean outsideSpawn(BlockPos p) {
+        return Math.abs(p.getX()) > 12 || Math.abs(p.getZ()) > 12;
+    }
+
     static void collect(SkyforgeClusterProviderCaveSurvey.Sample sample, ChunkPos target, int shift,
             java.util.function.Predicate<BlockPos> safe, Set<BlockPos> out) {
         for (int i = sample.carved.nextSetBit(0); i >= 0; i = sample.carved.nextSetBit(i + 1)) {

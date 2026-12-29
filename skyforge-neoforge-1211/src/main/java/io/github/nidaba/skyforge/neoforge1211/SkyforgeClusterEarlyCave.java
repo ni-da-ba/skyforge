@@ -37,23 +37,33 @@ public final class SkyforgeClusterEarlyCave {
             ring[4 + dx + 3 * dz] = SkyforgeNeoForge1211SurfaceStage.clusterGround(neighbor)
                     .filter(g -> g.belongsTo(owner)).orElse(null);
         }
-        for (int i = 0; i < 256; i++) {
-            SkyforgeClusterProviderPassage.collectVolume(ground.caveSample, pos, i, shift,
-                    p -> ground.owns(owner, p) && SkyforgeClusterGeology.host(chunk.getBlockState(p))
-                            && SkyforgeClusterCave.buffered(p, q -> {
-                                var g = ring[4 + ((q.getX() >> 4) - pos.x) + 3 * ((q.getZ() >> 4) - pos.z)];
-                                return g != null && g.buriedRock(q);
-                            }), candidates);
-        }
+        java.util.function.Predicate<BlockPos> buried = p -> ground.owns(owner, p)
+                && SkyforgeClusterGeology.host(chunk.getBlockState(p))
+                && SkyforgeClusterCave.buffered(p, q -> {
+                    var g = ring[4 + ((q.getX() >> 4) - pos.x) + 3 * ((q.getZ() >> 4) - pos.z)];
+                    return g != null && g.buriedRock(q);
+                });
+        for (int i = 0; i < 256; i++)
+            SkyforgeClusterProviderPassage.collectVolume(ground.caveSample, pos, i, shift, buried, candidates);
         var networks = new SkyforgeClusterHubCaves.Networks();
         while (!candidates.isEmpty())
             networks.consider(SkyforgeClusterProviderPassage.take(candidates, Integer.MAX_VALUE));
+        var selected = networks.select();
+        int runs = selected.size();
+        // Carvers cut source rock, distinct from the provider's dry runs.
+        // Only a proven local connection or a self-sufficient component
+        // qualifies. The full survey independently replays all source cuts.
+        var cuts = new LinkedHashSet<BlockPos>();
+        SkyforgeClusterSourceCarvers.collect(ground.caveSample, pos, shift,
+                p -> SkyforgeClusterSourceCarvers.outsideSpawn(p) && buried.test(p), cuts);
+        SkyforgeClusterSourceCarvers.integrate(selected, cuts, null);
         var original = new HashMap<BlockPos, BlockState>();
-        for (var p : networks.select()) {
+        for (var p : selected) {
             original.put(p, chunk.getBlockState(p));
             chunk.setBlockState(p, Blocks.CAVE_AIR.defaultBlockState(), false);
         }
         ground.earlyAir = original;
+        ground.earlyCarvers = selected.size() - runs;
         ground.earlyNanos = System.nanoTime() - start;
     }
 }

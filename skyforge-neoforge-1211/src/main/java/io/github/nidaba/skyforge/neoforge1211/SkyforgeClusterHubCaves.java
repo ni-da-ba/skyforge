@@ -171,7 +171,7 @@ final class SkyforgeClusterHubCaves {
         private final Map<BlockPos, net.minecraft.world.level.block.state.BlockState> early = new HashMap<>();
 
         private void captureEarly() {
-            int count = 0, carved = 0;
+            int count = 0, carved = 0, carvers = 0;
             long total = 0, peak = 0;
             for (long key : chunks) {
                 var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(key)).orElse(null);
@@ -181,6 +181,7 @@ final class SkyforgeClusterHubCaves {
                 total += ground.earlyNanos;
                 peak = Math.max(peak, ground.earlyNanos);
                 early.putAll(ground.earlyAir);
+                carvers += ground.earlyCarvers;
             }
             int seams = 0, pairs = 0;
             for (var p : early.keySet()) {
@@ -190,7 +191,7 @@ final class SkyforgeClusterHubCaves {
                 if ((p.getZ() & 15) == 15 && early.containsKey(p.south())) pairs++;
             }
             if (count > 0) SkyforgeAutomatedAcceptanceHarness.record(Map.of(
-                    "earlyCaveSeamCells", seams, "earlyCavePairs", pairs,
+                    "earlyCaveSeamCells", seams, "earlyCavePairs", pairs, "earlyCaveCarvers", carvers,
                     "earlyCaveChunks", count, "earlyCaveCarved", carved, "earlyCaveCells", early.size(),
                     "earlyCaveTotalUs", total / 1000, "earlyCavePeakUs", peak / 1000));
         }
@@ -329,7 +330,7 @@ final class SkyforgeClusterHubCaves {
                     if (chunk == null) return false;
                     if ((column & 255) == 0)
                         SkyforgeClusterSourceCarvers.collect(ground.caveSample, pos, water - ground.sourceWater,
-                                p -> (Math.abs(p.getX()) > 12 || Math.abs(p.getZ()) > 12)
+                                p -> SkyforgeClusterSourceCarvers.outsideSpawn(p)
                                         && ground.owns(volume.id(), p) && SkyforgeClusterGeology.host(original(p, chunk.getBlockState(p)))
                                         && SkyforgeClusterCave.buffered(p, q -> checked.computeIfAbsent(q,
                                                 key -> solid(level, lake, key))), cuts);
@@ -510,6 +511,7 @@ final class SkyforgeClusterHubCaves {
             var biomeUndo = new java.util.ArrayList<SkyforgeClusterBiomeField.Change>();
             var old = new net.minecraft.world.level.block.state.BlockState[order.length];
             int saved = 0;
+            long dryStartNanos = start;
             int late = order.length - plan.wetCount();
             if (verified != early.size() || verified + late != best.size())
                 throw new IllegalStateException("Early cave partition mismatch");
@@ -521,7 +523,12 @@ final class SkyforgeClusterHubCaves {
                     var block = i < plan.wetCount() && pool.water.contains(p) ? Blocks.WATER : Blocks.CAVE_AIR;
                     if (!level.setBlock(p, block.defaultBlockState(), FLAGS))
                         throw new IllegalStateException("Failed native passage write at " + p);
+                    if (saved == plan.wetCount()) {
+                        SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "WetWrite", start);
+                        dryStartNanos = System.nanoTime();
+                    }
                 }
+                if (late > 0) SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "DryWrite", dryStartNanos);
                 if (!early.isEmpty()) {
                     SkyforgeAutomatedAcceptanceHarness.record(Map.of("earlyCaveReused", verified,
                             "earlyCaveLateDry", late, "earlyCaveBatches", plan.preCarved().size()));

@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1641 reduced validation to 73–79 ms. Test moving buried provider carver cuts before LIGHT on fresh server specimens. Keep aquifers and unproven connections behind the full survey. Live exploration and interrupted generation remain open.
+
 #1640 matched 159 fields per layout. Cave validation still took 117–124 ms. Test chunk-grouped shell checks with live state reads confined to the synchronous server commit.
 
 #1639 reduced validation and write time on both layouts, with mixed overall cave timings. Measure soil, plants, lush patches and publication separately while reusing the shell's first layer and preparing passage protection off-thread. Server fixture only.
