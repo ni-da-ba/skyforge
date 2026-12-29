@@ -125,7 +125,7 @@ final class SkyforgeClusterHubCaves {
             throw new IllegalStateException("Early passage failed final admission " + label);
         if (committed) {
             long publishStart = System.nanoTime();
-            var plan = search.geometry.join();
+            var plan = search.geometry.join().plan();
             remember(label, plan.dry(), search.exterior, plan.protection());
             rememberPool(label, search.pool);
             decorations.put(label, search.decorated);
@@ -202,9 +202,8 @@ final class SkyforgeClusterHubCaves {
             return early.getOrDefault(p, actual);
         }
         private SkyforgeClusterCaveShell shell;
-        private SkyforgeClusterCaveShell wetShell;
-        private Set<BlockPos> wetCells;
-        private java.util.concurrent.CompletableFuture<SkyforgeClusterCaveShell.Plan> geometry;
+        private java.util.concurrent.CompletableFuture<SkyforgeClusterAquifer.Components> survey;
+        private java.util.concurrent.CompletableFuture<SkyforgeClusterCaveShell.Prepared> geometry;
         private final Set<Long> exclusive = new HashSet<>();
         private SkyforgeNeoForge1211ChunkAdapter checkedAdapter;
 
@@ -358,22 +357,24 @@ final class SkyforgeClusterHubCaves {
                                         && SkyforgeClusterCave.buffered(p, q ->
                                                 checked.computeIfAbsent(q, key -> solid(level, lake, key)))), remaining);
                     }
+                } else if (survey == null) {
+                    survey = pool.survey();
                 } else if (!remaining.isEmpty()) {
                     networks.consider(SkyforgeClusterProviderPassage.take(remaining, Integer.MAX_VALUE));
                 } else {
                     best = networks.select();
+                    if (best.isEmpty() && !survey.isDone()) return false;
                     extend(level, lake);
                     SkyforgeClusterSourceCarvers.integrate(best, cuts, "member" + volume.id().groupOrdinal());
                     if (SkyforgeAutomatedAcceptanceHarness.serverMode())
                         System.out.println("Native aquifer candidates " + volume.id().groupOrdinal()
                                 + " water=" + pool.water.size() + " headroom=" + pool.head.size());
-                    pool.seal(best);
-                    if (best.isEmpty()) return true;
+                    if (best.isEmpty()) {
+                        survey.join();
+                        return true;
+                    }
                     shell = new SkyforgeClusterCaveShell(best);
-                    wetCells = new HashSet<>(pool.water);
-                    wetCells.addAll(pool.head);
-                    wetShell = new SkyforgeClusterCaveShell(wetCells);
-                    geometry = SkyforgeClusterCaveShell.prepare(shell, wetShell, pool.head, pool.water, early.keySet(),
+                    geometry = SkyforgeClusterCaveShell.prepare(shell, pool, survey, early.keySet(),
                             SkyforgeClusterBiomeField.snapshot(chunks, water));
                     return false;
                 }
@@ -459,9 +460,10 @@ final class SkyforgeClusterHubCaves {
                 return !otherOwner(local, p);
             }
 
-            boolean poolValid() {
-                if (!shellValid(wetShell, false)) return false;
-                for (var p : wetCells) if (!owned(p, false)) return false;
+            boolean poolValid(SkyforgeClusterCaveShell.Prepared prepared) {
+                if (!shellValid(prepared.wet(), false)) return false;
+                var plan = prepared.plan();
+                for (int i = 0; i < plan.wetCount(); i++) if (!owned(plan.order()[i], false)) return false;
                 return true;
             }
         }
@@ -471,7 +473,11 @@ final class SkyforgeClusterHubCaves {
                 throw new IllegalStateException("Cave ownership binding changed");
             String label = "member" + volume.id().groupOrdinal();
             long start = System.nanoTime();
-            var plan = geometry.join();
+            var prepared = geometry.join();
+            var plan = prepared.plan();
+            if (SkyforgeAutomatedAcceptanceHarness.serverMode())
+                SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "PoolSurveyUs", prepared.surveyNanos() / 1000,
+                        label + "PoolWaitUs", prepared.waitNanos() / 1000, label + "PoolSealUs", prepared.sealNanos() / 1000));
             int verified = 0;
             var validation = new Validation(level, lake);
             for (var batch : plan.preCarved().entrySet()) {
@@ -496,7 +502,7 @@ final class SkyforgeClusterHubCaves {
             }
             SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "DryCheck", dryStart);
             long poolStart = System.nanoTime();
-            if (!validation.poolValid()) {
+            if (!validation.poolValid(prepared)) {
                 pool.water.clear();
                 pool.head.clear();
                 // A rejected aquifer must contribute neither headroom nor biome votes.
@@ -520,7 +526,7 @@ final class SkyforgeClusterHubCaves {
                     var p = order[i];
                     old[i] = level.getBlockState(p);
                     saved = i + 1;
-                    var block = i < plan.wetCount() && pool.water.contains(p) ? Blocks.WATER : Blocks.CAVE_AIR;
+                    var block = plan.sources().get(i) ? Blocks.WATER : Blocks.CAVE_AIR;
                     if (!level.setBlock(p, block.defaultBlockState(), FLAGS))
                         throw new IllegalStateException("Failed native passage write at " + p);
                     if (saved == plan.wetCount()) {

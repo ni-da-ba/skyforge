@@ -39,14 +39,36 @@ final class SkyforgeClusterAquifer {
         return false;
     }
 
-    void seal(Set<BlockPos> dry) {
-        head.removeAll(dry);
+    // Once collection ends the water candidates are read-only until join.
+    // Component membership is independent of dry passages and their entrances.
+    record Components(java.util.List<Set<BlockPos>> pools, long nanos) {}
+
+    Components components() {
+        long start = System.nanoTime();
         var todo = new LinkedHashSet<>(water);
-        water.clear();
-        var retained = new HashSet<BlockPos>();
+        var pools = new java.util.ArrayList<Set<BlockPos>>();
         while (!todo.isEmpty()) {
             var pool = SkyforgeClusterProviderPassage.take(todo, Integer.MAX_VALUE);
-            if (pool.size() < 32 || pool.stream().anyMatch(p -> drains(p, dry) || drains(p, head))) continue;
+            if (pool.size() >= 32) pools.add(pool);
+        }
+        return new Components(pools, System.nanoTime() - start);
+    }
+
+    java.util.concurrent.CompletableFuture<Components> survey() {
+        return java.util.concurrent.CompletableFuture.supplyAsync(this::components,
+                task -> Thread.ofVirtual().name("skyforge-aquifer-components").start(task));
+    }
+
+    void seal(Set<BlockPos> dry) {
+        seal(dry, components());
+    }
+
+    void seal(Set<BlockPos> dry, Components components) {
+        head.removeAll(dry);
+        water.clear();
+        var retained = new HashSet<BlockPos>();
+        for (var pool : components.pools()) {
+            if (pool.stream().anyMatch(p -> drains(p, dry) || drains(p, head))) continue;
             if (pool.stream().filter(p -> head.contains(p.above()) || dry.contains(p.above())).count() < 8) continue;
             water.addAll(pool);
             for (var p : pool) for (var q = p.above(); head.contains(q); q = q.above()) retained.add(q);
