@@ -531,6 +531,9 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     }
     private static RegionalClock regionalClock;
     private static SkyforgeClusterTickProfile tickProfile;
+    static boolean stageCaveSites(int ordinal) {
+        return ordinal >= 5 && tickProfile != null && tickProfile.adaptive;
+    }
     private static long tickStart;
 
     static void regionalStep(String name, long begin) {
