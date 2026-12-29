@@ -171,6 +171,23 @@ final class SkyforgeClusterProviderPassageTest {
     }
 
     @Test
+    void earlyCarversKeepSpawnClearAndDeferUnprovenCrossChunkConnections() {
+        assertTrue(!SkyforgeClusterSourceCarvers.outsideSpawn(new BlockPos(-12, 80, 12)));
+        assertTrue(SkyforgeClusterSourceCarvers.outsideSpawn(new BlockPos(13, 80, 12)));
+        var cuts = new LinkedHashSet<BlockPos>();
+        for (int y = 0; y < 32; y++) cuts.add(new BlockPos(32, y, 0));
+        for (int y = 0; y < 31; y++) cuts.add(new BlockPos(47, y, 0));
+        var early = new LinkedHashSet<BlockPos>();
+        SkyforgeClusterSourceCarvers.integrate(early, new LinkedHashSet<>(cuts), null);
+        assertEquals(32, early.size());
+        cuts.add(new BlockPos(48, 0, 0));
+        var complete = new LinkedHashSet<BlockPos>();
+        SkyforgeClusterSourceCarvers.integrate(complete, cuts, null);
+        assertEquals(64, complete.size());
+        assertTrue(complete.containsAll(early));
+    }
+
+    @Test
     void shortLinkJoinsChambersAcrossChunkBoundaryButSolitaryCutIsRejected() {
         var air = new LinkedHashSet<BlockPos>();
         for (int x = -16; x <= 48; x++) if (x != 16) air.add(new BlockPos(x, 8, 0));

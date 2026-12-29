@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1641 — replay source carvers against local dry components and immutable buried rock before LIGHT. Retain the spawn exclusion. Require full selection agreement, equal growth in early cells and reduction in late dry writes, and matching carver evidence on both layouts. Measure wet and dry writes separately.
+
 After #1640 — batch the entire dry and wet shell by chunk during detached planning. Resolve loaded chunks and ownership evidence once per validation call. Preserve the daylight exception only on dry shells and exact checks for ambiguous owners. Measure early air, boundary, dry terrain and aquifer costs separately.
 
 After #1639 — retain all three shell layers for containment. Use only immediate dry neighbours for post-carve soil inspection. Index open passage protection by section, rebuilding from saved dry positions on restore. Compare mantle counts, saved terrain and approach evidence in both layouts.
