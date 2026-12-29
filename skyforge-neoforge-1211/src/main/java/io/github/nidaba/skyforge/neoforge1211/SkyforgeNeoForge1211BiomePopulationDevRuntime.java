@@ -849,10 +849,12 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             boolean timed = tickProfile != null && s.staged() && tickProfile.adaptive;
             // Finish the arrival checks before starting a fresh water survey.
             if (timed && !alreadyArrived) return false;
+            boolean passageComplete = s.resolved;
             begin = tickProfile == null ? 0 : System.nanoTime();
             boolean ready = s.waterReady(level);
             if (tickProfile != null) tickProfile.subtotal(s.label + "WaterAndPassage", begin);
             if (!ready) continue;
+            if (timed && !passageComplete) return false;
             int processed = 0;
             begin = tickProfile == null ? 0 : System.nanoTime();
             var it = s.pending.iterator();
@@ -896,6 +898,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             if (tickProfile != null) {
                 tickProfile.population(processed);
                 tickProfile.step(s.label + "Population", begin);
+                if (timed && processed > 0) return false;
             }
         }
         boolean done = satellites.stream().allMatch(s -> s.pending.isEmpty());
@@ -919,11 +922,30 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     private static boolean finishMember(ServerLevel level, SkyforgeClusterLake lake, int ordinal,
             Set<Long> keys, ResourceKey<Biome> base) {
         if (finishedSurfaceFields.contains(ordinal)) return true;
-        if (!lake.finishInteriors(level, ordinal, keys)) return false;
+        boolean staged = tickProfile != null && tickProfile.adaptive && ordinal >= 5;
+        var scan = staged ? tickProfile.scans.get(ordinal) : null;
+        if (scan == null) {
+            long begin = System.nanoTime();
+            if (!lake.finishInteriors(level, ordinal, keys)) return false;
+            if (staged) {
+                regionalStep("member" + ordinal + "Interiors", begin);
+                tickProfile.scans.put(ordinal, new SkyforgeClusterSurfaceReads.Scan(keys));
+                return false;
+            }
+        }
         var owner = SkyforgeNeoForge1211DevRuntime.catalog().volumes().get(ordinal).id();
         if (keys.stream().noneMatch(k -> presentedReviewBiomeChunks.contains(new ReviewPresentationKey(owner, k))))
             return true;
-        if (!SkyforgeClusterSurfaceReads.publish(level, owner, keys, base)) return false;
+        long begin = System.nanoTime();
+        if (!SkyforgeClusterSurfaceReads.publish(level, owner, keys, base, scan)) {
+            if (staged) regionalStep("member" + ordinal + "ZoomScan", begin);
+            return false;
+        }
+        if (staged) {
+            regionalStep("member" + ordinal + "Palette", begin);
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of("member" + ordinal + "ZoomBatches", scan.batches));
+            tickProfile.scans.remove(ordinal);
+        }
         if (SkyforgeAlphaClusterCatalog.regionalPairEnabled()) {
             int removed = 0;
             for (long key : keys) {

@@ -13,6 +13,9 @@ final class SkyforgeClusterTickProfile {
     private final Map<String, Long> totals = new HashMap<>();
     private boolean approaching;
     private long auditBegin;
+    final Map<Integer, SkyforgeClusterSurfaceReads.Scan> scans = new HashMap<>();
+    private long exploreMax, exploreCost, beforeAuditCost;
+    private String exploreStep, beforeAuditStep;
     private int populated, batches, maxBatch;
     final boolean adaptive = Boolean.parseBoolean(System.getenv().getOrDefault("SF_ADAPTIVE_POPULATION", "false"));
 
@@ -48,7 +51,11 @@ final class SkyforgeClusterTickProfile {
         long cost = System.nanoTime() - begin;
         peaks.merge(name, cost, Math::max);
         totals.merge(name, cost, Long::sum);
-        if (name.equals("ReturnAudit")) auditBegin = begin;
+        if (name.equals("ReturnAudit")) {
+            auditBegin = begin;
+            beforeAuditCost = largestCost;
+            beforeAuditStep = largestStep;
+        }
         if (cost > largestCost) {
             largestStep = name;
             largestCost = cost;
@@ -70,7 +77,13 @@ final class SkyforgeClusterTickProfile {
         active.add(duration);
         // Retain the original whole-tick distribution. End the exploration
         // measurement at the start of the harness-only return inspection.
-        exploration.add((auditBegin == 0 ? end : auditBegin) - begin);
+        long elapsed = (auditBegin == 0 ? end : auditBegin) - begin;
+        exploration.add(elapsed);
+        if (elapsed > exploreMax) {
+            exploreMax = elapsed;
+            exploreCost = auditBegin == 0 ? largestCost : beforeAuditCost;
+            exploreStep = auditBegin == 0 ? largestStep : beforeAuditStep;
+        }
         if (approaching) approach.add(duration);
         approaching = false;
         auditBegin = 0;
@@ -96,6 +109,8 @@ final class SkyforgeClusterTickProfile {
         summarize(result, "tickConcurrent", concurrent);
         peaks.forEach((name, nanos) -> result.put("tickPeak" + name + "Us", nanos / 1000));
         result.put("tickWorstStep", worstStep);
+        result.put("tickExploreWorstStep", exploreStep);
+        result.put("tickExploreWorstStepUs", exploreCost / 1000);
         result.put("tickWorstStepUs", worstCost / 1000);
         SkyforgeAutomatedAcceptanceHarness.record(result);
         return true;
