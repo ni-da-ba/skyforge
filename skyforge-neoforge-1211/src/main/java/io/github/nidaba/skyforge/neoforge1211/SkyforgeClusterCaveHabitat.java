@@ -70,10 +70,34 @@ final class SkyforgeClusterCaveHabitat {
     // Run count, spread, source height and offset modifiers in source space.
     // Scan and depth filters require the final island, and BiomeFilter would
     // see the old palette until the completed chunk is published.
-    private static Map<BlockPos, Integer> sites(ServerLevel level, int datum, Set<BlockPos> cave, Set<Long> chunks) {
+    private static boolean deferred(net.minecraft.world.level.levelgen.placement.PlacementModifier modifier) {
+        return modifier instanceof net.minecraft.world.level.levelgen.placement.BiomeFilter
+                || modifier instanceof net.minecraft.world.level.levelgen.placement.EnvironmentScanPlacement
+                || modifier instanceof net.minecraft.world.level.levelgen.placement.SurfaceRelativeThresholdFilter;
+    }
+
+    // Unknown placement modifiers may read live terrain. In that case sample
+    // the entire recipe after excavation, as on the ordinary path.
+    static boolean canStage(ServerLevel level) {
+        var registry = level.registryAccess().registryOrThrow(Registries.PLACED_FEATURE);
+        for (var key : java.util.List.of(CavePlacements.GLOW_LICHEN, CavePlacements.POINTED_DRIPSTONE,
+                CavePlacements.SPORE_BLOSSOM)) {
+            for (var modifier : registry.getHolderOrThrow(key).value().placement()) {
+                if (deferred(modifier)) break;
+                if (!(modifier instanceof net.minecraft.world.level.levelgen.placement.CountPlacement
+                        || modifier instanceof net.minecraft.world.level.levelgen.placement.InSquarePlacement
+                        || modifier instanceof net.minecraft.world.level.levelgen.placement.HeightRangePlacement
+                        || modifier instanceof net.minecraft.world.level.levelgen.placement.RandomOffsetPlacement
+                        || modifier instanceof net.minecraft.world.level.levelgen.placement.RarityFilter)) return false;
+            }
+        }
+        return true;
+    }
+
+    static void collect(ServerLevel level, int datum, Set<BlockPos> cave, Iterable<Long> chunks,
+            Map<BlockPos, Integer> sites) {
         var registry = level.registryAccess().registryOrThrow(Registries.PLACED_FEATURE);
         var generator = level.getChunkSource().getGenerator();
-        var sites = new HashMap<BlockPos, Integer>();
         for (var key : java.util.List.of(CavePlacements.GLOW_LICHEN, CavePlacements.POINTED_DRIPSTONE,
                 CavePlacements.SPORE_BLOSSOM)) {
             var placed = registry.getHolderOrThrow(key).value();
@@ -93,10 +117,7 @@ final class SkyforgeClusterCaveHabitat {
                         .forkPositional().at(origin);
                 var stream = java.util.stream.Stream.of(origin);
                 for (var modifier : placed.placement()) {
-                    if (modifier instanceof net.minecraft.world.level.levelgen.placement.BiomeFilter
-                            || modifier instanceof net.minecraft.world.level.levelgen.placement.EnvironmentScanPlacement
-                            || modifier instanceof net.minecraft.world.level.levelgen.placement.SurfaceRelativeThresholdFilter)
-                        break;
+                    if (deferred(modifier)) break;
                     stream = stream.flatMap(p -> modifier.getPositions(context, random, p));
                 }
                 stream.forEach(source -> {
@@ -109,19 +130,15 @@ final class SkyforgeClusterCaveHabitat {
                     }
                     var local = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(p)).orElseThrow();
                     if (type == LICHEN && !local.covered(p, 13)) return;
-                    var biome = local.field.at(p.getX() >> 2, p.getY() >> 2, p.getZ() >> 2, null);
-                    if (type == DRIP && !net.minecraft.world.level.biome.Biomes.DRIPSTONE_CAVES.equals(biome)) return;
-                    if (type == BLOSSOM && !net.minecraft.world.level.biome.Biomes.LUSH_CAVES.equals(biome)) return;
                     if (local.caveSample == null || (lookup(local.caveSample, p, datum - local.sourceWater) & type) == 0)
                         return;
                     sites.merge(p, type, (a, b) -> a | b);
                 });
             }
         }
-        return sites;
     }
 
-    static Map<BlockPos, BlockState> plan(ServerLevel level, int water, Set<BlockPos> cave, Set<Long> chunks, String label) {
+    static Map<BlockPos, BlockState> plan(ServerLevel level, Set<BlockPos> cave, Map<BlockPos, Integer> sites, String label) {
         var registry = level.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE);
         var lichen = registry.getHolderOrThrow(CaveFeatures.GLOW_LICHEN).value();
         var drip = registry.getHolderOrThrow(CaveFeatures.POINTED_DRIPSTONE).value();
@@ -129,9 +146,14 @@ final class SkyforgeClusterCaveHabitat {
         var result = new HashMap<BlockPos, BlockState>();
         var positions = RandomSource.create(level.getSeed()).forkPositional();
         int common = 0, mineral = 0, lush = 0;
-        var sites = sites(level, water, cave, chunks);
         for (var p : sites.keySet().stream().sorted().toList()) {
             int flags = sites.get(p);
+            if ((flags & (DRIP | BLOSSOM)) != 0) {
+                var local = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(p)).orElseThrow();
+                var biome = local.field.at(p.getX() >> 2, p.getY() >> 2, p.getZ() >> 2, null);
+                if (!net.minecraft.world.level.biome.Biomes.DRIPSTONE_CAVES.equals(biome)) flags &= ~DRIP;
+                if (!net.minecraft.world.level.biome.Biomes.LUSH_CAVES.equals(biome)) flags &= ~BLOSSOM;
+            }
             if ((flags & LICHEN) != 0) common++;
             if ((flags & DRIP) != 0) mineral++;
             if ((flags & BLOSSOM) != 0) lush++;

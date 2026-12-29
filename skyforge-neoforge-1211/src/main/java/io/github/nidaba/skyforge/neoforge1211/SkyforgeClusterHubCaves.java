@@ -166,6 +166,8 @@ final class SkyforgeClusterHubCaves {
         private final Set<BlockPos> cuts = new LinkedHashSet<>();
         private final SkyforgeClusterAquifer pool = new SkyforgeClusterAquifer();
         private final Set<BlockPos> decorated = new HashSet<>();
+        private Map<BlockPos, Integer> candidateSites;
+        private java.util.Iterator<Long> siteOrigins;
         private int column;
         private int waits;
         private final Map<BlockPos, net.minecraft.world.level.block.state.BlockState> early = new HashMap<>();
@@ -302,7 +304,22 @@ final class SkyforgeClusterHubCaves {
             long started = System.nanoTime();
             if (shell != null) {
                 if (!geometry.isDone()) return false;
-                geometry.join();
+                var plan = geometry.join().plan();
+                if (candidateSites == null && SkyforgeNeoForge1211BiomePopulationDevRuntime.stageCaveSites(
+                        volume.id().groupOrdinal()) && SkyforgeClusterCaveHabitat.canStage(level)) {
+                    candidateSites = new HashMap<>();
+                    siteOrigins = plan.origins().iterator();
+                }
+                if (siteOrigins != null && siteOrigins.hasNext()) {
+                    // Each recipe resets its RNG per source origin. The merged
+                    // flags are order-independent and placement remains sorted.
+                    var batch = new java.util.ArrayList<Long>(12);
+                    while (batch.size() < 12 && siteOrigins.hasNext()) batch.add(siteOrigins.next());
+                    SkyforgeClusterCaveHabitat.collect(level, water, plan.air(), batch, candidateSites);
+                    SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(
+                            "member" + volume.id().groupOrdinal() + "Sites", started);
+                    return false;
+                }
                 // A sole candidate for a whole chunk excludes other owners
                 // for every in-height point. Ambiguous chunks use exact checks.
                 checkedAdapter = SkyforgeNeoForge1211SurfaceStage.activeAdapter();
@@ -503,6 +520,7 @@ final class SkyforgeClusterHubCaves {
             SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "DryCheck", dryStart);
             long poolStart = System.nanoTime();
             if (!validation.poolValid(prepared)) {
+                candidateSites = null;
                 pool.water.clear();
                 pool.head.clear();
                 // A rejected aquifer must contribute neither headroom nor biome votes.
@@ -552,7 +570,11 @@ final class SkyforgeClusterHubCaves {
                 long plantsStart = System.nanoTime();
                 var cave = plan.air();
                 var lush = SkyforgeClusterBiomeField.publish(plan.votes(), biomeUndo);
-                var plants = SkyforgeClusterCaveHabitat.plan(level, water, cave, plan.origins(), label);
+                if (candidateSites == null) {
+                    candidateSites = new HashMap<>();
+                    SkyforgeClusterCaveHabitat.collect(level, water, cave, plan.origins(), candidateSites);
+                }
+                var plants = SkyforgeClusterCaveHabitat.plan(level, cave, candidateSites, label);
                 for (var entry : plants.entrySet()) {
                     var p = entry.getKey();
                     // Pre-carved air has no host entry in the late undo array.

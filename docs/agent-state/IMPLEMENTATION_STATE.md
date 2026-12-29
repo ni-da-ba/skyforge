@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1647 — sample known terrain-independent placement prefixes in 12-origin batches on adaptive server fixtures. Preserve per-origin seeds, defer final biome filtering and support checks, and discard candidates on aquifer veto. Compare habitat counts and all prior saved evidence.
+
 After #1646 — separate completed cave, population, interior and surface work on adaptive server fixtures. Carry only quart coordinates between scan ticks. Recheck the loaded margin, resolve the live palette together and compare surface read counts and biome outcomes. Attribute the longest exploration tick before the return audit. Concurrent player edits during scanning remain untested.
 
 After #1645 — freeze the complete member 7 tile survey and prepare fill positions and bed faces on a worker. Require live choice agreement, full occupancy and ownership checks, and matching installed water counts. Resolve aquatic biome quarts once per plan before any plant writes. Preserve the independent reopen audit.

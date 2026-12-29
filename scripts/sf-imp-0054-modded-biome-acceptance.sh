@@ -144,6 +144,7 @@ verify_server_result() {
       grep -Fxq "populationAdaptive=${SF_ADAPTIVE_POPULATION:-false}" "$result"
       grep -Eq '^tickExploreWorstStep=.+' "$result"
       if [[ "${SF_ADAPTIVE_POPULATION:-false}" == true ]]; then
+        grep -Eq '^tickPeakmember7SitesUs=[1-9][0-9]*$' "$result"
         for ordinal in 5 6 7; do
           grep -Eq "^member${ordinal}ZoomBatches=[1-9][0-9]*$" "$result"
           for stage in Interiors ZoomScan Palette; do

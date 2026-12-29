@@ -81,7 +81,7 @@ jobs:
         run: |
           set -euo pipefail
           script=scripts/sf-imp-0054-modded-biome-acceptance.sh
-          if [[ "$GITHUB_HEAD_REF" != codex/cluster-finish-budget || ! "$SF_BIOME_FIXTURE" =~ ^(hub|east)$ ]]; then
+          if [[ "$GITHUB_HEAD_REF" != codex/cluster-cave-sites || ! "$SF_BIOME_FIXTURE" =~ ^(hub|east)$ ]]; then
             exec bash "$script"
           fi
           # Keep adaptive population enabled on both revisions. Reverse order across layouts.
@@ -102,7 +102,7 @@ jobs:
                    /^earlyCaveCarvers=/ {if (NR==FNR) cuts=$2; else added=$2}
                    /^earlyCaveLateDry=/ {if (NR==FNR) late=$2; else left=$2}
                    END {exit !(base>0 && current==base && air==old && added>0 && added==cuts && now==prior && late==left)}' "$evidence/cave-base.properties" "$evidence/server.properties"
-          fields='^(member[0-7].*(Hash|Digest|PassageCells|MantleStone|MantleBuried|CarverAdded|CarverJoins|CarverCrossings|FieldSurfaceReads|FieldSurfaceRiver|FieldSurfaceForeign|FieldSurfaceCave)|travel.*(Hash|Digest)|approachGeologySamples|populationProcessed)='
+          fields='^(member[0-7].*(Hash|Digest|PassageCells|MantleStone|MantleBuried|CarverAdded|CarverJoins|CarverCrossings|FieldSurfaceReads|FieldSurfaceRiver|FieldSurfaceForeign|FieldSurfaceCave|HabitatLichen|HabitatDripstone|HabitatBlossom)|travel.*(Hash|Digest)|approachGeologySamples|populationProcessed)='
           grep -E "$fields" "$evidence/server.properties" | sort > "$RUNNER_TEMP/long.fields"
           grep -E "$fields" "$evidence/cave-base.properties" | sort > "$RUNNER_TEMP/short.fields"
           diff -u "$RUNNER_TEMP/short.fields" "$RUNNER_TEMP/long.fields"
