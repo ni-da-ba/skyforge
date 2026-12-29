@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1646 installed 35,608 planned water blocks with zero wait ticks across both layouts. Test separate completion stages and bounded surface zoom scans before publishing the final biome palette.
+
 #1645 measured filling and bed work at about three quarters of water installation. Test preparing member 7 water geometry from completed tiles before installation. Keep live checks and compare both adaptive layouts.
 
 #1644 reduced exploration ticks over 100 ms from 39 to 15 across two layouts. Test separating arrival, surface water and cave work on the adaptive path. Preserve a single synchronous water installation.

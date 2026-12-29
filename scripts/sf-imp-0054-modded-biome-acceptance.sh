@@ -142,6 +142,15 @@ verify_server_result() {
         done
       done
       grep -Fxq "populationAdaptive=${SF_ADAPTIVE_POPULATION:-false}" "$result"
+      grep -Eq '^tickExploreWorstStep=.+' "$result"
+      if [[ "${SF_ADAPTIVE_POPULATION:-false}" == true ]]; then
+        for ordinal in 5 6 7; do
+          grep -Eq "^member${ordinal}ZoomBatches=[1-9][0-9]*$" "$result"
+          for stage in Interiors ZoomScan Palette; do
+            grep -Eq "^tickPeakmember${ordinal}${stage}Us=[1-9][0-9]*$" "$result"
+          done
+        done
+      fi
       for phase in WaterCheck WaterFill WaterBiome WaterBed WaterBanks; do
         grep -Eq "^tickPeakmember7${phase}Us=[1-9][0-9]*$" "$result"
       done

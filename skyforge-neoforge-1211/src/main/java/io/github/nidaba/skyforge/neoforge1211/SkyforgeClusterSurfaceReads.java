@@ -47,11 +47,29 @@ final class SkyforgeClusterSurfaceReads {
                 || base.equals(Biomes.BIRCH_FOREST) && actual.equals(Biomes.FLOWER_FOREST);
     }
 
-    static boolean publish(ServerLevel level, SkyIslandWorldVolumeId owner, Set<Long> keys, ResourceKey<Biome> base) {
+    // Store only sampled quart coordinates. Resolve ownership, biome and
+    // climate against the live chunks together on the publication tick.
+    static final class Scan {
+        final java.util.List<Long> keys;
+        final Set<Long> cells = new java.util.LinkedHashSet<>();
+        int next;
+        int batches;
+
+        Scan(Set<Long> keys) { this.keys = java.util.List.copyOf(keys); }
+    }
+
+    static boolean publish(ServerLevel level, SkyIslandWorldVolumeId owner, Set<Long> keys, ResourceKey<Biome> base,
+            Scan staged) {
         for (long key : keys) {
             int cx = ChunkPos.getX(key), cz = ChunkPos.getZ(key);
             for (int x = cx - 1; x <= cx + 1; x++) for (int z = cz - 1; z <= cz + 1; z++)
-                if (level.getChunkSource().getChunkNow(x, z) == null) return false;
+                if (level.getChunkSource().getChunkNow(x, z) == null) {
+                    if (staged != null) {
+                        staged.next = 0;
+                        staged.cells.clear();
+                    }
+                    return false;
+                }
         }
         var registry = level.registryAccess().registryOrThrow(Registries.BIOME);
         var fallback = registry.getHolderOrThrow(base);
@@ -60,16 +78,27 @@ final class SkyforgeClusterSurfaceReads {
             target.set(x, y, z);
             return fallback;
         });
+        var scan = staged == null ? new Scan(keys) : staged;
+        if (scan.next < scan.keys.size()) {
+            long begin = System.nanoTime();
+            do {
+                long key = scan.keys.get(scan.next);
+                visit(level, Set.of(key), p -> {
+                    zoom.getBiome(p);
+                    scan.cells.add(target.asLong());
+                });
+                scan.next++;
+            } while (scan.next < scan.keys.size() && (staged == null || System.nanoTime() - begin < 8_000_000L));
+            scan.batches++;
+            if (staged != null) return false;
+        }
         var changes = new HashMap<LevelChunk, Map<Long, Holder<Biome>>>();
-        var visited = new java.util.HashSet<Long>();
         var climate = SkyforgeClusterBiomeField.varied(base)
                 ? SkyforgeClusterLake.data(level).climate(level, owner.groupOrdinal()) : null;
         int[] counts = new int[2];
-        visit(level, keys, p -> {
-            zoom.getBiome(p);
-            long cell = target.asLong();
-            if (!visited.add(cell)) return;
-            int x = target.getX(), y = target.getY(), z = target.getZ();
+        scan.cells.forEach(cell -> {
+            var quart = BlockPos.of(cell);
+            int x = quart.getX(), y = quart.getY(), z = quart.getZ();
             var chunk = level.getChunkSource().getChunkNow(x >> 2, z >> 2);
             if (chunk.isOutsideBuildHeight(y * 4)) return;
             var current = chunk.getNoiseBiome(x, y, z).unwrapKey().orElseThrow();
@@ -103,8 +132,10 @@ final class SkyforgeClusterSurfaceReads {
                     BlockPos.asLong(qx, qy, qz), section.getNoiseBiome(qx & 3, qy & 3, qz & 3)), sampler, x, y, z);
         });
         chunk.setUnsaved(true);
+        var players = level.getChunkSource().chunkMap.getPlayers(chunk.getPos(), false);
+        if (players.isEmpty()) return;
         var packet = ClientboundChunksBiomesPacket.forChunks(java.util.List.of(chunk));
-        for (var player : level.getChunkSource().chunkMap.getPlayers(chunk.getPos(), false))
+        for (var player : players)
             player.connection.send(packet);
     }
 
