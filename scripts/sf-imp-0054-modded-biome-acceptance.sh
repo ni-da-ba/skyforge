@@ -127,7 +127,7 @@ verify_server_result() {
                /^earlyCaveCarved=/ {carved=$2} /^member7PassageCells=/ {total=$2}
                /^earlyCaveBatches=/ {batches=$2} /^earlyCaveLateDry=/ {late=$2}
                END {exit !(carved>0 && batches==carved && cells>0 && reuse==cells && late~/^[0-9]+$/ && cells+late==total+0)}' "$result"
-      for phase in ReturnAudit member7Search member7Shell member7Install member7Commit member7Validate member7Write member7Habitat member7Soil member7Plants member7Publish; do
+      for phase in ReturnAudit member7Search member7Shell member7Install member7Commit member7Validate member7EarlyCheck member7Boundary member7DryCheck member7Write member7Habitat member7Soil member7Plants member7Publish; do
         grep -Eq "^tickPeak${phase}Us=[1-9][0-9]*$" "$result"
       done
       grep -Fxq "regionalLaunch=${SF_FORECAST_START:-5}" "$result"

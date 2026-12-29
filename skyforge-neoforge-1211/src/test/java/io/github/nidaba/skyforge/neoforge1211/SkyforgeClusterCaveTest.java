@@ -86,6 +86,14 @@ final class SkyforgeClusterCaveTest {
                 int remaining = expected.size() + cells.size();
                 while (!plan.advance(budget)) assertTrue(remaining-- > 0);
                 assertEquals(expected, plan.positions());
+                var batched = new java.util.HashSet<BlockPos>();
+                plan.batches().forEach((key, positions) -> {
+                    for (var p : positions) {
+                        assertEquals(key.longValue(), new net.minecraft.world.level.ChunkPos(p).toLong());
+                        assertTrue(batched.add(p));
+                    }
+                });
+                assertEquals(expected, batched);
                 assertEquals(faces.size(), plan.faces().size());
                 assertEquals(faces, Set.copyOf(plan.faces()));
             }

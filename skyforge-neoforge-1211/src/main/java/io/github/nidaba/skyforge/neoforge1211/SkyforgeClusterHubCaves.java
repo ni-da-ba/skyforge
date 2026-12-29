@@ -15,6 +15,8 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 /** Fresh hub members only. A single rigid translation keeps native vertical runs intact. */
 final class SkyforgeClusterHubCaves {
@@ -220,6 +222,10 @@ final class SkyforgeClusterHubCaves {
             var chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
             if (chunk == null) return false;
             var state = original(p, chunk.getBlockState(p));
+            return fullBlock(chunk, p, state);
+        }
+
+        private static boolean fullBlock(LevelChunk chunk, BlockPos p, BlockState state) {
             return state.getFluidState().isEmpty() && !(state.getBlock() instanceof FallingBlock)
                     && state.isCollisionShapeFullBlock(chunk, p);
         }
@@ -242,6 +248,10 @@ final class SkyforgeClusterHubCaves {
         private boolean terrain(ServerLevel level, SkyforgeClusterLake lake, BlockPos p) {
             if (!solid(level, lake, p)) return false;
             var state = original(p, level.getBlockState(p));
+            return terrainMaterial(state);
+        }
+
+        private static boolean terrainMaterial(BlockState state) {
             return SkyforgeClusterGeology.host(state)
                     || state.is(Blocks.DIRT) || state.is(Blocks.GRASS_BLOCK)
                     || state.is(Blocks.COARSE_DIRT) || state.is(Blocks.ANDESITE);
@@ -397,16 +407,62 @@ final class SkyforgeClusterHubCaves {
                     prefix + "At", witness));
         }
 
-        private boolean otherOwner(ServerLevel level, BlockPos p) {
-            if (!level.isOutsideBuildHeight(p) && exclusive.contains(ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4)))
-                return false;
-            return checkedAdapter.isSolidOwnedByOtherVolume(volume.id(), p.getX(), p.getY(), p.getZ());
-        }
+        // Local to one synchronous pre-write validation. Never retain loaded
+        // chunks between ticks or send them to the geometry worker.
+        private record LiveChunk(LevelChunk chunk, SkyforgeClusterGround ground, boolean exclusiveOwner) {}
 
-        private boolean validatePool(ServerLevel level, SkyforgeClusterLake lake) {
-            for (var p : wetShell.positions()) if (!solid(level, lake, p)) return false;
-            for (var p : wetCells) if (!solid(level, lake, p) || otherOwner(level, p)) return false;
-            return true;
+        private final class Validation {
+            private final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<LiveChunk> live =
+                    new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+            private final ServerLevel level;
+            private final SkyforgeClusterLake lake;
+
+            Validation(ServerLevel level, SkyforgeClusterLake lake) {
+                this.level = level;
+                this.lake = lake;
+                for (long key : chunks) {
+                    var chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key));
+                    var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(key)).orElse(null);
+                    if (chunk != null && ground != null) live.put(key, new LiveChunk(chunk, ground, exclusive.contains(key)));
+                }
+            }
+
+            private BlockState read(LiveChunk local, BlockPos p) {
+                if (local == null || !local.ground().owns(volume.id(), p) || lake.contains(p)) return null;
+                var state = original(p, local.chunk().getBlockState(p));
+                return fullBlock(local.chunk(), p, state) ? state : null;
+            }
+
+            boolean shellValid(SkyforgeClusterCaveShell boundary, boolean allowDaylight) {
+                for (var batch : boundary.batches().entrySet()) {
+                    var local = live.get(batch.getKey().longValue());
+                    if (local == null) return false;
+                    for (var p : batch.getValue()) {
+                        if (read(local, p) != null) continue;
+                        if (!allowDaylight || !daylight(level, lake, p)) return false;
+                        exterior.add(p);
+                    }
+                }
+                return true;
+            }
+
+            boolean otherOwner(LiveChunk local, BlockPos p) {
+                if (local.exclusiveOwner() && !level.isOutsideBuildHeight(p)) return false;
+                return checkedAdapter.isSolidOwnedByOtherVolume(volume.id(), p.getX(), p.getY(), p.getZ());
+            }
+
+            boolean owned(BlockPos p, boolean requireTerrain) {
+                var local = live.get(ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4));
+                var state = read(local, p);
+                if (state == null || (requireTerrain && !terrainMaterial(state))) return false;
+                return !otherOwner(local, p);
+            }
+
+            boolean poolValid() {
+                if (!shellValid(wetShell, false)) return false;
+                for (var p : wetCells) if (!owned(p, false)) return false;
+                return true;
+            }
         }
 
         boolean commit(ServerLevel level, SkyforgeClusterLake lake) {
@@ -416,32 +472,37 @@ final class SkyforgeClusterHubCaves {
             long start = System.nanoTime();
             var plan = geometry.join();
             int verified = 0;
-            for (var batch : plan.preCarved().values()) {
-                var chunk = loaded(level, batch.getFirst());
-                for (var p : batch) {
-                    if (!chunk.getBlockState(p).is(Blocks.CAVE_AIR) || otherOwner(level, p))
+            var validation = new Validation(level, lake);
+            for (var batch : plan.preCarved().entrySet()) {
+                var local = java.util.Objects.requireNonNull(validation.live.get(batch.getKey().longValue()));
+                for (var p : batch.getValue()) {
+                    if (!local.chunk().getBlockState(p).is(Blocks.CAVE_AIR)
+                            || validation.otherOwner(local, p))
                         throw new IllegalStateException("Early cave changed at " + p);
                     verified++;
                 }
             }
             // A passage cell must itself be solid terrain. Only the disjoint
             // outer shell may use the supported daylight exception.
-            for (var p : shell.positions()) {
-                if (solid(level, lake, p)) continue;
-                if (!daylight(level, lake, p)) return false;
-                exterior.add(p);
-            }
+            SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "EarlyCheck", start);
+            long boundaryStart = System.nanoTime();
+            if (!validation.shellValid(shell, true)) return false;
+            SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Boundary", boundaryStart);
+            long dryStart = System.nanoTime();
             for (int i = plan.wetCount(); i < plan.order().length; i++) {
                 var p = plan.order()[i];
-                if (!terrain(level, lake, p) || otherOwner(level, p)) return false;
+                if (!validation.owned(p, true)) return false;
             }
-            if (!validatePool(level, lake)) {
+            SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "DryCheck", dryStart);
+            long poolStart = System.nanoTime();
+            if (!validation.poolValid()) {
                 pool.water.clear();
                 pool.head.clear();
                 // A rejected aquifer must contribute neither headroom nor biome votes.
                 plan = SkyforgeClusterCaveShell.plan(best, Set.of(), Set.of(), Set.of(), early.keySet(),
                         SkyforgeClusterBiomeField.snapshot(chunks, water));
             }
+            SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "PoolCheck", poolStart);
             SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Validate", start);
             start = System.nanoTime();
             var written = new HashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();

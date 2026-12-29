@@ -81,7 +81,7 @@ jobs:
         run: |
           set -euo pipefail
           script=scripts/sf-imp-0054-modded-biome-acceptance.sh
-          if [[ "$GITHUB_HEAD_REF" != codex/cluster-cave-faces || ! "$SF_BIOME_FIXTURE" =~ ^(hub|east)$ ]]; then
+          if [[ "$GITHUB_HEAD_REF" != codex/cluster-cave-validation || ! "$SF_BIOME_FIXTURE" =~ ^(hub|east)$ ]]; then
             exec bash "$script"
           fi
           # Compare the PR base and merge on the same runner. Reverse order across layouts.

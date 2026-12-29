@@ -16,6 +16,7 @@ final class SkyforgeClusterCaveShell {
     private final Set<BlockPos> passage;
     private final Iterator<BlockPos> seeds;
     private final Set<BlockPos> shell = new HashSet<>();
+    private final Map<Long, java.util.List<BlockPos>> batches = new java.util.HashMap<>();
     private final java.util.List<BlockPos> faces = new java.util.ArrayList<>();
     private final ArrayDeque<BlockPos> frontier = new ArrayDeque<>();
     private int depth;
@@ -113,6 +114,8 @@ final class SkyforgeClusterCaveShell {
             for (var side : SIDES) {
                 var q = p.relative(side);
                 if (!passage.contains(q) && shell.add(q)) {
+                    long key = net.minecraft.world.level.ChunkPos.asLong(q.getX() >> 4, q.getZ() >> 4);
+                    batches.computeIfAbsent(key, ignored -> new java.util.ArrayList<>()).add(q);
                     if (depth == 0) faces.add(q);
                     if (depth + 1 < SkyforgeClusterCave.SHELL) frontier.addLast(q);
                 }
@@ -122,5 +125,6 @@ final class SkyforgeClusterCaveShell {
     }
 
     Set<BlockPos> positions() { return shell; }
+    Map<Long, java.util.List<BlockPos>> batches() { return batches; }
     java.util.List<BlockPos> faces() { return faces; }
 }

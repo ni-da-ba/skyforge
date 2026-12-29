@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1640 matched 159 fields per layout. Cave validation still took 117–124 ms. Test chunk-grouped shell checks with live state reads confined to the synchronous server commit.
+
 #1639 reduced validation and write time on both layouts, with mixed overall cave timings. Measure soil, plants, lush patches and publication separately while reusing the shell's first layer and preparing passage protection off-thread. Server fixture only.
 
 #1638 reused 186,982 of 240,979 dry passage cells across two layouts with matching final evidence. Commit still took 410–414 ms. Test a compact late write list with chunk-local validation. Live readiness remains open.
