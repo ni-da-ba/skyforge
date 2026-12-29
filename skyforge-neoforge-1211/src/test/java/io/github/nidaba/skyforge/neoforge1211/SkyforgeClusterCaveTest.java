@@ -26,8 +26,9 @@ final class SkyforgeClusterCaveTest {
         var inputs = java.util.Map.of(0L, new SkyforgeClusterBiomeField.Habitat(
                 new byte[]{SkyforgeClusterBiomeField.LUSH}, 64));
         var wet = new java.util.LinkedHashSet<>(java.util.List.of(bed, head));
-        var plan = SkyforgeClusterCaveShell.prepare(new SkyforgeClusterCaveShell(Set.of(dry)),
-                new SkyforgeClusterCaveShell(wet), Set.of(head), Set.of(bed), Set.of(), inputs).join();
+        var plan = SkyforgeClusterCaveShell.plan(Set.of(dry), Set.of(head), Set.of(bed), wet, Set.of(), inputs);
+        assertTrue(plan.sources().get(0));
+        assertEquals(1, plan.sources().cardinality());
         assertEquals(java.util.List.of(bed, head, dry), java.util.Arrays.asList(plan.order()));
         assertEquals(Set.of(head, dry), plan.air());
         assertEquals(Set.of(dry), plan.dry());
@@ -36,8 +37,35 @@ final class SkyforgeClusterCaveTest {
         assertEquals(3, plan.votes().get(key)[0]);
         var fallback = SkyforgeClusterCaveShell.plan(Set.of(dry), Set.of(), Set.of(), Set.of(), Set.of(), inputs);
         assertEquals(0, fallback.wetCount());
+        assertTrue(fallback.sources().isEmpty());
         assertEquals(Set.of(dry), fallback.air());
         assertEquals(1, fallback.votes().get(key)[2]);
+    }
+
+    @Test
+    void finalDryOpeningRejectsOnlyTheDrainingPoolAfterSurvey() {
+        var pool = new SkyforgeClusterAquifer();
+        for (int x : new int[]{-16, 16}) for (int i = 0; i < 32; i++) {
+            var p = new BlockPos(x + i % 16, 80, i / 16);
+            pool.water.add(p);
+            pool.head.add(p.above());
+        }
+        var survey = pool.survey();
+        assertEquals(2, survey.join().pools().size());
+        var opening = new BlockPos(0, 80, 1);
+        var prepared = SkyforgeClusterCaveShell.prepare(new SkyforgeClusterCaveShell(Set.of(opening)),
+                pool, survey, Set.of(), java.util.Map.of()).join();
+        var plan = prepared.plan();
+        assertEquals(64, plan.wetCount());
+        assertEquals(32, plan.sources().cardinality());
+        assertEquals(32, pool.head.size());
+        for (int i = 0; i < plan.wetCount(); i++) {
+            var p = plan.order()[i];
+            assertTrue(p.getX() >= 16);
+            assertEquals(p.getY() == 80, plan.sources().get(i));
+        }
+        assertEquals(opening, plan.order()[64]);
+        assertFalse(plan.sources().get(64));
     }
 
     @Test

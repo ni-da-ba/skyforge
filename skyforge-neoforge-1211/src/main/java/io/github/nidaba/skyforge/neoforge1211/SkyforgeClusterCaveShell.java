@@ -61,7 +61,8 @@ final class SkyforgeClusterCaveShell {
     // Transfer exclusive access to both plans until join. No world, chunk or
     // search reference escapes, even if the world closes before completion.
     record Plan(Set<BlockPos> dry, Set<BlockPos> air, Set<Long> origins, Map<Long, int[]> votes,
-            BlockPos[] order, int wetCount, Map<Long, java.util.List<BlockPos>> preCarved, Protection protection) {}
+            BlockPos[] order, int wetCount, java.util.BitSet sources,
+            Map<Long, java.util.List<BlockPos>> preCarved, Protection protection) {}
 
     static Plan plan(Set<BlockPos> passage, Set<BlockPos> head, Set<BlockPos> water,
             Set<BlockPos> wet, Set<BlockPos> early, Map<Long, SkyforgeClusterBiomeField.Habitat> inputs) {
@@ -80,19 +81,35 @@ final class SkyforgeClusterCaveShell {
         for (var p : air) origins.add(net.minecraft.world.level.ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4));
         var order = new BlockPos[wet.size() + passage.size() - early.size()];
         int i = 0;
-        for (var p : wet) order[i++] = p;
+        var sources = new java.util.BitSet(wet.size());
+        for (var p : wet) {
+            if (water.contains(p)) sources.set(i);
+            order[i++] = p;
+        }
         for (var p : passage) if (!early.contains(p)) order[i++] = p;
         return new Plan(new HashSet<>(passage), air, origins, SkyforgeClusterBiomeField.votes(air, water, inputs),
-                order, wet.size(), batches, new Protection(passage));
+                order, wet.size(), sources, batches, new Protection(passage));
     }
 
-    static java.util.concurrent.CompletableFuture<Plan> prepare(
-            SkyforgeClusterCaveShell dry, SkyforgeClusterCaveShell wet, Set<BlockPos> head,
-            Set<BlockPos> water, Set<BlockPos> early, Map<Long, SkyforgeClusterBiomeField.Habitat> inputs) {
+    record Prepared(Plan plan, SkyforgeClusterCaveShell wet, long surveyNanos, long waitNanos, long sealNanos) {}
+
+    static java.util.concurrent.CompletableFuture<Prepared> prepare(
+            SkyforgeClusterCaveShell dry, SkyforgeClusterAquifer pool,
+            java.util.concurrent.CompletableFuture<SkyforgeClusterAquifer.Components> survey,
+            Set<BlockPos> early, Map<Long, SkyforgeClusterBiomeField.Habitat> inputs) {
         return java.util.concurrent.CompletableFuture.supplyAsync(() -> {
             while (!dry.advance(4096)) { }
+            long start = System.nanoTime();
+            var components = survey.join();
+            long sealStart = System.nanoTime();
+            pool.seal(dry.passage, components);
+            var cells = new HashSet<>(pool.water);
+            cells.addAll(pool.head);
+            long sealNanos = System.nanoTime() - sealStart;
+            var wet = new SkyforgeClusterCaveShell(cells);
             while (!wet.advance(4096)) { }
-            return plan(dry.passage, head, water, wet.passage, early, inputs);
+            return new Prepared(plan(dry.passage, pool.head, pool.water, cells, early, inputs),
+                    wet, components.nanos(), sealStart - start, sealNanos);
         }, task -> Thread.ofVirtual().name("skyforge-cave-shell").start(task));
     }
 
