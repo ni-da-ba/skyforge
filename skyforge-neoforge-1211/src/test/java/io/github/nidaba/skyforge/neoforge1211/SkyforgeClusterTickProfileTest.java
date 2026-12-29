@@ -10,6 +10,14 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterTickProfileTest {
     @Test
+    void populationAlwaysFinishesAnOriginAndYieldsAtEitherLimit() {
+        assertEquals(false, SkyforgeClusterTickProfile.yieldPopulation(0, 60_000_000L));
+        assertEquals(true, SkyforgeClusterTickProfile.yieldPopulation(1, 30_000_000L));
+        assertEquals(false, SkyforgeClusterTickProfile.yieldPopulation(5, 29_999_999L));
+        assertEquals(true, SkyforgeClusterTickProfile.yieldPopulation(6, 1L));
+    }
+
+    @Test
     void nearestRanksAndStrictOverrunsUseNanosecondsBeforeRounding() {
         var result = new HashMap<String, Object>();
         var times = new ArrayList<Long>();

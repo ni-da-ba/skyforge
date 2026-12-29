@@ -8,6 +8,28 @@ import java.util.Map;
 /** Server acceptance only. Keep timing and aggregation out of the worker. */
 final class SkyforgeClusterTickProfile {
     private final List<Long> active = new ArrayList<>();
+    private final List<Long> exploration = new ArrayList<>();
+    private final List<Long> approach = new ArrayList<>();
+    private final Map<String, Long> totals = new HashMap<>();
+    private boolean approaching;
+    private long auditBegin;
+    private int populated, batches, maxBatch;
+    final boolean adaptive = Boolean.parseBoolean(System.getenv().getOrDefault("SF_ADAPTIVE_POPULATION", "false"));
+
+    // One complete origin is the smallest safe unit. Always make progress
+    // even when other server work has already exhausted this tick's target.
+    static boolean yieldPopulation(int completed, long elapsed) {
+        return completed >= 6 || (completed > 0 && elapsed >= 30_000_000L);
+    }
+
+    void population(int count) {
+        if (count == 0) return;
+        populated += count;
+        batches++;
+        maxBatch = Math.max(maxBatch, count);
+    }
+
+    void approachTick() { approaching = true; }
     private final List<Long> intervals = new ArrayList<>();
     private final List<Long> concurrent = new ArrayList<>();
     private final Map<String, Long> peaks = new HashMap<>();
@@ -25,6 +47,8 @@ final class SkyforgeClusterTickProfile {
     void step(String name, long begin) {
         long cost = System.nanoTime() - begin;
         peaks.merge(name, cost, Math::max);
+        totals.merge(name, cost, Long::sum);
+        if (name.equals("ReturnAudit")) auditBegin = begin;
         if (cost > largestCost) {
             largestStep = name;
             largestCost = cost;
@@ -32,7 +56,9 @@ final class SkyforgeClusterTickProfile {
     }
 
     void subtotal(String name, long begin) {
-        peaks.merge(name, System.nanoTime() - begin, Math::max);
+        long cost = System.nanoTime() - begin;
+        peaks.merge(name, cost, Math::max);
+        totals.merge(name, cost, Long::sum);
     }
 
     void finish() { done = true; }
@@ -42,6 +68,12 @@ final class SkyforgeClusterTickProfile {
         previous = begin;
         long duration = end - begin;
         active.add(duration);
+        // Retain the original whole-tick distribution. End the exploration
+        // measurement at the start of the harness-only return inspection.
+        exploration.add((auditBegin == 0 ? end : auditBegin) - begin);
+        if (approaching) approach.add(duration);
+        approaching = false;
+        auditBegin = 0;
         if (forecast != null && forecast.overlaps(begin, end)) concurrent.add(duration);
         if (duration > worst) {
             worst = duration;
@@ -53,6 +85,13 @@ final class SkyforgeClusterTickProfile {
         if (!done) return false;
         var result = new HashMap<String, Object>();
         summarize(result, "tickActive", active);
+        summarize(result, "tickExplore", exploration);
+        summarize(result, "tickApproach", approach);
+        result.put("populationAdaptive", adaptive);
+        result.put("populationProcessed", populated);
+        result.put("populationBatches", batches);
+        result.put("populationLargest", maxBatch);
+        totals.forEach((name, nanos) -> result.put("tickTotal" + name + "Us", nanos / 1000));
         summarize(result, "tickInterval", intervals);
         summarize(result, "tickConcurrent", concurrent);
         peaks.forEach((name, nanos) -> result.put("tickPeak" + name + "Us", nanos / 1000));

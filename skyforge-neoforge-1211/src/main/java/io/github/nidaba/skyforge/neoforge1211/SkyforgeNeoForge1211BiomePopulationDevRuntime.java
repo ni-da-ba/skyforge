@@ -726,6 +726,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 firstApproach = new SkyforgeClusterApproach(level, volume.id(), keys, demandNanos);
             }
             if (!reopen && ordinal == 7 && firstApproach != null) {
+                tickProfile.approachTick();
                 if (!firstApproach.advance()) return false;
                 waterPlan = new SkyforgeClusterWaterPlan(SkyforgeClusterSummits.water(ordinal));
                 captureWater(level);
@@ -829,6 +830,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             boolean ready = s.waterReady(level);
             if (tickProfile != null) tickProfile.subtotal(s.label + "WaterAndPassage", begin);
             if (!ready) continue;
+            boolean timed = tickProfile != null && s.staged() && tickProfile.adaptive;
+            int processed = 0;
             begin = tickProfile == null ? 0 : System.nanoTime();
             var it = s.pending.iterator();
             while (it.hasNext()) {
@@ -858,12 +861,20 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     persistReviewBiome(level, chunk, s.volume, resolver);
                 }
                 it.remove();
-                if (--budget == 0) {
-                    if (tickProfile != null) tickProfile.step(s.label + "Population", begin);
+                processed++;
+                if (timed ? SkyforgeClusterTickProfile.yieldPopulation(processed, System.nanoTime() - tickStart)
+                        : --budget == 0) {
+                    if (tickProfile != null) {
+                        tickProfile.population(processed);
+                        tickProfile.step(s.label + "Population", begin);
+                    }
                     return false;
                 }
             }
-            if (tickProfile != null) tickProfile.step(s.label + "Population", begin);
+            if (tickProfile != null) {
+                tickProfile.population(processed);
+                tickProfile.step(s.label + "Population", begin);
+            }
         }
         boolean done = satellites.stream().allMatch(s -> s.pending.isEmpty());
         if (SkyforgeClusterSummits.hub()) {

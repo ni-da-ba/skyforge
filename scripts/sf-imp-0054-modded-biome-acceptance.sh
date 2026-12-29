@@ -141,6 +141,11 @@ verify_server_result() {
           grep -Eq "^tick${phase}${metric}=[0-9]+$" "$result"
         done
       done
+      grep -Fxq "populationAdaptive=${SF_ADAPTIVE_POPULATION:-false}" "$result"
+      awk -F= '/^tickExploreCount=/ {e=$2} /^tickActiveCount=/ {a=$2} /^tickApproachCount=/ {p=$2}
+               /^populationProcessed=/ {n=$2} /^populationBatches=/ {b=$2} /^populationLargest=/ {m=$2}
+               /^populationAdaptive=/ {cap=($2=="true"?6:2)}
+               END {exit !(a==e && p>0 && p+0<=e+0 && b>0 && m>0 && m+0<=cap && n+0>=b+0 && n+0<=b*m)}' "$result"
       awk -F= '/^tickActiveCount=/ {a=$2} /^tickConcurrentCount=/ {c=$2} /^tickIntervalCount=/ {i=$2}
                END {exit !(a>1 && c>0 && c+0<=a+0 && i+1==a)}' "$result"
       awk -F= '/^regionalFinished5Us=/ {a=$2} /^regionalFinished6Us=/ {b=$2}
