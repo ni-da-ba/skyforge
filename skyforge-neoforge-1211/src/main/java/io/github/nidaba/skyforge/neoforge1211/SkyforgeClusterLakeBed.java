@@ -89,8 +89,10 @@ final class SkyforgeClusterLakeBed {
             });
             if (landscape && SkyforgeClusterSummits.enabled())
                 deposits(level, surfaces, survey, original);
-            var aquatic = new SkyforgeClusterAquatics(level, water, y);
-            var plants = land != null && SkyforgeClusterSummits.hub()
+            boolean biomePlan = land != null && SkyforgeClusterSummits.hub();
+            var aquatic = biomePlan ? new SkyforgeClusterAquatics(level, water)
+                    : new SkyforgeClusterAquatics(level, water, y);
+            var plants = biomePlan
                     ? aquatic.planBiomes(land, y) : aquatic.plan(survey, y);
             for (var p : plants.keySet().stream().sorted().toList()) {
                 original.put(p, level.getBlockState(p));

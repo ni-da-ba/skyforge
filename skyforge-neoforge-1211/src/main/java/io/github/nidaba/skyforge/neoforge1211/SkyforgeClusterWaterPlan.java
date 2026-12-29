@@ -11,6 +11,30 @@ final class SkyforgeClusterWaterPlan {
     private record Tile(int[] top, int[] depth, int[] bottom, boolean[] clear) {}
     private final Map<Long, Tile> tiles = new HashMap<>();
     private final int datum;
+    private boolean submitted;
+
+    record Prepared(SkyforgeClusterWaterSurvey.Choice choice, java.util.Set<Long> mask,
+            Map<net.minecraft.core.BlockPos, Boolean> faces, long selectNanos, long geometryNanos) {}
+
+    // Freeze capture before dispatch. Only tile arrays and integer coordinates
+    // are available here. Block state and ownership are checked at install.
+    java.util.concurrent.CompletableFuture<Prepared> prepare() {
+        if (submitted) throw new IllegalStateException("Water survey already submitted");
+        submitted = true;
+        return java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            long start = System.nanoTime();
+            var choice = select();
+            long selected = System.nanoTime();
+            var mask = new java.util.HashSet<Long>();
+            for (var column : choice.columns()) {
+                for (int y = column.floor() + 1; y <= choice.y(); y++)
+                    mask.add(net.minecraft.core.BlockPos.asLong(column.x(), y, column.z()));
+            }
+            var faces = SkyforgeClusterLakeBed.faces(mask);
+            return new Prepared(choice, java.util.Collections.unmodifiableSet(mask),
+                    java.util.Collections.unmodifiableMap(faces), selected - start, System.nanoTime() - selected);
+        }, task -> Thread.ofVirtual().name("skyforge-water-geometry").start(task));
+    }
 
     SkyforgeClusterWaterPlan(int datum) {
         this.datum = datum;
@@ -20,6 +44,7 @@ final class SkyforgeClusterWaterPlan {
     boolean contains(long key) { return tiles.containsKey(key); }
 
     void capture(ChunkPos chunk, int minY, SkyforgeClusterWaterSurvey survey, SkyforgeClusterWaterSurvey.Terrain terrain) {
+        if (submitted) throw new IllegalStateException("Cannot change a submitted water survey");
         var tile = new Tile(new int[256], new int[256], new int[256], new boolean[256]);
         Arrays.fill(tile.top, MISSING);
         for (int i = 0; i < 256; i++) {

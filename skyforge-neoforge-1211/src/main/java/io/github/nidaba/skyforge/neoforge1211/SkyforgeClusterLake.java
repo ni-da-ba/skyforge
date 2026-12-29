@@ -86,11 +86,15 @@ final class SkyforgeClusterLake extends SavedData {
 
     void installMember(ServerLevel level, io.github.nidaba.skyforge.world.SkyIslandWorldVolume volume,
             String label, SkyforgeClusterWaterSurvey.Choice choice, SkyforgeClusterWaterSurvey survey,
-            SkyforgeClusterWaterSurvey.Terrain terrain, net.minecraft.resources.ResourceKey<net.minecraft.world.level.biome.Biome> land) {
+            SkyforgeClusterWaterSurvey.Terrain terrain, net.minecraft.resources.ResourceKey<net.minecraft.world.level.biome.Biome> land,
+            SkyforgeClusterWaterPlan.Prepared geometry) {
         if (resolved(label) || !enabled(level)) return;
         long phase = System.nanoTime();
         boolean landscape = SkyforgeClusterLandscape.transfers(volume.id());
-        var mask = new HashSet<Long>();
+        if (geometry != null && !geometry.choice().equals(choice))
+            throw new IllegalStateException("Stale water geometry " + label);
+        Set<Long> mask = geometry == null ? new HashSet<>() : geometry.mask();
+        int checked = 0;
         if (choice != null) {
             var exclusive = new java.util.HashMap<Long, Boolean>();
             for (var column : choice.columns()) {
@@ -114,10 +118,13 @@ final class SkyforgeClusterLake extends SavedData {
                         setDirty();
                         return;
                     }
-                    mask.add(p.asLong());
+                    if (geometry == null) mask.add(p.asLong());
+                    else if (!mask.contains(p.asLong())) throw new IllegalStateException("Missing water cell " + p);
+                    checked++;
                 }
             }
         }
+        if (geometry != null && checked != mask.size()) throw new IllegalStateException("Water mask mismatch " + label);
         int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "WaterCheck", phase);
         phase = System.nanoTime();
@@ -142,11 +149,11 @@ final class SkyforgeClusterLake extends SavedData {
             phase = System.nanoTime();
             // Geometry is fixed for this installation. Never cache live states,
             // and recompute faces independently for the later save/reopen audit.
-            var faces = SkyforgeClusterLakeBed.faces(mask);
+            var faces = geometry == null ? SkyforgeClusterLakeBed.faces(mask) : geometry.faces();
             if (!mask.isEmpty()) SkyforgeClusterLakeBed.finish(level, mask, choice.y(), survey, label, landscape, land, faces);
             SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "WaterBed", phase);
             phase = System.nanoTime();
-            members.put(label, Set.copyOf(mask));
+            members.put(label, geometry == null ? Set.copyOf(mask) : mask);
             if (SkyforgeClusterSummits.hub()) {
                 for (var p : faces.keySet()) protectedBanks.add(p.asLong());
                 if (choice != null && SkyforgeAutomatedAcceptanceHarness.serverMode())

@@ -46,6 +46,17 @@ final class SkyforgeClusterWaterSurveyTest {
                 assertTrue(plan.select().columns().isEmpty());
                 plan.capture(new ChunkPos(-1 - first, 0), 0, survey, terrain);
                 assertEquals(expected, plan.select());
+                var prepared = plan.prepare().join();
+                assertEquals(expected, prepared.choice());
+                var mask = new java.util.HashSet<Long>();
+                for (var column : expected.columns())
+                    for (int y = column.floor() + 1; y <= expected.y(); y++)
+                        mask.add(new BlockPos(column.x(), y, column.z()).asLong());
+                assertEquals(mask, prepared.mask());
+                assertEquals(SkyforgeClusterLakeBed.faces(mask), prepared.faces());
+                org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, plan::prepare);
+                org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                        () -> plan.capture(new ChunkPos(2, 0), 0, survey, terrain));
             }
         }
     }

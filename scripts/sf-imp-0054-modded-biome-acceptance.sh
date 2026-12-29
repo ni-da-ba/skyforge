@@ -177,6 +177,10 @@ verify_server_result() {
                /^forecastExact=/ {hits=$2} /^forecastWrongFloor=/ {wrong=$2}
                /^forecastExtra=/ {extra=$2} /^forecastMissed=/ {missed=$2}
                END {exit !(hits+wrong+missed==actual && hits+wrong+extra==pred)}' "$result"
+      grep -Eq '^plannedWaterGeometryUs=[1-9][0-9]*$' "$result"
+      grep -Eq '^plannedWaterWaitTicks=[0-9]+$' "$result"
+      awk -F= '/^plannedWaterBlocks=/ {planned=$2} /^member7Water=/ {actual=$2}
+               END {exit !(planned>0 && planned==actual)}' "$result"
       awk -F= '/^plannedWaterEarly=/ {early=$2} /^plannedWaterTiles=/ {tiles=$2}
                /^approachFootprint=/ {all=$2} /^plannedWaterColumns=/ {planned=$2}
                /^partialWaterTotal=/ {actual=$2}

@@ -629,6 +629,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         private final Set<SkyforgeClusterWaterSurvey.Fill> earlyWater = new HashSet<>();
         private int partialSamples;
         private SkyforgeClusterWaterPlan waterPlan;
+        private java.util.concurrent.CompletableFuture<SkyforgeClusterWaterPlan.Prepared> waterGeometry;
+        private int geometryWaitTicks;
         private SkyforgeClusterWaterForecast forecast;
         private long demandNanos;
 
@@ -738,6 +740,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             while (requested < end)
                 SkyforgeAutomatedAcceptanceHarness.requestArrival(level, new ChunkPos(arrival.get(requested++)));
             if (waterPlan != null && waterPlan.size() < keys.size()) captureWater(level);
+            if (waterPlan != null && waterGeometry == null && waterPlan.size() == keys.size())
+                waterGeometry = waterPlan.prepare();
             if (requested < arrival.size()) return false;
             for (long k : arrival)
                 if (source.getChunkNow(ChunkPos.getX(k), ChunkPos.getZ(k)) == null) return false;
@@ -760,6 +764,13 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             if (!SkyforgeClusterLake.enabled(level)) return resolved = true;
             var lake = SkyforgeClusterLake.data(level);
             if (lake.resolved(label)) return resolved = lake.passageReady(level, label, keys);
+            if (partialSamples > 0) {
+                if (waterGeometry == null) throw new IllegalStateException("Incomplete water capture " + label);
+                if (!waterGeometry.isDone()) {
+                    geometryWaitTicks++;
+                    return false;
+                }
+            }
             if (search != null && !search.ready()) return false;
             var descriptor = volume.compiledVolume().descriptor();
             int cx = (int) Math.floor(descriptor.centerX()) >> 4;
@@ -779,18 +790,23 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 // Preserve the reviewed Spine component as the control.
                 var choice = audit.water.landscape(y, audit, SkyforgeClusterLandscape.expanded()
                         && !volume.id().groupIdentifier().equals("sf-imp-1526-spine"));
+                SkyforgeClusterWaterPlan.Prepared geometry = null;
                 if (partialSamples > 0) {
                     forecast.compare(choice, audit.water);
                     preparedForecast = null;
                     forecast = null;
-                    long start = System.nanoTime();
-                    var planned = waterPlan.select();
+                    geometry = waterGeometry.join();
+                    var planned = geometry.choice();
                     if (waterPlan.size() != keys.size() || !choice.equals(planned))
                         throw new IllegalStateException("Detached water mismatch " + label + " tiles=" + waterPlan.size()
                                 + " planned=" + planned.columns().size() + " actual=" + choice.columns().size());
                     SkyforgeAutomatedAcceptanceHarness.record(Map.of("plannedWaterTiles", waterPlan.size(),
                             "plannedWaterColumns", planned.columns().size(), "plannedWaterCaptureUs", captureNanos / 1000,
-                            "plannedWaterSelectUs", (System.nanoTime() - start) / 1000));
+                            "plannedWaterSelectUs", geometry.selectNanos() / 1000,
+                            "plannedWaterGeometryUs", geometry.geometryNanos() / 1000,
+                            "plannedWaterWaitTicks", geometryWaitTicks,
+                            "plannedWaterBlocks", geometry.mask().size()));
+                    waterGeometry = null;
                     waterPlan = null;
                     var complete = new HashSet<>(choice.columns());
                     if (!complete.containsAll(earlyWater))
@@ -800,7 +816,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     earlyWater.clear();
                 }
                 long installStart = System.nanoTime();
-                lake.installMember(level, volume, label, choice, audit.water, audit, biome);
+                lake.installMember(level, volume, label, choice, audit.water, audit, biome, geometry);
                 regionalStep(label + "Install", installStart);
                 // The complete water transaction is now visible. Resume via
                 // lake.resolved next tick without replaying the survey.
@@ -813,7 +829,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
             var choice = audit.water.finish(search, audit);
             search = null;
-            lake.installMember(level, volume, label, choice, audit.water, audit, biome);
+            lake.installMember(level, volume, label, choice, audit.water, audit, biome, null);
             return resolved = true;
         }
     }

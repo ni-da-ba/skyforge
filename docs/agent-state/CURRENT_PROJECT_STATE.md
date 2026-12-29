@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1645 measured filling and bed work at about three quarters of water installation. Test preparing member 7 water geometry from completed tiles before installation. Keep live checks and compare both adaptive layouts.
+
 #1644 reduced exploration ticks over 100 ms from 39 to 15 across two layouts. Test separating arrival, surface water and cave work on the adaptive path. Preserve a single synchronous water installation.
 
 #1643 overlapped pool discovery with dry selection. Measure staged arrival, population and finishing across members 5–7, separating the verification tail from exploration. Compare fixed and adaptive population on the same build.

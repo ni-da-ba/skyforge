@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1645 — freeze the complete member 7 tile survey and prepare fill positions and bed faces on a worker. Require live choice agreement, full occupancy and ownership checks, and matching installed water counts. Resolve aquatic biome quarts once per plan before any plant writes. Preserve the independent reopen audit.
+
 After #1644 — compare adaptive population on both revisions. Reuse bed geometry during installation, retain live verification and independent reopen audits, and keep exact ownership checks for ambiguous chunks. Measure fill, validation, river fields, materials and bank work separately. Yield only between completed stages.
 
 After #1643 — retain complete server ticks and separately time the moving FakePlayer approach and the window ending before ReturnAudit. Phase totals include nested steps and must not be summed. Test a 30 ms elapsed tick target with one to six complete population origins on staged server fixtures only. Keep fixed scheduling by default and compare saved digests and processed counts.
