@@ -59,15 +59,15 @@ final class SkyforgeClusterLakeBed {
     }
 
     static void finish(ServerLevel level, Set<Long> water, int y, SkyforgeClusterWaterSurvey survey, String prefix) {
-        finish(level, water, y, survey, prefix, false, null);
+        finish(level, water, y, survey, prefix, false, null, faces(water));
     }
 
     static void finish(ServerLevel level, Set<Long> water, int y, SkyforgeClusterWaterSurvey survey, String prefix,
-            boolean landscape, net.minecraft.resources.ResourceKey<net.minecraft.world.level.biome.Biome> land) {
+            boolean landscape, net.minecraft.resources.ResourceKey<net.minecraft.world.level.biome.Biome> land,
+            Map<BlockPos, Boolean> surfaces) {
         var original = new HashMap<BlockPos, BlockState>();
         int[] samples = {0, 0};
         try {
-            var surfaces = faces(water);
             surfaces.forEach((p, floor) -> {
                 var state = level.getBlockState(p);
                 var target = material(state, floor, y - p.getY());
@@ -137,7 +137,10 @@ final class SkyforgeClusterLakeBed {
     }
 
     static void verify(ServerLevel level, Set<Long> water, int y, String prefix) {
-        var faces = faces(water);
+        verifyFaces(level, faces(water), y, prefix);
+    }
+
+    static void verifyFaces(ServerLevel level, Map<BlockPos, Boolean> faces, int y, String prefix) {
         int clay = 0;
         int sand = 0;
         int fallingFaces = 0;

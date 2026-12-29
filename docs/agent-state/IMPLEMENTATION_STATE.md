@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1644 — compare adaptive population on both revisions. Reuse bed geometry during installation, retain live verification and independent reopen audits, and keep exact ownership checks for ambiguous chunks. Measure fill, validation, river fields, materials and bank work separately. Yield only between completed stages.
+
 After #1643 — retain complete server ticks and separately time the moving FakePlayer approach and the window ending before ReturnAudit. Phase totals include nested steps and must not be summed. Test a 30 ms elapsed tick target with one to six complete population origins on staged server fixtures only. Keep fixed scheduling by default and compare saved digests and processed counts.
 
 After #1642 — survey connected source pools once collection closes. Finish sealing on the geometry worker only after dry carvers and entrances are selected. Keep the complete live pool veto and rollback. Compare matched terrain, aquifer hashes, survey overlap and arrival costs in both layouts.

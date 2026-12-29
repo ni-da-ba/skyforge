@@ -88,15 +88,28 @@ final class SkyforgeClusterLake extends SavedData {
             String label, SkyforgeClusterWaterSurvey.Choice choice, SkyforgeClusterWaterSurvey survey,
             SkyforgeClusterWaterSurvey.Terrain terrain, net.minecraft.resources.ResourceKey<net.minecraft.world.level.biome.Biome> land) {
         if (resolved(label) || !enabled(level)) return;
+        long phase = System.nanoTime();
         boolean landscape = SkyforgeClusterLandscape.transfers(volume.id());
         var mask = new HashSet<Long>();
         if (choice != null) {
+            var exclusive = new java.util.HashMap<Long, Boolean>();
             for (var column : choice.columns()) {
+                // A single candidate across the entire loaded chunk rules out
+                // another owner only inside its vertical span.
+                int cx = column.x() >> 4, cz = column.z() >> 4;
+                boolean sole = landscape && exclusive.computeIfAbsent(
+                        net.minecraft.world.level.ChunkPos.asLong(cx, cz), ignored -> {
+                            var chunk = level.getChunkSource().getChunkNow(cx, cz);
+                            if (chunk == null) return false;
+                            var candidates = SkyforgeNeoForge1211SurfaceStage.activeAdapter().candidateVolumes(chunk);
+                            return candidates.size() == 1 && candidates.getFirst().id().equals(volume.id());
+                        });
                 for (int y = column.floor() + 1; y <= choice.y(); y++) {
                     var p = new BlockPos(column.x(), y, column.z());
                     if (!volume.bounds().contains(p.getX(), y, p.getZ()) || contains(p)
-                            || !level.isEmptyBlock(p) || SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
-                                    volume.id(), p.getX(), y, p.getZ()).orElse(true)) {
+                            || !level.isEmptyBlock(p) || ((!sole || level.isOutsideBuildHeight(p))
+                            && SkyforgeNeoForge1211SurfaceStage.isSolidOwnedByOtherVolume(
+                                    volume.id(), p.getX(), y, p.getZ()).orElse(true))) {
                         members.put(label, Set.of());
                         setDirty();
                         return;
@@ -106,6 +119,8 @@ final class SkyforgeClusterLake extends SavedData {
             }
         }
         int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+        SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "WaterCheck", phase);
+        phase = System.nanoTime();
         memberWater.addAll(mask);
         try {
             for (long key : mask) {
@@ -113,6 +128,8 @@ final class SkyforgeClusterLake extends SavedData {
                     throw new IllegalStateException("Failed " + label + " lake");
                 }
             }
+            SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "WaterFill", phase);
+            phase = System.nanoTime();
             if (SkyforgeClusterSummits.enabled() && choice != null) {
                 for (var column : choice.columns()) {
                     if (survey.river(column.x(), column.z()))
@@ -121,13 +138,21 @@ final class SkyforgeClusterLake extends SavedData {
                 }
                 if (SkyforgeClusterSummits.hub()) SkyforgeClusterBiomeField.rivers(level, volume.id(), mask, riverSurfaces);
             }
-            if (!mask.isEmpty()) SkyforgeClusterLakeBed.finish(level, mask, choice.y(), survey, label, landscape, land);
+            SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "WaterBiome", phase);
+            phase = System.nanoTime();
+            // Geometry is fixed for this installation. Never cache live states,
+            // and recompute faces independently for the later save/reopen audit.
+            var faces = SkyforgeClusterLakeBed.faces(mask);
+            if (!mask.isEmpty()) SkyforgeClusterLakeBed.finish(level, mask, choice.y(), survey, label, landscape, land, faces);
+            SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "WaterBed", phase);
+            phase = System.nanoTime();
             members.put(label, Set.copyOf(mask));
             if (SkyforgeClusterSummits.hub()) {
-                retainBanks(mask);
+                for (var p : faces.keySet()) protectedBanks.add(p.asLong());
                 if (choice != null && SkyforgeAutomatedAcceptanceHarness.serverMode())
-                    SkyforgeClusterLakeBed.verify(level, mask, choice.y(), label + "BeforePlants");
+                    SkyforgeClusterLakeBed.verifyFaces(level, faces, choice.y(), label + "BeforePlants");
             }
+            SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "WaterBanks", phase);
             if (SkyforgeClusterSummits.hub()) hubCaves.begin(label, volume, land);
             setDirty();
         } catch (RuntimeException failure) {

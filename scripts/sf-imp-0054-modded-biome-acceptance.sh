@@ -142,6 +142,9 @@ verify_server_result() {
         done
       done
       grep -Fxq "populationAdaptive=${SF_ADAPTIVE_POPULATION:-false}" "$result"
+      for phase in WaterCheck WaterFill WaterBiome WaterBed WaterBanks; do
+        grep -Eq "^tickPeakmember7${phase}Us=[1-9][0-9]*$" "$result"
+      done
       awk -F= '/^tickExploreCount=/ {e=$2} /^tickActiveCount=/ {a=$2} /^tickApproachCount=/ {p=$2}
                /^populationProcessed=/ {n=$2} /^populationBatches=/ {b=$2} /^populationLargest=/ {m=$2}
                /^populationAdaptive=/ {cap=($2=="true"?6:2)}

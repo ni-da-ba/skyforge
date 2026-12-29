@@ -802,6 +802,9 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 long installStart = System.nanoTime();
                 lake.installMember(level, volume, label, choice, audit.water, audit, biome);
                 regionalStep(label + "Install", installStart);
+                // The complete water transaction is now visible. Resume via
+                // lake.resolved next tick without replaying the survey.
+                if (tickProfile != null && tickProfile.adaptive && staged() && lake.resolved(label)) return false;
                 return resolved = lake.passageReady(level, label, keys);
             }
             if (search == null) {
@@ -823,14 +826,17 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         for (var s : satellites) {
             if (s.pending.isEmpty()) continue;
             long begin = s.staged() ? System.nanoTime() : 0;
+            boolean alreadyArrived = s.arrived;
             boolean arrived = s.approach(level, false);
             if (tickProfile != null && s.staged()) tickProfile.step(s.label + "Arrival", begin);
             if (!arrived) continue;
+            boolean timed = tickProfile != null && s.staged() && tickProfile.adaptive;
+            // Finish the arrival checks before starting a fresh water survey.
+            if (timed && !alreadyArrived) return false;
             begin = tickProfile == null ? 0 : System.nanoTime();
             boolean ready = s.waterReady(level);
             if (tickProfile != null) tickProfile.subtotal(s.label + "WaterAndPassage", begin);
             if (!ready) continue;
-            boolean timed = tickProfile != null && s.staged() && tickProfile.adaptive;
             int processed = 0;
             begin = tickProfile == null ? 0 : System.nanoTime();
             var it = s.pending.iterator();

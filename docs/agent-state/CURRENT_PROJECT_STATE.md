@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1644 reduced exploration ticks over 100 ms from 39 to 15 across two layouts. Test separating arrival, surface water and cave work on the adaptive path. Preserve a single synchronous water installation.
+
 #1643 overlapped pool discovery with dry selection. Measure staged arrival, population and finishing across members 5–7, separating the verification tail from exploration. Compare fixed and adaptive population on the same build.
 
 #1642 moved 38,659 more dry cuts before LIGHT with mixed arrival timings. Overlap aquifer discovery with dry selection. Keep drainage dependent on final passages and validate all water before publication.

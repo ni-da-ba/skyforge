@@ -81,18 +81,18 @@ jobs:
         run: |
           set -euo pipefail
           script=scripts/sf-imp-0054-modded-biome-acceptance.sh
-          if [[ "$GITHUB_HEAD_REF" != codex/cluster-tick-budget || ! "$SF_BIOME_FIXTURE" =~ ^(hub|east)$ ]]; then
+          if [[ "$GITHUB_HEAD_REF" != codex/cluster-water-budget || ! "$SF_BIOME_FIXTURE" =~ ^(hub|east)$ ]]; then
             exec bash "$script"
           fi
-          # Identical instrumentation in both arms. Reverse order across layouts.
+          # Keep adaptive population enabled on both revisions. Reverse order across layouts.
           control=$(mktemp -d "$RUNNER_TEMP/cave.XXXXXXXX")
-          git archive HEAD | tar -x -C "$control"
+          git archive HEAD^1 | tar -x -C "$control"
           if [[ "$SF_BIOME_FIXTURE" == hub ]]; then
-            (cd "$control" && SF_ADAPTIVE_POPULATION=false bash "$script")
+            (cd "$control" && SF_ADAPTIVE_POPULATION=true bash "$script")
             SF_ADAPTIVE_POPULATION=true bash "$script"
           else
             SF_ADAPTIVE_POPULATION=true bash "$script"
-            (cd "$control" && SF_ADAPTIVE_POPULATION=false bash "$script")
+            (cd "$control" && SF_ADAPTIVE_POPULATION=true bash "$script")
           fi
           evidence=skyforge-neoforge-1211/build/acceptance/sf-imp-0054-modded-biome
           cp "$control/$evidence/server.properties" "$evidence/cave-base.properties"
