@@ -1,6 +1,6 @@
 # Skyforge current project state
 
-#1648 reduced cave plant work with mixed arrival timing. Test a real client receiving six fresh approach chunks before full regional tickets, with simulated travel as control.
+#1649 delivered six fresh approach chunks to a connected client. Check whether the same client receives completed terrain and biome updates before departure, with simulated travel as control.
 
 #1647 isolated cave commit as the dominant work in both worst exploration ticks. Test sampling placement candidates before commit while retaining live biome and block checks.
 

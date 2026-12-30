@@ -35,6 +35,7 @@ final class SkyforgeNeoForge1211BiomePopulationJoinClientAcceptance {
     private static boolean connectionStarted;
     private static boolean proofComplete;
     private static int stops;
+    private static int finished;
     private static boolean joined;
     private static long routeStart;
     private static int centerBlocks;
@@ -108,9 +109,16 @@ final class SkyforgeNeoForge1211BiomePopulationJoinClientAcceptance {
         if (SkyforgeClusterApproach.PROBE != null && joined) {
             if (stops == 6) {
                 if (!SkyforgeClusterApproach.acknowledged("complete")) return;
+                if (finished < SkyforgeClusterDelivery.STOPS) {
+                    if (SkyforgeClusterDelivery.receive(minecraft.level, minecraft.player.chunkPosition(), finished))
+                        finished++;
+                    return;
+                }
+                if (!SkyforgeClusterApproach.acknowledged("verified")) return;
                 proofComplete = true;
                 SkyforgeAutomatedAcceptanceHarness.completeClientCase(Map.of("remoteServerJoin", true,
                         "connectedStops", stops, "clientCenterBlocks", centerBlocks,
+                        "clientFinishedChunks", SkyforgeClusterDelivery.CHUNKS,
                         "connectedRouteMillis", (System.nanoTime() - routeStart) / 1_000_000L));
                 minecraft.stop();
                 return;
