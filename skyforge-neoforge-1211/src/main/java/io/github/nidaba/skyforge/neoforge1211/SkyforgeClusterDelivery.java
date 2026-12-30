@@ -24,6 +24,7 @@ final class SkyforgeClusterDelivery {
     private final long start;
     private int stop;
     private boolean waiting;
+    private long arrival;
 
     SkyforgeClusterDelivery(ServerLevel level, Set<Long> keys) {
         start = level.getGameTime();
@@ -67,9 +68,18 @@ final class SkyforgeClusterDelivery {
             }
         }
         var pos = targets[stop];
-        var sample = java.util.Objects.requireNonNull(sample(level, pos, stop == 0 ? 1 : 0));
-        if (stop != 0)
+        if (stop != 0 && arrival == 0) {
+            System.out.println("Connected route signal before travel " + pos + " " + sample(level, pos, 0));
             level.players().getFirst().connection.teleport(pos.getMiddleBlockX() + .5, 353, pos.getMiddleBlockZ() + .5, 0, 70);
+            arrival = level.getGameTime();
+            return false;
+        }
+        // Entering simulation range can run scheduled block ticks before chunk delivery.
+        if (stop != 0 && level.getGameTime() - arrival < 40) return false;
+        arrival = 0;
+        var sample = java.util.Objects.requireNonNull(sample(level, pos, stop == 0 ? 1 : 0));
+        if (stop == 1 && (sample.water == 0 || sample.grass == 0) || stop == 2 && sample.logs == 0)
+            throw new IllegalStateException("Habitat lost on arrival " + pos);
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("connectedSample" + stop, pos + " " + sample));
         signal("expected-" + stop + "-" + sample.signature());
         signal("finished-" + stop + "-" + pos.x + "-" + pos.z);
