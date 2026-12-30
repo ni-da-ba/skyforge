@@ -480,7 +480,22 @@ final class SkyforgeClusterHubCaves {
             boolean poolValid(SkyforgeClusterCaveShell.Prepared prepared) {
                 if (!shellValid(prepared.wet(), false)) return false;
                 var plan = prepared.plan();
-                for (int i = 0; i < plan.wetCount(); i++) if (!owned(plan.order()[i], false)) return false;
+                int runs = 0;
+                long previous = Long.MIN_VALUE;
+                LiveChunk local = null;
+                for (int i = 0; i < plan.wetCount(); i++) {
+                    var p = plan.order()[i];
+                    long key = ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4);
+                    if (key != previous) {
+                        previous = key;
+                        local = live.get(key);
+                        runs++;
+                    }
+                    if (read(local, p) == null || otherOwner(local, p)) return false;
+                }
+                if (SkyforgeAutomatedAcceptanceHarness.serverMode())
+                    SkyforgeAutomatedAcceptanceHarness.record(Map.of("member" + volume.id().groupOrdinal()
+                            + "AquiferChunkRuns", runs));
                 return true;
             }
         }
@@ -540,9 +555,15 @@ final class SkyforgeClusterHubCaves {
             if (verified != early.size() || verified + late != best.size())
                 throw new IllegalStateException("Early cave partition mismatch");
             try {
+                LevelChunk host = null;
                 for (int i = 0; i < order.length; i++) {
                     var p = order[i];
-                    old[i] = level.getBlockState(p);
+                    if (i < plan.wetCount()) {
+                        int x = p.getX() >> 4, z = p.getZ() >> 4;
+                        if (host == null || host.getPos().x != x || host.getPos().z != z)
+                            host = validation.live.get(ChunkPos.asLong(x, z)).chunk();
+                        old[i] = host.getBlockState(p);
+                    } else old[i] = level.getBlockState(p);
                     saved = i + 1;
                     var block = plan.sources().get(i) ? Blocks.WATER : Blocks.CAVE_AIR;
                     if (!level.setBlock(p, block.defaultBlockState(), FLAGS))

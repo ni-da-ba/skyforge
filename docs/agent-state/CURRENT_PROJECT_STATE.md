@@ -1,6 +1,6 @@
 # Skyforge current project state
 
-#1649 delivered six fresh approach chunks to a connected client. Check whether the same client receives completed terrain and biome updates before departure, with simulated travel as control.
+#1650 matched all eleven finished client chunks. Measure chunk-local aquifer writes against the same connected route on the base revision, preserving live validation and rollback.
 
 #1647 isolated cave commit as the dominant work in both worst exploration ticks. Test sampling placement candidates before commit while retaining live biome and block checks.
 
