@@ -26,6 +26,7 @@ final class SkyforgeClusterApproach {
     }
 
     static void signal(String name) {
+        System.out.println("Connected route signal " + name);
         try {
             java.nio.file.Files.createFile(java.nio.file.Path.of(PROBE, name));
         } catch (java.io.IOException failure) {
@@ -38,6 +39,7 @@ final class SkyforgeClusterApproach {
     private SectionPos current;
     private long startNanos;
     private int stops, firstCount, peak;
+    private ChunkPos landing;
 
     SkyforgeClusterApproach(ServerLevel level, SkyIslandWorldVolumeId owner, Set<Long> keys, long demandNanos) {
         this.demandNanos = demandNanos;
@@ -83,7 +85,17 @@ final class SkyforgeClusterApproach {
 
     boolean advance() {
         if (current == null) {
-            startNanos = System.nanoTime();
+            if (startNanos == 0) startNanos = System.nanoTime();
+            if (PROBE != null) {
+                if (landing == null) {
+                    landing = new ChunkPos(x - 5, z);
+                    signal("landing");
+                    SkyforgeAutomatedAcceptanceHarness.requestArrival(level, landing);
+                    return false;
+                }
+                if (level.getChunkSource().getChunkNow(landing.x, landing.z) == null) return false;
+                SkyforgeAutomatedAcceptanceHarness.record(Map.of("connectedLandingUs", (System.nanoTime() - startNanos) / 1000));
+            }
             move();
             return false;
         }
@@ -93,6 +105,10 @@ final class SkyforgeClusterApproach {
         var chunk = source.getChunkNow(current.x(), current.z());
         if (chunk == null) return false;
         if (PROBE != null && !acknowledged("received-" + stops)) return false;
+        if (landing != null) {
+            SkyforgeAutomatedAcceptanceHarness.releaseArrival(level, landing);
+            landing = null;
+        }
         int loaded = 0;
         for (long key : footprint)
             if (source.getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key)) != null) loaded++;

@@ -51,6 +51,10 @@ cleanup() {
     wait "$server_pid" 2>/dev/null || true
   fi
   if [[ "$status" -ne 0 ]]; then
+    if [[ -n "${SF_CONNECTED_ROUTE:-}" ]]; then
+      ls -l "$SF_CONNECTED_ROUTE"
+      grep -E 'Connected route signal|CLIENT FAIL|Disconnected|Description:' sf-imp-0054-connected-client.log || true
+    fi
     for log in "$server_task_log" "$reopen_task_log" "$server_dir/logs/latest.log" sf-imp-0054-connected-client.log; do
       if [[ -f "$log" ]]; then echo "--- $log ---"; tail -n 180 "$log"; fi
     done
@@ -75,9 +79,20 @@ launch_server() {
     if [[ -n "${SF_CONNECTED_ROUTE:-}" && -f "$SF_CONNECTED_ROUTE/ready" && ! -f "$SF_CONNECTED_ROUTE/launched" ]]; then
       touch "$SF_CONNECTED_ROUTE/launched"
       echo "Joining the generated hub before regional travel"
+      (
+        until [[ -f "$SF_CONNECTED_ROUTE/landing" ]]; do sleep 1; done
+        sleep 15
+        if [[ ! -f "$SF_CONNECTED_ROUTE/complete" ]]; then
+          for jvm in $(jcmd -l | awk '/BootstrapLauncher|DevLaunch|ModLauncher/ {print $1}'); do
+            timeout 8s jcmd "$jvm" Thread.print | grep -A40 '"Server thread"' || true
+          done
+        fi
+      ) >"$acceptance_dir/route-threads.log" 2>&1 &
+      sampler=$!
       (cd "$client_root" && LIBGL_ALWAYS_SOFTWARE=1 timeout 12m xvfb-run -a ./gradlew \
         :skyforge-neoforge-1211:runModdedBiomePopulationJoinClient --no-daemon --no-configuration-cache --stacktrace) \
-        >sf-imp-0054-connected-client.log 2>&1 || return 1
+        >sf-imp-0054-connected-client.log 2>&1 || { cat "$acceptance_dir/route-threads.log"; kill "$sampler" || true; return 1; }
+      kill "$sampler" 2>/dev/null || true
       cp "$client_root/$acceptance_dir/client.properties" "$acceptance_dir/client.properties"
       cat "$acceptance_dir/client.properties"
       grep -Fxq 'status=PASS' "$acceptance_dir/client.properties"
