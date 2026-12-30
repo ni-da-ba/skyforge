@@ -1,5 +1,7 @@
 # Skyforge current project state
 
+#1648 reduced cave plant work with mixed arrival timing. Test a real client receiving six fresh approach chunks before full regional tickets, with simulated travel as control.
+
 #1647 isolated cave commit as the dominant work in both worst exploration ticks. Test sampling placement candidates before commit while retaining live biome and block checks.
 
 #1646 installed 35,608 planned water blocks with zero wait ticks across both layouts. Test separate completion stages and bounded surface zoom scans before publishing the final biome palette.

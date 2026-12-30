@@ -692,6 +692,14 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             int ordinal = volume.id().groupOrdinal();
             if (!reopen) {
                 for (int i = 0; i < ordinal; i++) if (!finishedSurfaceFields.contains(i)) return false;
+                if (ordinal == 5 && SkyforgeClusterApproach.PROBE != null) {
+                    if (!SkyforgeClusterApproach.acknowledged("ready")) {
+                        selectHubSpawn(level);
+                        if (!hubSpawnReady) throw new IllegalStateException("No connected route spawn");
+                        SkyforgeClusterApproach.signal("ready");
+                    }
+                    if (!SkyforgeClusterApproach.acknowledged("joined")) return false;
+                }
             }
             var source = level.getChunkSource();
             if (arrival == null) {

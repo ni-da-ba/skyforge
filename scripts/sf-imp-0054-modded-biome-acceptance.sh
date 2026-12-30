@@ -38,6 +38,7 @@ simulation-distance=3
 max-tick-time=0
 max-players=1
 server-port=25565
+server-ip=127.0.0.1
 EOF
 
 cleanup() {
@@ -50,7 +51,7 @@ cleanup() {
     wait "$server_pid" 2>/dev/null || true
   fi
   if [[ "$status" -ne 0 ]]; then
-    for log in "$server_task_log" "$reopen_task_log" "$server_dir/logs/latest.log"; do
+    for log in "$server_task_log" "$reopen_task_log" "$server_dir/logs/latest.log" sf-imp-0054-connected-client.log; do
       if [[ -f "$log" ]]; then echo "--- $log ---"; tail -n 180 "$log"; fi
     done
   fi
@@ -71,6 +72,17 @@ launch_server() {
     >"$task_log" 2>&1 &
   server_pid=$!
   while kill -0 "$server_pid" 2>/dev/null; do
+    if [[ -n "${SF_CONNECTED_ROUTE:-}" && -f "$SF_CONNECTED_ROUTE/ready" && ! -f "$SF_CONNECTED_ROUTE/launched" ]]; then
+      touch "$SF_CONNECTED_ROUTE/launched"
+      echo "Joining the generated hub before regional travel"
+      (cd "$client_root" && LIBGL_ALWAYS_SOFTWARE=1 timeout 12m xvfb-run -a ./gradlew \
+        :skyforge-neoforge-1211:runModdedBiomePopulationJoinClient --no-daemon --no-configuration-cache --stacktrace) \
+        >sf-imp-0054-connected-client.log 2>&1 || return 1
+      cp "$client_root/$acceptance_dir/client.properties" "$acceptance_dir/client.properties"
+      cat "$acceptance_dir/client.properties"
+      grep -Fxq 'status=PASS' "$acceptance_dir/client.properties"
+      grep -Fxq 'connectedStops=6' "$acceptance_dir/client.properties"
+    fi
     if [[ "$limit" == 40m ]] && (( SECONDS - started >= next_sample )); then
       echo "Summit generation at ${next_sample}s"
       ps -C java -o pid,etime,time,rss,pcpu || true
@@ -661,7 +673,19 @@ verify_reopen_footprint() {
 # Generate the complete paired specimen before any client is launched. First-time
 # Tectonic generation can occupy the server long enough to expire the login handshake.
 rm -f "$server_dir/logs/latest.log"
+if [[ "${SF_CONNECTED_TEST:-false}" == true ]]; then
+  client_root=$(mktemp -d "$RUNNER_TEMP/client.XXXXXXXX")
+  git archive HEAD | tar -x -C "$client_root"
+  export SF_CONNECTED_ROUTE
+  SF_CONNECTED_ROUTE=$(mktemp -d "$RUNNER_TEMP/route.XXXXXXXX")
+fi
 launch_server ":skyforge-neoforge-1211:runModdedBiomePopulationServer" "$server_task_log"
+if [[ -n "${SF_CONNECTED_ROUTE:-}" ]]; then
+  unset SF_CONNECTED_ROUTE
+  grep -Fxq 'connectedStops=6' "$server_result"
+  awk -F= '/^clientCenterBlocks=/ {a=$2} /^approachCenterBlocks=/ {b=$2}
+           END {exit !(a>0 && a==b)}' "$acceptance_dir/client.properties" "$server_result"
+fi
 cat "$server_result"
 verify_server_result "$server_result"
 verify_full_surface_coverage "$server_result"

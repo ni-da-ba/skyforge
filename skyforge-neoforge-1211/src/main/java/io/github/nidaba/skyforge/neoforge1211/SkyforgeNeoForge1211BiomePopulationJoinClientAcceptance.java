@@ -34,6 +34,10 @@ final class SkyforgeNeoForge1211BiomePopulationJoinClientAcceptance {
     private static long firstClientTickNanos = Long.MIN_VALUE;
     private static boolean connectionStarted;
     private static boolean proofComplete;
+    private static int stops;
+    private static boolean joined;
+    private static long routeStart;
+    private static int centerBlocks;
     private static Object lastNetworkConnection;
 
     private SkyforgeNeoForge1211BiomePopulationJoinClientAcceptance() {}
@@ -101,6 +105,35 @@ final class SkyforgeNeoForge1211BiomePopulationJoinClientAcceptance {
             return;
         }
 
+        if (SkyforgeClusterApproach.PROBE != null && joined) {
+            if (stops == 6) {
+                if (!SkyforgeClusterApproach.acknowledged("complete")) return;
+                proofComplete = true;
+                SkyforgeAutomatedAcceptanceHarness.completeClientCase(Map.of("remoteServerJoin", true,
+                        "connectedStops", stops, "clientCenterBlocks", centerBlocks,
+                        "connectedRouteMillis", (System.nanoTime() - routeStart) / 1_000_000L));
+                minecraft.stop();
+                return;
+            }
+            var pos = minecraft.player.chunkPosition();
+            if (!SkyforgeClusterApproach.acknowledged("target-" + stops + "-" + pos.x + "-" + pos.z)) return;
+            var chunk = minecraft.level.getChunkSource().getChunk(pos.x, pos.z,
+                    net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false);
+            if (chunk == null) return;
+            if (stops == 0) routeStart = System.nanoTime();
+            if (stops == 5) {
+                int count = 0;
+                for (var section : chunk.getSections()) {
+                    if (section.hasOnlyAir()) continue;
+                    for (int i = 0; i < 4096; i++)
+                        if (!section.getBlockState(i & 15, i >> 8, (i >> 4) & 15).isAir()) count++;
+                }
+                if (count == 0) return;
+                centerBlocks = count;
+            }
+            SkyforgeClusterApproach.signal("received-" + stops++);
+            return;
+        }
         BlockPos feet = minecraft.player.blockPosition();
         BlockPos supportPosition = feet.below();
         BlockState feetState = minecraft.level.getBlockState(feet);
@@ -111,6 +144,11 @@ final class SkyforgeNeoForge1211BiomePopulationJoinClientAcceptance {
             return;
         }
 
+        if (SkyforgeClusterApproach.PROBE != null) {
+            joined = true;
+            SkyforgeClusterApproach.signal("joined");
+            return;
+        }
         proofComplete = true;
         SkyforgeAutomatedAcceptanceHarness.completeClientCase(
                 Map.of(

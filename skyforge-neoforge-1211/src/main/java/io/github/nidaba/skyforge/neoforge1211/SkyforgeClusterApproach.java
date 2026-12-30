@@ -18,7 +18,20 @@ final class SkyforgeClusterApproach {
     private final SkyIslandWorldVolumeId owner;
     private final Set<Long> footprint;
     private final Set<Long> fresh = ConcurrentHashMap.newKeySet();
-    private final FakePlayer player;
+    private final net.minecraft.server.level.ServerPlayer player;
+    static final String PROBE = System.getenv("SF_CONNECTED_ROUTE");
+
+    static boolean acknowledged(String name) {
+        return java.nio.file.Files.isRegularFile(java.nio.file.Path.of(PROBE, name));
+    }
+
+    static void signal(String name) {
+        try {
+            java.nio.file.Files.createFile(java.nio.file.Path.of(PROBE, name));
+        } catch (java.io.IOException failure) {
+            throw new IllegalStateException("Route signal " + name, failure);
+        }
+    }
     private final int x, z;
     private final long start;
     private final long demandNanos;
@@ -38,8 +51,14 @@ final class SkyforgeClusterApproach {
             if (SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(key)).isPresent())
                 throw new IllegalStateException("Prebuilt approach terrain " + new ChunkPos(key));
         }
-        player = new FakePlayer(level, new GameProfile(
-                UUID.fromString("1f53706e-cbde-4c2a-b455-59fc5f3a3673"), "SkyforgeApproach"));
+        if (PROBE == null) {
+            player = new FakePlayer(level, new GameProfile(
+                    UUID.fromString("1f53706e-cbde-4c2a-b455-59fc5f3a3673"), "SkyforgeApproach"));
+        } else {
+            player = level.players().getFirst();
+            if (player instanceof FakePlayer) throw new IllegalStateException("Expected connected player");
+            player.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+        }
         start = level.getGameTime();
     }
 
@@ -51,8 +70,13 @@ final class SkyforgeClusterApproach {
 
     private void move() {
         var distance = level.getChunkSource().chunkMap.getDistanceManager();
-        if (current != null) distance.removePlayer(current, player);
+        if (current != null && PROBE == null) distance.removePlayer(current, player);
         current = SectionPos.of(x - 5 + stops, 22, z);
+        if (PROBE != null) {
+            player.connection.teleport(current.minBlockX() + 8.5, current.minBlockY() + 1, current.minBlockZ() + 8.5, 0, 70);
+            signal("target-" + stops + "-" + current.x() + "-" + z);
+            return;
+        }
         player.setPosRaw(current.minBlockX() + 8.5, current.minBlockY() + 1, current.minBlockZ() + 8.5);
         distance.addPlayer(current, player);
     }
@@ -68,6 +92,7 @@ final class SkyforgeClusterApproach {
         var source = level.getChunkSource();
         var chunk = source.getChunkNow(current.x(), current.z());
         if (chunk == null) return false;
+        if (PROBE != null && !acknowledged("received-" + stops)) return false;
         int loaded = 0;
         for (long key : footprint)
             if (source.getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key)) != null) loaded++;
@@ -101,7 +126,11 @@ final class SkyforgeClusterApproach {
                 "approachPeak", peak, "approachFootprint", footprint.size(), "approachFresh", fresh.size(),
                 "approachCenterBlocks", solids, "approachGeologySamples", ground.geology.sampled(),
                 "approachWaterResolved", SkyforgeClusterLake.data(level).resolved("member" + owner.groupOrdinal())));
-        source.chunkMap.getDistanceManager().removePlayer(current, player);
+        if (PROBE == null) source.chunkMap.getDistanceManager().removePlayer(current, player);
+        else {
+            SkyforgeAutomatedAcceptanceHarness.record(Map.of("connectedStops", stops));
+            signal("complete");
+        }
         return true;
     }
 }
