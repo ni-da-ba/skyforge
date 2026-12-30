@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1648 — opt-in loopback client on the hub fixture. Start after western generation, require supported spawn and six sequential client chunk acknowledgments, compare center non-air counts and saved evidence with simulated travel. Server-directed spectator steps and local file signals measure receipt only. Rendering, concurrent players and free exploration remain open.
+
 After #1647 — sample known terrain-independent placement prefixes in 12-origin batches on adaptive server fixtures. Preserve per-origin seeds, defer final biome filtering and support checks, and discard candidates on aquifer veto. Compare habitat counts and all prior saved evidence.
 
 After #1646 — separate completed cave, population, interior and surface work on adaptive server fixtures. Carry only quart coordinates between scan ticks. Recheck the loaded margin, resolve the live palette together and compare surface read counts and biome outcomes. Attribute the longest exploration tick before the return audit. Concurrent player edits during scanning remain untested.
