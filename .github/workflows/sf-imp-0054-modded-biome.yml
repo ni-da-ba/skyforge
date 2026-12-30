@@ -81,7 +81,7 @@ jobs:
         run: |
           set -euo pipefail
           script=scripts/sf-imp-0054-modded-biome-acceptance.sh
-          if [[ "$GITHUB_HEAD_REF" != codex/cluster-connected-approach || "$SF_BIOME_FIXTURE" != hub ]]; then
+          if [[ "$GITHUB_HEAD_REF" != codex/cluster-connected-finish || "$SF_BIOME_FIXTURE" != hub ]]; then
             exec bash "$script"
           fi
           # Keep the simulated approach as a control with the same build.

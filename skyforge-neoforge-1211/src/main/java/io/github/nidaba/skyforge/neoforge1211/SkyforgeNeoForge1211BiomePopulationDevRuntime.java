@@ -160,6 +160,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         regionalClock = null;
         tickProfile = null;
         returnProof = null;
+        connectedFinish = null;
         firstApproach = null;
         preparedForecast = null;
         protectedTrunks.clear();
@@ -521,6 +522,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
 
     private static final List<Satellite> satellites = new ArrayList<>();
     private static volatile SkyforgeClusterReturn returnProof;
+    private static SkyforgeClusterDelivery connectedFinish;
     private static volatile SkyforgeClusterApproach firstApproach;
     private static volatile SkyforgeClusterWaterForecast preparedForecast;
 
@@ -613,6 +615,13 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
             returnProof = new SkyforgeClusterReturn(level, tickets, owned);
             regionalStep("ReturnAudit", auditStart);
+        }
+        if (SkyforgeClusterApproach.PROBE != null) {
+            if (connectedFinish == null) {
+                var target = satellites.stream().filter(s -> s.volume.id().groupOrdinal() == 7).findFirst().orElseThrow();
+                connectedFinish = new SkyforgeClusterDelivery(level, target.keys);
+            }
+            if (!connectedFinish.advance(level)) return false;
         }
         return returnProof.advance();
     }

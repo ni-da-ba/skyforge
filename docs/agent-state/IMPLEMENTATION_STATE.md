@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1649 — hold the spectator through eastern completion. Compare block identities and biome cells on the stationary 3×3 center and two habitat visits before disconnect, unload, return and reopen. Excludes transient properties, rendering and free exploration.
+
 After #1648 — opt-in loopback client on the hub fixture. Start after western generation, require supported spawn and six sequential client chunk acknowledgments, compare center non-air counts and saved evidence with simulated travel. Server-directed spectator steps and local file signals measure receipt only. Rendering, concurrent players and free exploration remain open.
 
 After #1647 — sample known terrain-independent placement prefixes in 12-origin batches on adaptive server fixtures. Preserve per-origin seeds, defer final biome filtering and support checks, and discard candidates on aquifer veto. Compare habitat counts and all prior saved evidence.

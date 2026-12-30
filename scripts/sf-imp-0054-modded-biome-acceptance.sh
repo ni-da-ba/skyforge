@@ -97,6 +97,7 @@ launch_server() {
       cat "$acceptance_dir/client.properties"
       grep -Fxq 'status=PASS' "$acceptance_dir/client.properties"
       grep -Fxq 'connectedStops=6' "$acceptance_dir/client.properties"
+      grep -Fxq 'clientFinishedChunks=11' "$acceptance_dir/client.properties"
     fi
     if [[ "$limit" == 40m ]] && (( SECONDS - started >= next_sample )); then
       echo "Summit generation at ${next_sample}s"
@@ -698,6 +699,7 @@ launch_server ":skyforge-neoforge-1211:runModdedBiomePopulationServer" "$server_
 if [[ -n "${SF_CONNECTED_ROUTE:-}" ]]; then
   unset SF_CONNECTED_ROUTE
   grep -Fxq 'connectedStops=6' "$server_result"
+  grep -Fxq 'connectedFinishedChunks=11' "$server_result"
   awk -F= '/^clientCenterBlocks=/ {a=$2} /^approachCenterBlocks=/ {b=$2}
            END {exit !(a>0 && a==b)}' "$acceptance_dir/client.properties" "$server_result"
 fi
