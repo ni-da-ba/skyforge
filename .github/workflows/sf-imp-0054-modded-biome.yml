@@ -93,6 +93,7 @@ jobs:
           evidence=skyforge-neoforge-1211/build/acceptance/sf-imp-0054-modded-biome
           cp "$control/$evidence/server.properties" "$evidence/cave-base.properties"
           grep -Eq '^tickPeakmember7WaterIndexUs=[1-9][0-9]*$' "$evidence/server.properties"
+          if grep -Eq '^tickPeakmember[56]WaterIndexUs=' "$evidence/server.properties"; then exit 1; fi
           if grep -q '^tickPeakmember7WaterIndexUs=' "$evidence/cave-base.properties"; then exit 1; fi
           awk -F= '/^approachCenterBlocks=/ {if (NR==FNR) base=$2; else current=$2}
                    /^approachEarlyAir=/ {if (NR==FNR) old=$2; else air=$2}

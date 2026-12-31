@@ -12,6 +12,7 @@ import net.minecraft.core.SectionPos;
 /** Multi-source Manhattan expansion. The selected passage stays fixed during planning.
  * No block state or clearance result is cached. */
 final class SkyforgeClusterCaveShell {
+    static final int LARGE_POOL_EDITS = 8 * 4096;
     private static final Direction[] SIDES = Direction.values();
     private final Set<BlockPos> passage;
     private final Iterator<BlockPos> seeds;
@@ -87,7 +88,7 @@ final class SkyforgeClusterCaveShell {
         // Build source bits only after ordering. Keep the late dry suffix unchanged.
         // Limit the trial to large pools (at least eight sections of edits).
         // Preserve the original iteration order for smaller connected spawn habitats.
-        if (i >= 8 * 4096) java.util.Arrays.sort(order, 0, i, java.util.Comparator
+        if (i >= LARGE_POOL_EDITS) java.util.Arrays.sort(order, 0, i, java.util.Comparator
                 .comparingLong((BlockPos p) -> net.minecraft.world.level.ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4))
                 .thenComparingInt(p -> (p.getZ() & 15) * 16 + (p.getX() & 15))
                 .thenComparingInt(BlockPos::getY));

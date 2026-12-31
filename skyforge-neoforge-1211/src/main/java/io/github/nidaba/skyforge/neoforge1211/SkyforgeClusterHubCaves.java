@@ -437,10 +437,11 @@ final class SkyforgeClusterHubCaves {
             private final SkyforgeClusterLake lake;
             private final it.unimi.dsi.fastutil.longs.LongSet waterIndex;
 
-            Validation(ServerLevel level, SkyforgeClusterLake lake) {
+            Validation(ServerLevel level, SkyforgeClusterLake lake, int wetCount) {
                 this.level = level;
                 this.lake = lake;
-                if (SkyforgeNeoForge1211BiomePopulationDevRuntime.stageCaveSites(volume.id().groupOrdinal())) {
+                if (wetCount >= SkyforgeClusterCaveShell.LARGE_POOL_EDITS
+                        && SkyforgeNeoForge1211BiomePopulationDevRuntime.stageCaveSites(volume.id().groupOrdinal())) {
                     long start = System.nanoTime();
                     waterIndex = lake.validationWater();
                     SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(
@@ -519,7 +520,7 @@ final class SkyforgeClusterHubCaves {
                 SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "PoolSurveyUs", prepared.surveyNanos() / 1000,
                         label + "PoolWaitUs", prepared.waitNanos() / 1000, label + "PoolSealUs", prepared.sealNanos() / 1000));
             int verified = 0;
-            var validation = new Validation(level, lake);
+            var validation = new Validation(level, lake, plan.wetCount());
             for (var batch : plan.preCarved().entrySet()) {
                 var local = java.util.Objects.requireNonNull(validation.live.get(batch.getKey().longValue()));
                 for (var p : batch.getValue()) {
@@ -593,8 +594,9 @@ final class SkyforgeClusterHubCaves {
                 for (var p : shell.faces()) {
                     if (exterior.contains(p)) continue;
                     // The dry shell was admitted against these same loaded chunks this tick.
-                    var state = validation.live.get(ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4))
-                            .chunk().getBlockState(p);
+                    var chunk = validation.waterIndex == null ? loaded(level, p)
+                            : validation.live.get(ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4)).chunk();
+                    var state = chunk.getBlockState(p);
                     if (state.is(net.minecraft.tags.BlockTags.DIRT)) soil.add(p);
                 }
                 SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Soil", start);
