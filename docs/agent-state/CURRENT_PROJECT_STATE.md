@@ -1,6 +1,6 @@
 # Skyforge current project state
 
-#1651 reduced the connected cave commit spike in one paired run. Compare a synchronous water index for cave validation and reuse validated chunks for soil reads before attempting any split across ticks.
+#1651 grouped large aquifer edits. The water index trial produced inconsistent timings and was withdrawn. Compare server thread CPU and elapsed time before changing the synchronous cave commit.
 
 #1647 isolated cave commit as the dominant work in both worst exploration ticks. Test sampling placement candidates before commit while retaining live biome and block checks.
 

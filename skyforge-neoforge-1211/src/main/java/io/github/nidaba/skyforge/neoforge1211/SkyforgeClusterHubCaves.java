@@ -117,6 +117,7 @@ final class SkyforgeClusterHubCaves {
         SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + (planning ? "Shell" : "Search"), searchStart);
         if (!complete) return false;
         long commitStart = System.nanoTime();
+        long commitCpu = cpuTime();
         searches.remove(label);
         if (SkyforgeAutomatedAcceptanceHarness.serverMode())
             System.out.println("Native cave selection " + label + " cells=" + search.best.size());
@@ -136,7 +137,22 @@ final class SkyforgeClusterHubCaves {
             SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Publish", publishStart);
         }
         SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Commit", commitStart);
+        recordCpu(label + "CommitCpuUs", commitCpu);
         return true;
+    }
+
+    // Diagnostic only. Never enable thread timing or change JVM settings on behalf of a server.
+    private static long cpuTime() {
+        if (!SkyforgeAutomatedAcceptanceHarness.serverMode()) return -1;
+        var bean = java.lang.management.ManagementFactory.getThreadMXBean();
+        return bean.isCurrentThreadCpuTimeSupported() && bean.isThreadCpuTimeEnabled()
+                ? bean.getCurrentThreadCpuTime() : -1;
+    }
+
+    private static void recordCpu(String key, long begin) {
+        if (begin < 0) return;
+        long end = cpuTime();
+        if (end >= begin) SkyforgeAutomatedAcceptanceHarness.record(Map.of(key, (end - begin) / 1000));
     }
 
     // Keep whole dry components, including vertical shafts and sealed chambers.
@@ -435,18 +451,10 @@ final class SkyforgeClusterHubCaves {
                     new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
             private final ServerLevel level;
             private final SkyforgeClusterLake lake;
-            private final it.unimi.dsi.fastutil.longs.LongSet waterIndex;
 
-            Validation(ServerLevel level, SkyforgeClusterLake lake, int wetCount) {
+            Validation(ServerLevel level, SkyforgeClusterLake lake) {
                 this.level = level;
                 this.lake = lake;
-                if (wetCount >= SkyforgeClusterCaveShell.LARGE_POOL_EDITS
-                        && SkyforgeNeoForge1211BiomePopulationDevRuntime.stageCaveSites(volume.id().groupOrdinal())) {
-                    long start = System.nanoTime();
-                    waterIndex = lake.validationWater();
-                    SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(
-                            "member" + volume.id().groupOrdinal() + "WaterIndex", start);
-                } else waterIndex = null;
                 for (long key : chunks) {
                     var chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key));
                     var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(key)).orElse(null);
@@ -455,8 +463,7 @@ final class SkyforgeClusterHubCaves {
             }
 
             private BlockState read(LiveChunk local, BlockPos p) {
-                if (local == null || !local.ground().owns(volume.id(), p)) return null;
-                if (waterIndex == null ? lake.contains(p) : waterIndex.contains(p.asLong())) return null;
+                if (local == null || !local.ground().owns(volume.id(), p) || lake.contains(p)) return null;
                 var state = original(p, local.chunk().getBlockState(p));
                 return fullBlock(local.chunk(), p, state) ? state : null;
             }
@@ -513,6 +520,7 @@ final class SkyforgeClusterHubCaves {
             if (checkedAdapter != SkyforgeNeoForge1211SurfaceStage.activeAdapter())
                 throw new IllegalStateException("Cave ownership binding changed");
             String label = "member" + volume.id().groupOrdinal();
+            long validateCpu = cpuTime();
             long start = System.nanoTime();
             var prepared = geometry.join();
             var plan = prepared.plan();
@@ -520,7 +528,7 @@ final class SkyforgeClusterHubCaves {
                 SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "PoolSurveyUs", prepared.surveyNanos() / 1000,
                         label + "PoolWaitUs", prepared.waitNanos() / 1000, label + "PoolSealUs", prepared.sealNanos() / 1000));
             int verified = 0;
-            var validation = new Validation(level, lake, plan.wetCount());
+            var validation = new Validation(level, lake);
             for (var batch : plan.preCarved().entrySet()) {
                 var local = java.util.Objects.requireNonNull(validation.live.get(batch.getKey().longValue()));
                 for (var p : batch.getValue()) {
@@ -553,6 +561,8 @@ final class SkyforgeClusterHubCaves {
             }
             SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "PoolCheck", poolStart);
             SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Validate", start);
+            recordCpu(label + "ValidateCpuUs", validateCpu);
+            long writeCpu = cpuTime();
             start = System.nanoTime();
             var written = new HashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
             var order = plan.order();
@@ -579,6 +589,7 @@ final class SkyforgeClusterHubCaves {
                         throw new IllegalStateException("Failed native passage write at " + p);
                     if (saved == plan.wetCount()) {
                         SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "WetWrite", start);
+                        recordCpu(label + "WetWriteCpuUs", writeCpu);
                         dryStartNanos = System.nanoTime();
                     }
                 }
@@ -593,10 +604,7 @@ final class SkyforgeClusterHubCaves {
                 // placement. Trees can also turn a grass support into dirt.
                 for (var p : shell.faces()) {
                     if (exterior.contains(p)) continue;
-                    // The dry shell was admitted against these same loaded chunks this tick.
-                    var chunk = validation.waterIndex == null ? loaded(level, p)
-                            : validation.live.get(ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4)).chunk();
-                    var state = chunk.getBlockState(p);
+                    var state = loaded(level, p).getBlockState(p);
                     if (state.is(net.minecraft.tags.BlockTags.DIRT)) soil.add(p);
                 }
                 SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Soil", start);
