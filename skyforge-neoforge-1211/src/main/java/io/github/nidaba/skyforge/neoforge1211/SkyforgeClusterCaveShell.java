@@ -82,10 +82,16 @@ final class SkyforgeClusterCaveShell {
         var order = new BlockPos[wet.size() + passage.size() - early.size()];
         int i = 0;
         var sources = new java.util.BitSet(wet.size());
-        for (var p : wet) {
-            if (water.contains(p)) sources.set(i);
-            order[i++] = p;
-        }
+        for (var p : wet) order[i++] = p;
+        // Group the detached aquifer plan by chunk, then by column from bottom to top.
+        // Build source bits only after ordering. Keep the late dry suffix unchanged.
+        // Limit the trial to large pools (at least eight sections of edits).
+        // Preserve the original iteration order for smaller connected spawn habitats.
+        if (i >= 8 * 4096) java.util.Arrays.sort(order, 0, i, java.util.Comparator
+                .comparingLong((BlockPos p) -> net.minecraft.world.level.ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4))
+                .thenComparingInt(p -> (p.getZ() & 15) * 16 + (p.getX() & 15))
+                .thenComparingInt(BlockPos::getY));
+        for (int j = 0; j < i; j++) if (water.contains(order[j])) sources.set(j);
         for (var p : passage) if (!early.contains(p)) order[i++] = p;
         return new Plan(new HashSet<>(passage), air, origins, SkyforgeClusterBiomeField.votes(air, water, inputs),
                 order, wet.size(), sources, batches, new Protection(passage));

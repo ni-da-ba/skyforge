@@ -81,14 +81,14 @@ jobs:
         run: |
           set -euo pipefail
           script=scripts/sf-imp-0054-modded-biome-acceptance.sh
-          if [[ "$GITHUB_HEAD_REF" != codex/cluster-connected-finish || "$SF_BIOME_FIXTURE" != hub ]]; then
+          if [[ "$GITHUB_HEAD_REF" != codex/cluster-aquifer-locality || "$SF_BIOME_FIXTURE" != hub ]]; then
             exec bash "$script"
           fi
-          # Keep the simulated approach as a control with the same build.
+          # Same connected route on both revisions. The client script archives its own HEAD.
           control=$(mktemp -d "$RUNNER_TEMP/cave.XXXXXXXX")
-          git archive HEAD | tar -x -C "$control"
-          export SF_ADAPTIVE_POPULATION=true
-          SF_CONNECTED_TEST=true bash "$script"
+          git worktree add --detach "$control" "${{ github.event.pull_request.base.sha }}"
+          export SF_ADAPTIVE_POPULATION=true SF_CONNECTED_TEST=true
+          bash "$script"
           (cd "$control" && bash "$script")
           evidence=skyforge-neoforge-1211/build/acceptance/sf-imp-0054-modded-biome
           cp "$control/$evidence/server.properties" "$evidence/cave-base.properties"
@@ -102,6 +102,9 @@ jobs:
           grep -E "$fields" "$evidence/server.properties" | sort > "$RUNNER_TEMP/long.fields"
           grep -E "$fields" "$evidence/cave-base.properties" | sort > "$RUNNER_TEMP/short.fields"
           diff -u "$RUNNER_TEMP/short.fields" "$RUNNER_TEMP/long.fields"
+          diff -u <(grep '^connectedSample' "$evidence/cave-base.properties" | sort) <(grep '^connectedSample' "$evidence/server.properties" | sort)
+          awk -F= '/^member7WetChunkRuns=/ {runs=$2} /^member7AquiferCells=/ {cells=$2}
+                   END {exit !(runs>0 && runs<cells)}' "$evidence/server.properties"
 
       - name: Compare independent fresh groves when the nest adapter changes
         if: matrix.fixture == 'hub' && github.event_name == 'pull_request'
