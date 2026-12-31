@@ -1,6 +1,6 @@
 # Skyforge current project state
 
-#1650 matched all eleven finished client chunks. Measure chunk-local aquifer writes against the same connected route on the base revision, preserving live validation and rollback.
+#1651 reduced the connected cave commit spike in one paired run. Compare a synchronous water index for cave validation and reuse validated chunks for soil reads before attempting any split across ticks.
 
 #1647 isolated cave commit as the dominant work in both worst exploration ticks. Test sampling placement candidates before commit while retaining live biome and block checks.
 

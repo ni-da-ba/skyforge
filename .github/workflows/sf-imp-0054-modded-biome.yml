@@ -81,7 +81,7 @@ jobs:
         run: |
           set -euo pipefail
           script=scripts/sf-imp-0054-modded-biome-acceptance.sh
-          if [[ "$GITHUB_HEAD_REF" != codex/cluster-aquifer-locality || "$SF_BIOME_FIXTURE" != hub ]]; then
+          if [[ "$GITHUB_HEAD_REF" != codex/cluster-cave-water-index || "$SF_BIOME_FIXTURE" != hub ]]; then
             exec bash "$script"
           fi
           # Same connected route on both revisions. The client script archives its own HEAD.
@@ -92,6 +92,8 @@ jobs:
           (cd "$control" && bash "$script")
           evidence=skyforge-neoforge-1211/build/acceptance/sf-imp-0054-modded-biome
           cp "$control/$evidence/server.properties" "$evidence/cave-base.properties"
+          grep -Eq '^tickPeakmember7WaterIndexUs=[1-9][0-9]*$' "$evidence/server.properties"
+          if grep -q '^tickPeakmember7WaterIndexUs=' "$evidence/cave-base.properties"; then exit 1; fi
           awk -F= '/^approachCenterBlocks=/ {if (NR==FNR) base=$2; else current=$2}
                    /^approachEarlyAir=/ {if (NR==FNR) old=$2; else air=$2}
                    /^earlyCaveCells=/ {if (NR==FNR) prior=$2; else now=$2}

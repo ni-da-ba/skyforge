@@ -37,6 +37,9 @@ final class SkyforgeClusterStream {
     }
 
     boolean has(BlockPos p) { return water.contains(p); }
+    void indexWater(it.unimi.dsi.fastutil.longs.LongSet index) {
+        for (var p : water) index.add(p.asLong());
+    }
     int size() { return water.size(); }
     long[] save() { return water.stream().mapToLong(BlockPos::asLong).sorted().toArray(); }
 

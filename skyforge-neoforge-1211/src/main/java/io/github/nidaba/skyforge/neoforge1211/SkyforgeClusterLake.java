@@ -293,6 +293,20 @@ final class SkyforgeClusterLake extends SavedData {
                 || memberWater.contains(pos.asLong()) || memberStream(pos);
     }
 
+    // Same union as contains(), including cascades registered in memberWater.
+    // Only for synchronous read phases. Never retain across ticks or water edits.
+    it.unimi.dsi.fastutil.longs.LongSet validationWater() {
+        var index = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(
+                cells.size() + forest.size() + memberWater.size() + west.size() + east.size());
+        index.addAll(cells);
+        index.addAll(forest);
+        index.addAll(memberWater);
+        west.indexWater(index);
+        east.indexWater(index);
+        for (var stream : feeders.values()) stream.indexWater(index);
+        return index;
+    }
+
     private boolean memberStream(BlockPos pos) {
         for (var stream : feeders.values()) if (stream.has(pos)) return true;
         return false;

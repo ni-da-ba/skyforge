@@ -435,10 +435,17 @@ final class SkyforgeClusterHubCaves {
                     new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
             private final ServerLevel level;
             private final SkyforgeClusterLake lake;
+            private final it.unimi.dsi.fastutil.longs.LongSet waterIndex;
 
             Validation(ServerLevel level, SkyforgeClusterLake lake) {
                 this.level = level;
                 this.lake = lake;
+                if (SkyforgeNeoForge1211BiomePopulationDevRuntime.stageCaveSites(volume.id().groupOrdinal())) {
+                    long start = System.nanoTime();
+                    waterIndex = lake.validationWater();
+                    SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(
+                            "member" + volume.id().groupOrdinal() + "WaterIndex", start);
+                } else waterIndex = null;
                 for (long key : chunks) {
                     var chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key));
                     var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(key)).orElse(null);
@@ -447,7 +454,8 @@ final class SkyforgeClusterHubCaves {
             }
 
             private BlockState read(LiveChunk local, BlockPos p) {
-                if (local == null || !local.ground().owns(volume.id(), p) || lake.contains(p)) return null;
+                if (local == null || !local.ground().owns(volume.id(), p)) return null;
+                if (waterIndex == null ? lake.contains(p) : waterIndex.contains(p.asLong())) return null;
                 var state = original(p, local.chunk().getBlockState(p));
                 return fullBlock(local.chunk(), p, state) ? state : null;
             }
@@ -584,7 +592,9 @@ final class SkyforgeClusterHubCaves {
                 // placement. Trees can also turn a grass support into dirt.
                 for (var p : shell.faces()) {
                     if (exterior.contains(p)) continue;
-                    var state = loaded(level, p).getBlockState(p);
+                    // The dry shell was admitted against these same loaded chunks this tick.
+                    var state = validation.live.get(ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4))
+                            .chunk().getBlockState(p);
                     if (state.is(net.minecraft.tags.BlockTags.DIRT)) soil.add(p);
                 }
                 SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Soil", start);

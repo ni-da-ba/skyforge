@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1651 — trial a one-tick union of lake, stream and cascade masks for adaptive eastern cave validation. Reuse loaded chunks for soil reads. Preserve full live shell, ownership and material checks, synchronous writes and rollback. Compare the connected control including saved and client fingerprints. Partial publication still needs save and visibility guarantees.
+
 After #1650 — trial chunk and column ordering only for pools with at least 32,768 edits. The all-pool trial had a starting riverbed digest mismatch after planting in one connected run. Causality remains open. Keep the existing bed checks. Reuse loaded chunks for validation and undo reads while retaining synchronous server writes, live shell and owner checks, and reverse rollback. Compare both connected runs including finished samples, saved digests and return evidence.
 
 After #1649 — hold the spectator through eastern completion. Compare block identities and biome cells on the stationary 3×3 center and two habitat visits before disconnect, unload, return and reopen. Excludes transient properties, rendering and free exploration.
