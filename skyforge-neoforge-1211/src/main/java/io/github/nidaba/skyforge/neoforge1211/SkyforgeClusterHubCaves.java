@@ -495,7 +495,7 @@ final class SkyforgeClusterHubCaves {
                 }
                 if (SkyforgeAutomatedAcceptanceHarness.serverMode())
                     SkyforgeAutomatedAcceptanceHarness.record(Map.of("member" + volume.id().groupOrdinal()
-                            + "AquiferChunkRuns", runs));
+                            + "WetChunkRuns", runs));
                 return true;
             }
         }

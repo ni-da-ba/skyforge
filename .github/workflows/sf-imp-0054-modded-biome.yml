@@ -103,7 +103,7 @@ jobs:
           grep -E "$fields" "$evidence/cave-base.properties" | sort > "$RUNNER_TEMP/short.fields"
           diff -u "$RUNNER_TEMP/short.fields" "$RUNNER_TEMP/long.fields"
           diff -u <(grep '^connectedSample' "$evidence/cave-base.properties" | sort) <(grep '^connectedSample' "$evidence/server.properties" | sort)
-          awk -F= '/^member7AquiferChunkRuns=/ {runs=$2} /^member7AquiferCells=/ {cells=$2}
+          awk -F= '/^member7WetChunkRuns=/ {runs=$2} /^member7AquiferCells=/ {cells=$2}
                    END {exit !(runs>0 && runs<cells)}' "$evidence/server.properties"
 
       - name: Compare independent fresh groves when the nest adapter changes
