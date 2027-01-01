@@ -1,6 +1,6 @@
 # Skyforge current project state
 
-#1658 distributed 27,050 water callbacks with a peak of 1,692. Compare placement directly through validated loaded rock chunks against the ordinary level path, keeping the same schedule, client and saved evidence.
+#1658 distributed 27,050 water callbacks with a peak of 1,692. Retain Level.setBlock and compare reusable source scheduling state with per-source allocation.
 
 #1647 isolated cave commit as the dominant work in both worst exploration ticks. Test sampling placement candidates before commit while retaining live biome and block checks.
 

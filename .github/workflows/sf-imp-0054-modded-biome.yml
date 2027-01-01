@@ -84,7 +84,7 @@ jobs:
           if [[ "$GITHUB_HEAD_REF" != codex/cluster-loaded-aquifer || "$SF_BIOME_FIXTURE" != hub ]]; then
             exec bash "$script"
           fi
-          # Compare loaded rock placement with the original level writes.
+          # Compare reusable scheduling state against per-source allocation.
           control=$(mktemp -d "$RUNNER_TEMP/cave.XXXXXXXX")
           git worktree add --detach "$control" "${{ github.event.pull_request.base.sha }}"
           export SF_ADAPTIVE_POPULATION=true SF_CONNECTED_TEST=true SF_STALL_PROBE=true
@@ -92,7 +92,6 @@ jobs:
           (cd "$control" && bash "$script")
           evidence=skyforge-neoforge-1211/build/acceptance/sf-imp-0054-modded-biome
           cp "$control/$evidence/server.properties" "$evidence/cave-base.properties"
-          grep -Eq '^member7LoadedSourceCandidates=[1-9][0-9]*$' "$evidence/server.properties"
           awk -F= '/^tickSourceWindowPeak=/ {if (NR==FNR) base=$2; else trial=$2}
                    END {exit !(trial>0 && trial==base)}' "$evidence/cave-base.properties" "$evidence/server.properties"
           for root in . "$control"; do
