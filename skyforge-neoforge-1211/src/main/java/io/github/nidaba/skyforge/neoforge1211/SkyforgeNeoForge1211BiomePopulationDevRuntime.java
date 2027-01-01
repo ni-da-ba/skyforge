@@ -158,6 +158,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
 
     static synchronized void resetClusterWorld() {
         regionalClock = null;
+        if (tickProfile != null) tickProfile.stopProbe();
         tickProfile = null;
         tickTiming = null;
         returnProof = null;
@@ -557,6 +558,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         if (SkyforgeAlphaClusterCatalog.regionalPairEnabled()) {
             if (tickTiming == null) tickTiming = new SkyforgeClusterTickProfile.Timing();
             tickTiming.begin(tickStart);
+            if (tickProfile != null) tickProfile.openTick(tickStart);
         }
     }
 
@@ -608,6 +610,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     private static boolean returnReady(ServerLevel level) {
         if (!SkyforgeAlphaClusterCatalog.regionalPairEnabled()) return true;
         if (returnProof == null) {
+            if (tickProfile != null) tickProfile.closeTick();
             if (tickTiming != null) tickTiming.beforeAudit();
             long auditStart = System.nanoTime();
             var tickets = new LinkedHashSet<Long>();
@@ -755,6 +758,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     if (launch != 5 && launch != 6) throw new IllegalArgumentException("Invalid forecast start");
                     regionalClock = new RegionalClock(System.nanoTime(), launch);
                     tickProfile = new SkyforgeClusterTickProfile();
+                    tickProfile.openTick(tickStart);
                     SkyforgeAutomatedAcceptanceHarness.record(Map.of("regionalLaunch", launch));
                 }
                 if (!reopen && ordinal == regionalClock.launch()) {

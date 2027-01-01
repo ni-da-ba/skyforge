@@ -7,6 +7,59 @@ import java.util.Map;
 
 /** Server acceptance only. Keep timing and aggregation out of the worker. */
 final class SkyforgeClusterTickProfile {
+    // Only the connected test opts in. Observe the server thread, never game objects.
+    private final StallProbe probe = Boolean.parseBoolean(System.getenv("SF_STALL_PROBE"))
+            ? new StallProbe(Thread.currentThread()) : null;
+
+    private static final class StallProbe {
+        private record Window(int ordinal, long start) {}
+        private volatile Window active;
+        private final Thread worker;
+        private final java.util.concurrent.ConcurrentLinkedQueue<String> samples =
+                new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+        StallProbe(Thread server) {
+            worker = Thread.ofPlatform().daemon().name("skyforge-acceptance-stalls").start(() -> {
+                try {
+                    int count = 0;
+                    while (server.isAlive() && count < 128) {
+                        Thread.sleep(25);
+                        var window = active;
+                        if (window == null) continue;
+                        long ms = (System.nanoTime() - window.start()) / 1_000_000;
+                        if (ms < 100) continue;
+                        var state = server.getState();
+                        var trace = server.getStackTrace();
+                        if (active != window) continue;
+                        var frames = new StringBuilder();
+                        for (int i = 0; i < Math.min(18, trace.length); i++) {
+                            var frame = trace[i];
+                            String name = frame.getClassName();
+                            frames.append(' ').append(name.substring(name.lastIndexOf('.') + 1))
+                                    .append('.').append(frame.getMethodName()).append('@').append(frame.getLineNumber());
+                        }
+                        samples.add(window.ordinal() + " " + ms + "ms " + state + frames);
+                        count++;
+                    }
+                } catch (InterruptedException stopped) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+        }
+    }
+
+    void openTick(long start) {
+        if (probe != null) probe.active = new StallProbe.Window(exploration.size() + 1, start);
+    }
+
+    void closeTick() {
+        if (probe != null) probe.active = null;
+    }
+
+    void stopProbe() {
+        closeTick();
+        if (probe != null) probe.worker.interrupt();
+    }
     private final List<Long> active = new ArrayList<>();
     private final List<Long> exploration = new ArrayList<>();
     private final List<Long> approach = new ArrayList<>();
@@ -147,6 +200,7 @@ final class SkyforgeClusterTickProfile {
     private int sourceWindowTicks, sourceWindowPeak, sourceWindowTotal;
 
     boolean sample(long begin, long end, Timing timing) {
+        closeTick();
         if (previous != 0) intervals.add(begin - previous);
         previous = begin;
         long duration = end - begin;
@@ -188,7 +242,13 @@ final class SkyforgeClusterTickProfile {
         largestStep = "Other";
         largestCost = 0;
         if (!done) return false;
+        stopProbe();
         var result = new HashMap<String, Object>();
+        if (probe != null) {
+            int count = 0;
+            for (String trace : probe.samples) result.put("stallTrace" + ++count, trace);
+            result.put("stallTraceCount", count);
+        }
         result.put("tickCaveCommitOrdinal", caveCommitOrdinal);
         result.put("tickSourceWindowTicks", sourceWindowTicks);
         result.put("tickSourceWindowPeak", sourceWindowPeak);
