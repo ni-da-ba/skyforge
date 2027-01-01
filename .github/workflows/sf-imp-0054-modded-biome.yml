@@ -81,17 +81,24 @@ jobs:
         run: |
           set -euo pipefail
           script=scripts/sf-imp-0054-modded-biome-acceptance.sh
-          if [[ "$GITHUB_HEAD_REF" != codex/cluster-stage-shell || "$SF_BIOME_FIXTURE" != hub ]]; then
+          if [[ "$GITHUB_HEAD_REF" != codex/cluster-tick-attribution || "$SF_BIOME_FIXTURE" != hub ]]; then
             exec bash "$script"
           fi
-          # Exercise the same connected route on both revisions.
+          # Repeat the instrumented route in a fresh worktree and server.
           control=$(mktemp -d "$RUNNER_TEMP/cave.XXXXXXXX")
-          git worktree add --detach "$control" "${{ github.event.pull_request.base.sha }}"
+          git worktree add --detach "$control" HEAD
           export SF_ADAPTIVE_POPULATION=true SF_CONNECTED_TEST=true
           bash "$script"
           (cd "$control" && bash "$script")
           evidence=skyforge-neoforge-1211/build/acceptance/sf-imp-0054-modded-biome
           cp "$control/$evidence/server.properties" "$evidence/cave-base.properties"
+          for run in "$evidence/server.properties" "$evidence/cave-base.properties"; do
+            awk -F= '/^tickExploreP100Us=/ {peak=$2} /^tickSlow1WallUs=/ {wall=$2}
+                     /^tickSlow[1-5]CpuUs=/ && $2>0 {cpu++}
+                     /^tickSlow[1-5]BeforeHandlerUs=/ && $2>=0 {handler++}
+                     /^tickSlow[1-5]GcCount=/ && $2>=0 {gc++}
+                     END {exit !(peak>0 && wall==peak && cpu==5 && handler==5 && gc==5)}' "$run"
+          done
           for phase in Commit Validate WetWrite; do
             grep -Eq "^member7${phase}CpuUs=[1-9][0-9]*$" "$evidence/server.properties"
           done

@@ -1,6 +1,6 @@
 # Skyforge current project state
 
-#1652 measured 213 ms of server CPU in a 231 ms cave commit. Stage dry shell ownership and water checks during site sampling. Preserve live collision checks and synchronous rollback.
+#1653 moved most dry shell membership checks earlier. A 1.14 s exploration tick had only 1.87 ms in its largest recorded step. Measure thread CPU, collector activity and time before the acceptance handler across two connected routes.
 
 #1647 isolated cave commit as the dominant work in both worst exploration ticks. Test sampling placement candidates before commit while retaining live biome and block checks.
 
