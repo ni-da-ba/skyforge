@@ -61,7 +61,7 @@ final class SkyforgeClusterCaveShell {
     // Transfer exclusive access to both plans until join. No world, chunk or
     // search reference escapes, even if the world closes before completion.
     record Plan(Set<BlockPos> dry, Set<BlockPos> air, Set<Long> origins, Map<Long, int[]> votes,
-            BlockPos[] order, int wetCount, java.util.BitSet sources,
+            BlockPos[] order, int wetCount, java.util.BitSet sources, java.util.BitSet interior,
             Map<Long, java.util.List<BlockPos>> preCarved, Protection protection) {}
 
     static Plan plan(Set<BlockPos> passage, Set<BlockPos> head, Set<BlockPos> water,
@@ -91,10 +91,19 @@ final class SkyforgeClusterCaveShell {
                 .comparingLong((BlockPos p) -> net.minecraft.world.level.ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4))
                 .thenComparingInt(p -> (p.getZ() & 15) * 16 + (p.getX() & 15))
                 .thenComparingInt(BlockPos::getY));
-        for (int j = 0; j < i; j++) if (water.contains(order[j])) sources.set(j);
+        var interior = new java.util.BitSet();
+        for (int j = 0; j < i; j++) if (water.contains(order[j])) {
+            sources.set(j);
+            if (i >= 8 * 4096 && surrounded(order[j], water)) interior.set(j);
+        }
         for (var p : passage) if (!early.contains(p)) order[i++] = p;
         return new Plan(new HashSet<>(passage), air, origins, SkyforgeClusterBiomeField.votes(air, water, inputs),
-                order, wet.size(), sources, batches, new Protection(passage));
+                order, wet.size(), sources, interior, batches, new Protection(passage));
+    }
+
+    static boolean surrounded(BlockPos p, Set<BlockPos> water) {
+        for (var side : SIDES) if (!water.contains(p.relative(side))) return false;
+        return true;
     }
 
     record Prepared(Plan plan, SkyforgeClusterCaveShell wet, long surveyNanos, long waitNanos, long sealNanos) {}

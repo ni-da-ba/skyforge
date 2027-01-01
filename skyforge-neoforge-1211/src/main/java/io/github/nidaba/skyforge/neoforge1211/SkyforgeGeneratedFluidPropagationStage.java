@@ -43,6 +43,30 @@ import net.minecraft.world.level.saveddata.SavedData;
  * will use an explicit outlet policy rather than the native-spring domain.
  */
 public final class SkyforgeGeneratedFluidPropagationStage {
+    // Only active during a single interior source write in the development cluster.
+    private static final ThreadLocal<InitialSource> INITIAL = new ThreadLocal<>();
+    private record InitialSource(Object queue, BlockPos position, long due, int offset) {}
+
+    static boolean placeInterior(ServerLevel level, BlockPos position, int flags, int offset) {
+        if (INITIAL.get() != null) throw new IllegalStateException("Nested aquifer source");
+        INITIAL.set(new InitialSource(level.getFluidTicks(), position,
+                level.getGameTime() + Fluids.WATER.getTickDelay(level), offset));
+        try {
+            return level.setBlock(position, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), flags);
+        } finally {
+            INITIAL.remove();
+        }
+    }
+
+    public static <T> net.minecraft.world.ticks.ScheduledTick<T> initialTick(
+            Object queue, net.minecraft.world.ticks.ScheduledTick<T> tick) {
+        if (tick.type() != Fluids.WATER) return tick;
+        var source = INITIAL.get();
+        if (source == null || source.queue() != queue || !source.position().equals(tick.pos())
+                || source.due() != tick.triggerTick() || ACTIVE.get() != null) return tick;
+        return new net.minecraft.world.ticks.ScheduledTick<>(tick.type(), tick.pos(),
+                tick.triggerTick() + source.offset(), tick.priority(), tick.subTickOrder());
+    }
     private static final String DATA_NAME = "skyforge_generated_fluid_provenance";
     private static final int MAX_TRACKED_POSITIONS = 250_000;
     private static final ThreadLocal<Context> ACTIVE = new ThreadLocal<>();

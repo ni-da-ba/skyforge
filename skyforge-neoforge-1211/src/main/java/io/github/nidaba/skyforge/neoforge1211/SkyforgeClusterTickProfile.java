@@ -144,6 +144,7 @@ final class SkyforgeClusterTickProfile {
     private final List<Tick> slow = new ArrayList<>();
     private Tick busiestWater;
     private int caveCommitOrdinal;
+    private int sourceWindowTicks, sourceWindowPeak, sourceWindowTotal;
 
     boolean sample(long begin, long end, Timing timing) {
         if (previous != 0) intervals.add(begin - previous);
@@ -155,6 +156,12 @@ final class SkyforgeClusterTickProfile {
         long elapsed = (auditBegin == 0 ? end : auditBegin) - begin;
         exploration.add(elapsed);
         if (peaks.containsKey("member7Commit") && caveCommitOrdinal == 0) caveCommitOrdinal = exploration.size();
+        int sinceCommit = exploration.size() - caveCommitOrdinal;
+        if (caveCommitOrdinal > 0 && sinceCommit >= 5 && sinceCommit <= 20) {
+            sourceWindowTicks++;
+            sourceWindowPeak = Math.max(sourceWindowPeak, timing.waterTicks);
+            sourceWindowTotal += timing.waterTicks;
+        }
         if (timing.waterTicks > 0 && (busiestWater == null || timing.waterTicks > busiestWater.waterTicks()))
             busiestWater = timing.finish(exploration.size(), elapsed, auditBegin == 0 ? largestStep : beforeAuditStep,
                     auditBegin == 0 ? largestCost : beforeAuditCost);
@@ -183,6 +190,9 @@ final class SkyforgeClusterTickProfile {
         if (!done) return false;
         var result = new HashMap<String, Object>();
         result.put("tickCaveCommitOrdinal", caveCommitOrdinal);
+        result.put("tickSourceWindowTicks", sourceWindowTicks);
+        result.put("tickSourceWindowPeak", sourceWindowPeak);
+        result.put("tickSourceWindowTotal", sourceWindowTotal);
         if (busiestWater != null) busiestWater.record(result, "tickBusiest");
         for (int i = 0; i < slow.size(); i++) slow.get(i).record(result, "tickSlow" + (i + 1));
         summarize(result, "tickActive", active);

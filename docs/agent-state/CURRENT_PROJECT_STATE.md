@@ -1,6 +1,6 @@
 # Skyforge current project state
 
-#1653 moved most dry shell membership checks earlier. A 1.14 s exploration tick had only 1.87 ms in its largest recorded step. Measure thread CPU, collector activity and time before the acceptance handler across two connected routes.
+#1654 observed 27,050 water callbacks five ticks after cave commit twice. Trial spreading initial interior aquifer callbacks across 16 ticks, preserving boundary timing and checking delivery, containment and persistence. A separate arrival stall remains unexplained.
 
 #1647 isolated cave commit as the dominant work in both worst exploration ticks. Test sampling placement candidates before commit while retaining live biome and block checks.
 
