@@ -10,6 +10,22 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterCaveTest {
     @Test
+    void vetoAtCeilingRejectsOnlyItsOwnWaterRun() {
+        var input = new SkyforgeClusterAquifer();
+        var p = new BlockPos(-16, 57, 31);
+        input.water.addAll(Set.of(p, p.above(), p.above(4), p.east()));
+        input.head.add(p.above(2));
+        var reasons = new java.util.HashMap<BlockPos, String>();
+        var result = SkyforgeClusterAquiferForecast.replay(input,
+                java.util.Map.of(p.above(2), "Host"), reasons);
+        assertEquals(Set.of(p.above(4), p.east()), result.water);
+        assertTrue(result.head.isEmpty());
+        assertEquals("HeadHost", reasons.get(p));
+        assertEquals(3, reasons.size());
+        assertEquals(4, input.water.size());
+    }
+
+    @Test
     void sharedSummitProfilePreservesReferenceIslandsAndShore() {
         assertEquals(220, SkyforgeClusterLandscape.summitProfile(1, 220, 100, 136));
         assertEquals(106, SkyforgeClusterLandscape.summitProfile(7, 106, 100, 136));

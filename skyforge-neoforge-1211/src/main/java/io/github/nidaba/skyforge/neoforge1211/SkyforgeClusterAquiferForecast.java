@@ -18,6 +18,55 @@ final class SkyforgeClusterAquiferForecast {
     private Set<BlockPos> dry;
     private long planNanos;
     private SkyforgeClusterAquiferForecast interior;
+    private final Map<BlockPos, String> rejected = new HashMap<>();
+    private SkyforgeClusterAquifer admitted;
+
+    void reject(BlockPos p, String reason) {
+        if (raw.water.contains(p) || raw.head.contains(p)) rejected.put(p, reason);
+    }
+
+    void captureCandidates(SkyforgeClusterAquifer live) {
+        admitted = new SkyforgeClusterAquifer();
+        admitted.water.addAll(live.water);
+        admitted.head.addAll(live.head);
+    }
+
+    // Provider runs are separated by rock. A failed head cell vetoes the entire run below.
+    static SkyforgeClusterAquifer replay(SkyforgeClusterAquifer input, Map<BlockPos, String> failures,
+                                         Map<BlockPos, String> reasons) {
+        var accepted = new SkyforgeClusterAquifer();
+        for (var base : input.water) {
+            if (input.water.contains(base.below())) continue;
+            String reason = null;
+            for (var p = base; input.water.contains(p) || input.head.contains(p); p = p.above()) {
+                if (failures.containsKey(p)) {
+                    reason = (input.water.contains(p) ? "Water" : "Head") + failures.get(p);
+                    break;
+                }
+            }
+            for (var p = base; input.water.contains(p) || input.head.contains(p); p = p.above()) {
+                if (reason != null) reasons.put(p, reason);
+                else if (input.water.contains(p)) accepted.water.add(p);
+                else accepted.head.add(p);
+            }
+        }
+        return accepted;
+    }
+
+    private void explain(Map<String, Long> report, SkyforgeClusterAquifer actual) {
+        var reasons = new HashMap<BlockPos, String>();
+        var replayed = replay(raw, rejected, reasons);
+        if (!replayed.water.equals(admitted.water) || !replayed.head.equals(admitted.head))
+            throw new IllegalStateException("Run veto replay differs from live candidates");
+        report.put("vetoRuns", (long) rejected.size());
+        for (var p : sealed.water) if (!actual.water.contains(p))
+            report.merge("vetoExtraWater_" + reasons.getOrDefault(p, "Component"), 1L, Long::sum);
+        for (var p : sealed.head) if (!actual.head.contains(p))
+            report.merge("vetoExtraHead_" + reasons.getOrDefault(p, "Component"), 1L, Long::sum);
+        replayed.seal(dry);
+        measure(report, "vetoReplayWater", replayed.water, actual.water);
+        measure(report, "vetoReplayHead", replayed.head, actual.head);
+    }
 
     void shapedColumn(int x, int z, int bottom, int top, boolean inside) {
         if (interior == null) interior = new SkyforgeClusterAquiferForecast();
@@ -103,6 +152,7 @@ final class SkyforgeClusterAquiferForecast {
 
     void compare(SkyforgeClusterAquifer actual, Set<BlockPos> air) {
         var report = new TreeMap<String, Long>();
+        explain(report, actual);
         report.put("shadowInteriorNanos", interior.planNanos);
         measure(report, "shadowInteriorWater", interior.sealed.water, actual.water);
         measure(report, "shadowInteriorHead", interior.sealed.head, actual.head);

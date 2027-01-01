@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+#1660 — the full envelope matched 41,445 columns and recovered all water, with 5,827 extra cells. Attribute excess cells to the first live veto per vertical run or subsequent component loss. Require an exact candidate replay before interpreting reasons.
+
 #1660 — compare shaped interior and full-footprint predictions from one shared tile set. Audit envelope endpoints against written columns and compare sealed water sets directly after substituting completed passages. Both forecasts remain diagnostic.
 
 After #1659 — hub acceptance only. Reuse the water forecast's provider samples and projected interior columns to predict dry networks and sealed pools. Compare exact cells against completed geometry, including a separate retrospective seal with final passages. No authority to write earlier or bypass live shell, fluid or persistence checks.
