@@ -15,7 +15,13 @@ final class SkyforgeClusterWaterForecast {
     interface Edge { double distance(int x, int z); }
     private final Map<Long, Integer> floors = new HashMap<>();
     private final int datum;
-    final SkyforgeClusterAquiferForecast shadow;
+    private SkyforgeClusterAquiferForecast shadow;
+
+    SkyforgeClusterAquiferForecast takeShadow() {
+        var result = shadow;
+        shadow = null;
+        return result;
+    }
     private final SkyIslandWorldVolumeId owner;
     private final NoiseBasedChunkGenerator provider;
     private final RandomState state;
@@ -40,8 +46,12 @@ final class SkyforgeClusterWaterForecast {
     private int sampled, unknown, rawWet, generated, steps;
     private long generationNanos, maxStepNanos;
 
-    SkyforgeClusterWaterForecast(ServerLevel level, SkyIslandWorldVolumeId owner, Set<Long> keys) {
-        this.owner = owner;
+    private final SkyforgeIslandRelief relief;
+    private final int summitRise, ceiling;
+
+    SkyforgeClusterWaterForecast(ServerLevel level, io.github.nidaba.skyforge.world.SkyIslandWorldVolume volume,
+                                 Set<Long> keys) {
+        owner = volume.id();
         int ordinal = owner.groupOrdinal();
         shadow = ordinal == 7 && Boolean.parseBoolean(System.getenv("SF_AQUIFER_FORECAST"))
                 ? new SkyforgeClusterAquiferForecast() : null;
@@ -49,8 +59,16 @@ final class SkyforgeClusterWaterForecast {
         var generator = (SkyforgeNoiseBasedChunkGenerator) level.getChunkSource().getGenerator();
         provider = generator.terrainProviderGenerator();
         state = generator.terrainProviderRandomState(level.getSeed(), level.registryAccess());
-        offset = SkyforgeClusterSummits.existingSelection(state).source(new ChunkPos(0, 0), ordinal);
+        var selection = SkyforgeClusterSummits.existingSelection(state);
+        offset = selection.source(new ChunkPos(0, 0), ordinal);
         adapter = SkyforgeNeoForge1211SurfaceStage.activeAdapter();
+        summitRise = selection.site(ordinal).height() - (provider.getSeaLevel() - 1);
+        var descriptor = volume.compiledVolume().descriptor();
+        relief = shadow == null ? null : SkyforgeClusterSummits.landscape(ordinal)
+                .policy(datum, descriptor.nominalRadius(), descriptor.undersideDepth());
+        ceiling = shadow == null ? 0 : Math.min(level.getMaxBuildHeight() - 1,
+                (int) Math.floor(adapter.volumeBounds(owner).orElseThrow().maximumY())
+                        + MinecraftNativeSurfaceTopAdapter.MAX_PROVIDER_SURFACE_RISE_BLOCKS);
         footprint = SkyforgeNeoForge1211SurfaceStage.waterEdge(owner, new ChunkPos(keys.iterator().next()));
         inputs = MinecraftNativeSurfaceSnapshot.SourceInputs.capture(level, level.structureManager());
         remaining = Set.copyOf(keys).iterator();
@@ -73,7 +91,8 @@ final class SkyforgeClusterWaterForecast {
                 double distance = edge.distance(x, z);
                 // Inside the dry collar the authored cap has zero weight.
                 // The summit policies preserve all elevations below the datum.
-                if (distance <= 12) continue;
+                boolean interior = distance > 12;
+                if (!interior && (shadow == null || adapter.integerSolidRange(owner, x, z).isEmpty())) continue;
                 if (tile == null) {
                     long before = System.nanoTime();
                     tile = MinecraftNativeSurfaceSnapshot.forecastSurface(inputs, provider, state, source);
@@ -84,18 +103,22 @@ final class SkyforgeClusterWaterForecast {
                 }
                 var surface = tile.surface(i & 15, i >> 4);
                 if (surface.isEmpty()) {
-                    unknown++;
+                    if (interior) unknown++;
                     continue;
                 }
                 int bed = surface.get().worldY();
                 int depth = tile.waterDepth(i & 15, i >> 4);
-                sampled++;
                 int translated = bed + datum - (provider.getSeaLevel() - 1);
                 if (shadow != null) {
-                    adapter.integerSolidRange(owner, x, z).ifPresent(range ->
-                            shadow.column(x, z, range.minimumY(),
-                                    projectedBed(datum, translated, depth, distance, range.minimumY())));
+                    var range = adapter.integerSolidRange(owner, x, z).orElseThrow();
+                    int bottom = Math.max(range.minimumY(), inputs.height().getMinBuildHeight());
+                    int profile = SkyforgeClusterLandscape.summitProfile(owner.groupOrdinal(), translated, datum, summitRise);
+                    int top = SkyforgeClusterLandscape.surface(range.maximumY(), profile, datum, distance, bottom, ceiling);
+                    top = SkyforgeClusterLandscape.shore(top, datum, depth, distance, ceiling);
+                    shadow.shapedColumn(x, z, bottom, relief.adapt(top, distance, bottom + 5), interior);
                 }
+                if (!interior) continue;
+                sampled++;
                 if (depth <= 0) continue;
                 rawWet++;
                 var range = adapter.integerSolidRange(owner, x, z).orElseThrow();

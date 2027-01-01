@@ -17,6 +17,30 @@ final class SkyforgeClusterAquiferForecast {
     private final SkyforgeClusterAquifer sealed = new SkyforgeClusterAquifer();
     private Set<BlockPos> dry;
     private long planNanos;
+    private SkyforgeClusterAquiferForecast interior;
+
+    void shapedColumn(int x, int z, int bottom, int top, boolean inside) {
+        if (interior == null) interior = new SkyforgeClusterAquiferForecast();
+        column(x, z, bottom, top);
+        if (inside) interior.column(x, z, bottom, top);
+    }
+
+    void compareShell(Set<Long> keys) {
+        var actual = new HashMap<Long, SkyforgeClusterShell.Column>();
+        for (long key : keys)
+            SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(key)).orElseThrow().shellColumns(actual);
+        long missing = 0, bottom = 0, top = 0;
+        for (var e : actual.entrySet()) {
+            var c = columns.get(e.getKey());
+            if (c == null) { missing++; continue; }
+            if (c.bottom != e.getValue().low()) bottom++;
+            if (c.top != e.getValue().high()) top++;
+        }
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of("shadowColumns", columns.size(),
+                "shadowInteriorColumns", interior.columns.size(), "shadowMissingColumns", missing,
+                "shadowExtraColumns", columns.size() - actual.size() + missing,
+                "shadowBottomErrors", bottom, "shadowTopErrors", top));
+    }
 
     void column(int x, int z, int bottom, int top) {
         columns.put(BlockPos.asLong(x, 0, z), new Column(bottom, top));
@@ -41,6 +65,10 @@ final class SkyforgeClusterAquiferForecast {
     }
 
     void finish(int shift) {
+        if (interior != null) {
+            interior.tiles.putAll(tiles);
+            interior.finish(shift);
+        }
         long start = System.nanoTime();
         var candidates = new LinkedHashSet<BlockPos>();
         var cuts = new LinkedHashSet<BlockPos>();
@@ -54,7 +82,6 @@ final class SkyforgeClusterAquiferForecast {
             }
         });
         tiles.clear();
-        columns.clear();
         var networks = new SkyforgeClusterHubCaves.Networks();
         while (!candidates.isEmpty())
             networks.consider(SkyforgeClusterProviderPassage.take(candidates, Integer.MAX_VALUE));
@@ -76,6 +103,11 @@ final class SkyforgeClusterAquiferForecast {
 
     void compare(SkyforgeClusterAquifer actual, Set<BlockPos> air) {
         var report = new TreeMap<String, Long>();
+        report.put("shadowInteriorNanos", interior.planNanos);
+        measure(report, "shadowInteriorWater", interior.sealed.water, actual.water);
+        measure(report, "shadowInteriorHead", interior.sealed.head, actual.head);
+        measure(report, "shadowInteriorDry", interior.dry, air);
+        measure(report, "shadowInteriorRaw", interior.raw.water, actual.water);
         report.put("shadowPlanNanos", planNanos);
         measure(report, "shadowWater", sealed.water, actual.water);
         measure(report, "shadowHead", sealed.head, actual.head);
@@ -83,6 +115,7 @@ final class SkyforgeClusterAquiferForecast {
         measure(report, "shadowRaw", raw.water, actual.water);
         // Diagnostic only. Isolate errors attributable to the predicted dry network.
         raw.seal(air);
+        measure(report, "shadowSealDiff", raw.water, sealed.water);
         measure(report, "shadowResealed", raw.water, actual.water);
         SkyforgeAutomatedAcceptanceHarness.record(report);
     }

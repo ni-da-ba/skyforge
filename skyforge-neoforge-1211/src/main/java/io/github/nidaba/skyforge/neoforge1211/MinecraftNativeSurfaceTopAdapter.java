@@ -203,8 +203,8 @@ public final class MinecraftNativeSurfaceTopAdapter {
                                 edgeDistance, minimumAllowedY,
                                 SkyforgeClusterLandscape.expanded() ? Integer.MAX_VALUE : maximumAllowedY);
                         if (SkyforgeClusterSummits.enabled()) {
-                            if (ownerId.groupOrdinal() >= 2)
-                                profile = water + SkyforgeClusterSummits.profile(translated - water, snapshot.summitRise);
+                            profile = SkyforgeClusterLandscape.summitProfile(ownerId.groupOrdinal(), translated,
+                                    water, snapshot.summitRise);
                             targetTopY = SkyforgeClusterLandscape.surface(originalTopY, profile, water,
                                     edgeDistance, minimumAllowedY, maximumAllowedY);
                         } else if (SkyforgeClusterLandscape.expanded()) {
@@ -221,10 +221,8 @@ public final class MinecraftNativeSurfaceTopAdapter {
                             comparison.translated[surfaceIndex] = translated;
                             comparison.profile[surfaceIndex] = profile;
                         }
-                        if (SkyforgeClusterLandscape.expanded() && edgeDistance >= 10) {
-                            targetTopY = SkyforgeClusterLandscape.retainShore(targetTopY, water,
-                                    snapshot.waterDepth(localX, localZ), maximumAllowedY);
-                        }
+                        targetTopY = SkyforgeClusterLandscape.shore(targetTopY, water,
+                                snapshot.waterDepth(localX, localZ), edgeDistance, maximumAllowedY);
                         if (SkyforgeClusterSummits.enabled()) {
                             var landscape = SkyforgeClusterSummits.landscape(ownerId.groupOrdinal());
                             var policy = landscape.policy(water, descriptor.nominalRadius(), descriptor.undersideDepth());

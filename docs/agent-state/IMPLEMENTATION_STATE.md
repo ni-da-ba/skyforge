@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+#1660 — compare shaped interior and full-footprint predictions from one shared tile set. Audit envelope endpoints against written columns and compare sealed water sets directly after substituting completed passages. Both forecasts remain diagnostic.
+
 After #1659 — hub acceptance only. Reuse the water forecast's provider samples and projected interior columns to predict dry networks and sealed pools. Compare exact cells against completed geometry, including a separate retrospective seal with final passages. No authority to write earlier or bypass live shell, fluid or persistence checks.
 
 After #1658 — withdrew direct loaded chunk writes after mixed timing and a Level hook compatibility concern. Reuse one scheduling slot per thread and clear position and queue in finally. Preserve vanilla writes, callback totals and peak, client evidence and rollback.

@@ -673,7 +673,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
 
         private void startForecast(ServerLevel level) {
             if (forecast != null || keys.isEmpty()) throw new IllegalStateException("Invalid lookahead " + label);
-            forecast = new SkyforgeClusterWaterForecast(level, volume.id(), keys);
+            forecast = new SkyforgeClusterWaterForecast(level, volume, keys);
             tickProfile.track(forecast);
             forecast.advance();
         }
@@ -844,7 +844,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 SkyforgeClusterWaterPlan.Prepared geometry = null;
                 if (partialSamples > 0) {
                     forecast.compare(choice, audit.water);
-                    aquiferForecast = forecast.shadow;
+                    aquiferForecast = forecast.takeShadow();
                     preparedForecast = null;
                     forecast = null;
                     geometry = waterGeometry.join();
@@ -1077,6 +1077,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
             SkyforgeClusterLake.data(level).verifyMember(level, s.label, s.biome);
             if (s.aquiferForecast != null) {
+                s.aquiferForecast.compareShell(s.keys);
                 SkyforgeClusterLake.data(level).compareAquifer(s.label, s.aquiferForecast);
                 s.aquiferForecast = null;
             }

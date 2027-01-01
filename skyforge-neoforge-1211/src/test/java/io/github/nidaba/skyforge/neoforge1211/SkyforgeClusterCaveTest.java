@@ -10,6 +10,14 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterCaveTest {
     @Test
+    void sharedSummitProfilePreservesReferenceIslandsAndShore() {
+        assertEquals(220, SkyforgeClusterLandscape.summitProfile(1, 220, 100, 136));
+        assertEquals(106, SkyforgeClusterLandscape.summitProfile(7, 106, 100, 136));
+        assertEquals(96, SkyforgeClusterLandscape.summitProfile(7, 96, 100, 136));
+        assertEquals(164, SkyforgeClusterLandscape.summitProfile(7, 220, 100, 136));
+    }
+
+    @Test
     void forecastRequiresTheEntireShellAcrossChunkEdges() {
         var forecast = new SkyforgeClusterAquiferForecast();
         var p = new BlockPos(-16, 70, 15);

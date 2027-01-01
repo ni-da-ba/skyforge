@@ -94,12 +94,17 @@ jobs:
           cp "$control/$evidence/server.properties" "$evidence/cave-base.properties"
           grep '^shadow' "$evidence/server.properties" | sort
           awk -F= '/^shadow/ {a[$1]=$2} /^member7AquiferCells=/ {water=$2} /^member7AquiferHead=/ {head=$2}
+                   /^member7PassageCells=/ {dry=$2} /^member7ShellColumns=/ {columns=$2}
                    END {
                      for (key in a) if (key ~ /Hits$/) {
                        sub(/Hits$/, "", key)
                        if (a[key "Hits"] + a[key "Extra"] != a[key "Predicted"]) exit 1
-                       if (key != "shadowDry" && a[key "Hits"] + a[key "Missed"] != (key=="shadowHead" ? head : water)) exit 1
+                       actual = key ~ /Dry$/ ? dry : (key ~ /Head$/ ? head : water)
+                       if (key=="shadowSealDiff") actual=a["shadowWaterPredicted"]
+                       if (a[key "Hits"] + a[key "Missed"] != actual) exit 1
                      }
+                     if (!(a["shadowInteriorWaterHits"]>0 && a["shadowColumns"]+0>a["shadowInteriorColumns"]+0)) exit 1
+                     if (a["shadowColumns"]-a["shadowExtraColumns"]+a["shadowMissingColumns"] != columns) exit 1
                      exit !(a["shadowWaterHits"]>0 && a["shadowDryHits"]>0 && a["shadowPlanNanos"]>0)
                    }' "$evidence/server.properties"
           awk -F= '/^tickSourceWindowPeak=/ {if (NR==FNR) base=$2; else trial=$2}

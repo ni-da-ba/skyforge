@@ -159,6 +159,15 @@ final class SkyforgeClusterLandscape {
 
     // A dry depression or a locally lower aquifer cannot take the entire translated
     // water sheet. Preserve the available depth without flooding a dry neighbor.
+    static int summitProfile(int ordinal, int translated, int water, int summitRise) {
+        return ordinal < 2 ? translated
+                : water + SkyforgeClusterSummits.profile(translated - water, summitRise);
+    }
+
+    static int shore(int top, int water, int depth, double edge, int maximum) {
+        return expanded() && edge >= 10 ? retainShore(top, water, depth, maximum) : top;
+    }
+
     static int retainShore(int top, int water, int depth, int maximum) {
         return Math.min(maximum, Math.max(top, water - depth));
     }
