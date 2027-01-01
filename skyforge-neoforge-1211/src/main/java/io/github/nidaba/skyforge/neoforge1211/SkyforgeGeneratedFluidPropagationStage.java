@@ -43,11 +43,11 @@ import net.minecraft.world.level.saveddata.SavedData;
  * will use an explicit outlet policy rather than the native-spring domain.
  */
 public final class SkyforgeGeneratedFluidPropagationStage {
-    // Only active during a single interior source write in the development cluster.
+    // Only active during a single sealed aquifer source write in the development cluster.
     private static final ThreadLocal<InitialSource> INITIAL = new ThreadLocal<>();
     private record InitialSource(Object queue, BlockPos position, long due, int offset) {}
 
-    static boolean placeInterior(ServerLevel level, BlockPos position, int flags, int offset) {
+    static boolean placeSealedSource(ServerLevel level, BlockPos position, int flags, int offset) {
         if (INITIAL.get() != null) throw new IllegalStateException("Nested aquifer source");
         INITIAL.set(new InitialSource(level.getFluidTicks(), position,
                 level.getGameTime() + Fluids.WATER.getTickDelay(level), offset));

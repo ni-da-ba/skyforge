@@ -81,17 +81,19 @@ jobs:
         run: |
           set -euo pipefail
           script=scripts/sf-imp-0054-modded-biome-acceptance.sh
-          if [[ "$GITHUB_HEAD_REF" != codex/cluster-cat-readiness || "$SF_BIOME_FIXTURE" != hub ]]; then
+          if [[ "$GITHUB_HEAD_REF" != codex/cluster-sealed-source-schedule || "$SF_BIOME_FIXTURE" != hub ]]; then
             exec bash "$script"
           fi
-          # Two fresh connected routes with identical scheduling and stall sampling.
+          # Compare the sealed pool schedule against the interior-only schedule.
           control=$(mktemp -d "$RUNNER_TEMP/cave.XXXXXXXX")
-          git worktree add --detach "$control" HEAD
+          git worktree add --detach "$control" "${{ github.event.pull_request.base.sha }}"
           export SF_ADAPTIVE_POPULATION=true SF_CONNECTED_TEST=true SF_STALL_PROBE=true
           bash "$script"
           (cd "$control" && bash "$script")
           evidence=skyforge-neoforge-1211/build/acceptance/sf-imp-0054-modded-biome
           cp "$control/$evidence/server.properties" "$evidence/cave-base.properties"
+          awk -F= '/^tickSourceWindowPeak=/ {if (NR==FNR) base=$2; else trial=$2}
+                   END {exit !(trial>0 && trial*2<base)}' "$evidence/cave-base.properties" "$evidence/server.properties"
           for root in . "$control"; do
             grep 'Skyforge cat candidate ready=' "$root/sf-imp-0054-modded-biome-server-task.log" || true
           done
