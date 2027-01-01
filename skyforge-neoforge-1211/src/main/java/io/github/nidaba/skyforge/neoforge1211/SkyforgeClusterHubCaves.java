@@ -168,6 +168,12 @@ final class SkyforgeClusterHubCaves {
     }
 
 
+    record ShellProof(Object ground, Object water, java.util.BitSet admitted) {
+        boolean current(Object groundStamp, Object waterStamp) {
+            return ground == groundStamp && water == waterStamp;
+        }
+    }
+
     private static final class Search {
         private final SkyIslandWorldVolume volume;
         private final ResourceKey<Biome> land;
@@ -308,6 +314,30 @@ final class SkyforgeClusterHubCaves {
             best = combined;
         }
 
+        // Cache only membership in the fixed shell order. No live blocks, levels,
+        // chunks or ground objects survive the tick through this proof.
+        private final Map<Long, ShellProof> shellProofs = new HashMap<>();
+        private java.util.Iterator<Map.Entry<Long, java.util.List<BlockPos>>> shellCursor;
+
+        private void stageShell(SkyforgeClusterLake lake) {
+            long start = System.nanoTime();
+            if (shellCursor == null) shellCursor = shell.batches().entrySet().iterator();
+            for (int n = 0; n < 12 && shellCursor.hasNext(); n++) {
+                var batch = shellCursor.next();
+                var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(batch.getKey())).orElse(null);
+                if (ground == null) continue;
+                var cells = batch.getValue();
+                var admitted = new java.util.BitSet(cells.size());
+                for (int i = 0; i < cells.size(); i++) {
+                    var p = cells.get(i);
+                    if (ground.owns(volume.id(), p) && !lake.contains(p)) admitted.set(i);
+                }
+                shellProofs.put(batch.getKey(), new ShellProof(ground.ownershipStamp(), lake.waterStamp(), admitted));
+            }
+            SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(
+                    "member" + volume.id().groupOrdinal() + "ShellPrep", start);
+        }
+
         boolean advance(ServerLevel level, SkyforgeClusterLake lake) {
             // Don't let a transient unload truncate a component or its shell.
             for (long key : chunks) {
@@ -334,6 +364,7 @@ final class SkyforgeClusterHubCaves {
                     SkyforgeClusterCaveHabitat.collect(level, water, plan.air(), batch, candidateSites);
                     SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(
                             "member" + volume.id().groupOrdinal() + "Sites", started);
+                    if (shellCursor == null || shellCursor.hasNext()) stageShell(lake);
                     return false;
                 }
                 // A sole candidate for a whole chunk excludes other owners
@@ -464,20 +495,35 @@ final class SkyforgeClusterHubCaves {
 
             private BlockState read(LiveChunk local, BlockPos p) {
                 if (local == null || !local.ground().owns(volume.id(), p) || lake.contains(p)) return null;
+                return liveState(local, p);
+            }
+
+            private BlockState liveState(LiveChunk local, BlockPos p) {
                 var state = original(p, local.chunk().getBlockState(p));
                 return fullBlock(local.chunk(), p, state) ? state : null;
             }
 
             boolean shellValid(SkyforgeClusterCaveShell boundary, boolean allowDaylight) {
+                int reused = 0;
                 for (var batch : boundary.batches().entrySet()) {
                     var local = live.get(batch.getKey().longValue());
                     if (local == null) return false;
-                    for (var p : batch.getValue()) {
-                        if (read(local, p) != null) continue;
+                    var proof = boundary == shell ? shellProofs.get(batch.getKey()) : null;
+                    boolean current = proof != null && proof.current(local.ground().ownershipStamp(), lake.waterStamp());
+                    var cells = batch.getValue();
+                    if (current) reused += cells.size();
+                    for (int i = 0; i < cells.size(); i++) {
+                        var p = cells.get(i);
+                        if (current ? proof.admitted().get(i) && liveState(local, p) != null : read(local, p) != null)
+                            continue;
                         if (!allowDaylight || !daylight(level, lake, p)) return false;
                         exterior.add(p);
                     }
                 }
+                if (boundary == shell && SkyforgeAutomatedAcceptanceHarness.serverMode())
+                    SkyforgeAutomatedAcceptanceHarness.record(Map.of(
+                            "member" + volume.id().groupOrdinal() + "StagedShellCells", reused,
+                            "member" + volume.id().groupOrdinal() + "TotalShellCells", boundary.positions().size()));
                 return true;
             }
 

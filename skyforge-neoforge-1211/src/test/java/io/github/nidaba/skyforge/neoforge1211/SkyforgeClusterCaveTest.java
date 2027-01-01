@@ -10,6 +10,17 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterCaveTest {
     @Test
+    void shellMembershipExpiresWhenEitherInputChanges() {
+        var ground = new Object();
+        var water = new Object();
+        var proof = new SkyforgeClusterHubCaves.ShellProof(ground, water, new java.util.BitSet());
+        assertTrue(proof.current(ground, water));
+        assertFalse(proof.current(new Object(), water));
+        assertFalse(proof.current(ground, new Object()));
+        assertFalse(proof.current(water, ground));
+    }
+
+    @Test
     void earlyPassagesKeepEveryShellCheckInsideTheirChunk() {
         for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
             boolean inside = SkyforgeClusterCave.buffered(new BlockPos(x - 16, 64, z),

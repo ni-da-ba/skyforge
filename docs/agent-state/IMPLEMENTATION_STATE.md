@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1652 — prepare dry shell membership in batches during adaptive site sampling. Invalidate by ground and water identity on replacement or mutation. Keep live material, fluid, collision, daylight and wet shell checks at commit. Compare connected revisions and report actual reuse. The earlier starting bed change was grass becoming dirt under a birch log. Automated travel pauses random ticks and restores them on departure.
+
 After #1651 — withdrew the water index and soil lookup trial after mixed validation timings. Capture server thread CPU for validation, wet writes and the whole commit alongside elapsed time. Fresh acceptance reports the first changed starting bed block. The intermittent bed digest mismatch also occurred on the unchanged control. Preserve strict material checks and synchronous rollback.
 
 After #1650 — trial chunk and column ordering only for pools with at least 32,768 edits. The all-pool trial had a starting riverbed digest mismatch after planting in one connected run. Causality remains open. Keep the existing bed checks. Reuse loaded chunks for validation and undo reads while retaining synchronous server writes, live shell and owner checks, and reverse rollback. Compare both connected runs including finished samples, saved digests and return evidence.

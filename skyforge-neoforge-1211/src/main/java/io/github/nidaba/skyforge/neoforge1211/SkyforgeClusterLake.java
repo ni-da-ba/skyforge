@@ -25,6 +25,10 @@ final class SkyforgeClusterLake extends SavedData {
     private Set<Long> forest = Set.of();
     private final Map<String, Set<Long>> members = new java.util.HashMap<>();
     private final Set<Long> memberWater = new HashSet<>();
+    // Invalidate staged membership checks before any live change to contains().
+    // Loading a save constructs a separate instance with its own identity.
+    private Object waterStamp = new Object();
+    Object waterStamp() { return waterStamp; }
     // Fresh acceptance only. Never used to generate or restore blocks.
     private final Map<BlockPos, net.minecraft.world.level.block.Block> spawnBed = new java.util.HashMap<>();
     private final Set<Long> protectedBanks = new HashSet<>();
@@ -65,6 +69,7 @@ final class SkyforgeClusterLake extends SavedData {
     private SkyforgeSpineCascade cascade;
 
     private void registerCascade(SkyforgeSpineCascade value) {
+        waterStamp = new Object();
         cascade = value;
         value.water().keySet().forEach(p -> memberWater.add(p.asLong()));
     }
@@ -130,6 +135,7 @@ final class SkyforgeClusterLake extends SavedData {
         int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "WaterCheck", phase);
         phase = System.nanoTime();
+        waterStamp = new Object();
         memberWater.addAll(mask);
         try {
             for (long key : mask) {
@@ -167,6 +173,7 @@ final class SkyforgeClusterLake extends SavedData {
             if (SkyforgeClusterSummits.hub()) hubCaves.begin(label, volume, land);
             setDirty();
         } catch (RuntimeException failure) {
+            waterStamp = new Object();
             memberWater.removeAll(mask);
             riverSurfaces.values().removeIf(mask::contains);
             for (long key : mask) {
@@ -178,6 +185,7 @@ final class SkyforgeClusterLake extends SavedData {
         if (mask.isEmpty() || landscape) return;
         // Resolve against the same owner-scoped ground as the lake, before decoration.
         var stream = new SkyforgeClusterStream();
+        waterStamp = new Object();
         feeders.put(label, stream);
         stream.place(level, survey.channel(choice, terrain), choice.y(), terrain, this, survey, label);
         setDirty();
@@ -244,6 +252,7 @@ final class SkyforgeClusterLake extends SavedData {
     void feed(ServerLevel level, boolean western, SkyforgeClusterWaterSurvey.Choice choice,
             SkyforgeClusterWaterSurvey survey, SkyforgeClusterWaterSurvey.Terrain terrain) {
         var stream = western ? west : east;
+        waterStamp = new Object();
         SkyforgeRuntimePerformanceMetrics.measure("cluster.stream", () -> {
             stream.place(level, survey.channel(choice, terrain), choice.y(), terrain, this, survey,
                     western ? "forest" : "shrubland");
@@ -477,6 +486,7 @@ final class SkyforgeClusterLake extends SavedData {
             }
         }
         forestY = choice.y();
+        waterStamp = new Object();
         forest = Set.copyOf(mask);
         int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         try {
@@ -492,6 +502,7 @@ final class SkyforgeClusterLake extends SavedData {
                 var p = BlockPos.of(key);
                 if (level.getBlockState(p).is(Blocks.WATER)) level.setBlock(p, Blocks.AIR.defaultBlockState(), flags);
             }
+            waterStamp = new Object();
             forest = Set.of();
             throw failure;
         }
@@ -509,6 +520,7 @@ final class SkyforgeClusterLake extends SavedData {
             }
         }
         if (!validBasin(mask)) return false;
+        waterStamp = new Object();
         cells = Set.copyOf(mask);
         try {
             for (long key : cells) {
@@ -527,6 +539,7 @@ final class SkyforgeClusterLake extends SavedData {
                     level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 }
             }
+            waterStamp = new Object();
             cells = Set.of();
             throw failure;
         }
