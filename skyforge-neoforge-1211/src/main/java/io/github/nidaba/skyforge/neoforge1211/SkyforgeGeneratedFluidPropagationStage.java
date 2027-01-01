@@ -44,17 +44,28 @@ import net.minecraft.world.level.saveddata.SavedData;
  */
 public final class SkyforgeGeneratedFluidPropagationStage {
     // Only active during a single sealed aquifer source write in the development cluster.
-    private static final ThreadLocal<InitialSource> INITIAL = new ThreadLocal<>();
-    private record InitialSource(Object queue, BlockPos position, long due, int offset) {}
+    // Keep a single slot per writing thread. Only the synchronous setBlock call
+    // can see a position. Never retain a level or queue between writes.
+    private static final ThreadLocal<InitialSource> INITIAL = ThreadLocal.withInitial(InitialSource::new);
+    private static final class InitialSource {
+        Object queue;
+        BlockPos position;
+        long due;
+        int offset;
+    }
 
     static boolean placeSealedSource(ServerLevel level, BlockPos position, int flags, int offset) {
-        if (INITIAL.get() != null) throw new IllegalStateException("Nested aquifer source");
-        INITIAL.set(new InitialSource(level.getFluidTicks(), position,
-                level.getGameTime() + Fluids.WATER.getTickDelay(level), offset));
+        var slot = INITIAL.get();
+        if (slot.position != null) throw new IllegalStateException("Nested aquifer source");
+        slot.due = level.getGameTime() + Fluids.WATER.getTickDelay(level);
+        slot.offset = offset;
+        slot.queue = level.getFluidTicks();
+        slot.position = position;
         try {
             return level.setBlock(position, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), flags);
         } finally {
-            INITIAL.remove();
+            slot.position = null;
+            slot.queue = null;
         }
     }
 
@@ -62,10 +73,10 @@ public final class SkyforgeGeneratedFluidPropagationStage {
             Object queue, net.minecraft.world.ticks.ScheduledTick<T> tick) {
         if (tick.type() != Fluids.WATER) return tick;
         var source = INITIAL.get();
-        if (source == null || source.queue() != queue || !source.position().equals(tick.pos())
-                || source.due() != tick.triggerTick() || ACTIVE.get() != null) return tick;
+        if (source.position == null || source.queue != queue || !source.position.equals(tick.pos())
+                || source.due != tick.triggerTick() || ACTIVE.get() != null) return tick;
         return new net.minecraft.world.ticks.ScheduledTick<>(tick.type(), tick.pos(),
-                tick.triggerTick() + source.offset(), tick.priority(), tick.subTickOrder());
+                tick.triggerTick() + source.offset, tick.priority(), tick.subTickOrder());
     }
     private static final String DATA_NAME = "skyforge_generated_fluid_provenance";
     private static final int MAX_TRACKED_POSITIONS = 250_000;

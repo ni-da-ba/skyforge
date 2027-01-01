@@ -1,6 +1,6 @@
 # Skyforge current project state
 
-#1657 avoided the blocking cat spawn probe. Compare a 16-tick initial schedule for all admitted large aquifer sources with the interior-only schedule. Require the same callback total and client and saved evidence.
+#1658 distributed 27,050 water callbacks with a peak of 1,692. Retain Level.setBlock and compare reusable source scheduling state with per-source allocation.
 
 #1647 isolated cave commit as the dominant work in both worst exploration ticks. Test sampling placement candidates before commit while retaining live biome and block checks.
 
