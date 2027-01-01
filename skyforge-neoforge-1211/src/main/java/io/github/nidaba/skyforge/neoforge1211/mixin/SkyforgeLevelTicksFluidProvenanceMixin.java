@@ -11,6 +11,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Captures descendant scheduled fluid ticks while generated-fluid provenance is active. */
 @Mixin(LevelTicks.class)
 abstract class SkyforgeLevelTicksFluidProvenanceMixin {
+    @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "schedule", at = @At("HEAD"),
+            argsOnly = true, ordinal = 0, require = 1)
+    private ScheduledTick<?> skyforge$spreadInitialSource(ScheduledTick<?> tick) {
+        return SkyforgeGeneratedFluidPropagationStage.initialTick(this, tick);
+    }
+
     @Inject(method = "schedule", at = @At("HEAD"))
     private void skyforge$captureGeneratedFluidTick(
             ScheduledTick<?> tick,

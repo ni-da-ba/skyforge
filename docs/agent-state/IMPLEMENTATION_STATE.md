@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1654 — vary the first scheduled source tick by 0–15 ticks only during a large development aquifer interior write. Require six source neighbors in the sealed plan and match queue, position, fluid and due time outside provenance capture. Check the 16-tick window against the original connected route, saved digests and client samples. No changes to later scheduling or to physical commit boundaries.
+
 After #1653 — retain the five longest exploration ticks in two instrumented connected runs. Record server thread CPU, elapsed time before the acceptance handler and JVM collector counter changes. Stop measurement before the return audit. Residual time can include waits, pauses and scheduling delays. Collector counters cannot establish pause duration or causality.
 
 After #1652 — prepare dry shell membership in batches during adaptive site sampling. Invalidate by ground and water identity on replacement or mutation. Keep live material, fluid, collision, daylight and wet shell checks at commit. Compare connected revisions and report actual reuse. The earlier starting bed change was grass becoming dirt under a birch log. Automated travel pauses random ticks and restores them on departure.

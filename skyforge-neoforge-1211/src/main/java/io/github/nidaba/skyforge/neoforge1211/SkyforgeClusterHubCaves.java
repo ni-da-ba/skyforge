@@ -631,7 +631,10 @@ final class SkyforgeClusterHubCaves {
                     } else old[i] = level.getBlockState(p);
                     saved = i + 1;
                     var block = plan.sources().get(i) ? Blocks.WATER : Blocks.CAVE_AIR;
-                    if (!level.setBlock(p, block.defaultBlockState(), FLAGS))
+                    boolean placed = plan.interior().get(i)
+                            ? SkyforgeGeneratedFluidPropagationStage.placeInterior(level, p, FLAGS, i & 15)
+                            : level.setBlock(p, block.defaultBlockState(), FLAGS);
+                    if (!placed)
                         throw new IllegalStateException("Failed native passage write at " + p);
                     if (saved == plan.wetCount()) {
                         SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "WetWrite", start);

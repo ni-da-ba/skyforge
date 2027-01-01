@@ -10,6 +10,20 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterCaveTest {
     @Test
+    void onlyFullySubmergedSourcesAreEligibleForSpreading() {
+        var center = new BlockPos(-16, 64, 15);
+        var water = new java.util.HashSet<BlockPos>();
+        water.add(center);
+        for (var d : net.minecraft.core.Direction.values()) water.add(center.relative(d));
+        assertTrue(SkyforgeClusterCaveShell.surrounded(center, water));
+        for (var d : net.minecraft.core.Direction.values()) {
+            water.remove(center.relative(d));
+            assertFalse(SkyforgeClusterCaveShell.surrounded(center, water));
+            water.add(center.relative(d));
+        }
+    }
+
+    @Test
     void shellMembershipExpiresWhenEitherInputChanges() {
         var ground = new Object();
         var water = new Object();
