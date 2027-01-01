@@ -1,6 +1,6 @@
 # Skyforge current project state
 
-#1656 caught blocking cat placement reads in both long arrival ticks. Check immediate candidate chunk availability before vanilla cat placement on the alpha Overworld. Retain connected route and aquifer evidence.
+#1657 avoided the blocking cat spawn probe. Compare a 16-tick initial schedule for all admitted large aquifer sources with the interior-only schedule. Require the same callback total and client and saved evidence.
 
 #1647 isolated cave commit as the dominant work in both worst exploration ticks. Test sampling placement candidates before commit while retaining live biome and block checks.
 

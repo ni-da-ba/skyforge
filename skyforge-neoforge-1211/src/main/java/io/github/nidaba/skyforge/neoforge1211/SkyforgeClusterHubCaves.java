@@ -620,6 +620,9 @@ final class SkyforgeClusterHubCaves {
             boolean profileWrites = plan.wetCount() > 0 && SkyforgeAutomatedAcceptanceHarness.serverMode()
                     && Boolean.parseBoolean(System.getenv("SF_STALL_PROBE"));
             long interiorNanos = 0, boundaryNanos = 0, headNanos = 0;
+            // Only the admitted plan still has wet edits after the live pool veto.
+            // Round-robin source positions alone so headroom cannot bias the schedule.
+            int sourceOrdinal = 0;
             if (verified != early.size() || verified + late != best.size())
                 throw new IllegalStateException("Early cave partition mismatch");
             try {
@@ -635,9 +638,10 @@ final class SkyforgeClusterHubCaves {
                     saved = i + 1;
                     var block = plan.sources().get(i) ? Blocks.WATER : Blocks.CAVE_AIR;
                     long before = profileWrites && i < plan.wetCount() ? System.nanoTime() : 0;
-                    boolean placed = plan.interior().get(i)
-                            ? SkyforgeGeneratedFluidPropagationStage.placeInterior(level, p, FLAGS, i & 15)
-                            : level.setBlock(p, block.defaultBlockState(), FLAGS);
+                    int delay = block == Blocks.WATER && plan.wetCount() >= SkyforgeClusterCaveShell.LARGE_POOL_EDITS
+                            ? sourceOrdinal++ & 15 : 0;
+                    boolean placed = delay == 0 ? level.setBlock(p, block.defaultBlockState(), FLAGS)
+                            : SkyforgeGeneratedFluidPropagationStage.placeSealedSource(level, p, FLAGS, delay);
                     if (!placed)
                         throw new IllegalStateException("Failed native passage write at " + p);
                     if (profileWrites && i < plan.wetCount()) {

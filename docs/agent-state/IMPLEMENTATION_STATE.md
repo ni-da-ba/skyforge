@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1657 — distribute first updates for large aquifers after drainage and live shell checks, counting only water sources in the rotation. Compare against the previous interior-only schedule. Preserve physical writes, later updates, and normal placement for small pools. Player edits during the initial 15 ticks of added delay and interrupted saves remain untested.
+
 After #1656 — 163 of 164 samples in the longest two arrival ticks included CatSpawner.tick. Vanilla checks chunk tickets before a synchronous spawn column read. Skip only the current attempt if that column is unavailable in the alpha Overworld. Preserve vanilla placement rules and future attempts. Sampling cannot prove absence of other stalls.
 
 After #1655 — opt in to bounded stack sampling during exploration on two connected runs. Exclude the return audit. Compare placement counts against saved aquifer counts and preserve client, timing, water and reopen checks. Trace samples show observed locations only. Pauses can also prevent the sampler from running.

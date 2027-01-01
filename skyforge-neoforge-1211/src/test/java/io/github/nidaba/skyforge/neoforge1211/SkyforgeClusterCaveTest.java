@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterCaveTest {
     @Test
-    void onlyFullySubmergedSourcesAreEligibleForSpreading() {
+    void interiorSourceMetricsExcludeEveryExposedFace() {
         var center = new BlockPos(-16, 64, 15);
         var water = new java.util.HashSet<BlockPos>();
         water.add(center);
