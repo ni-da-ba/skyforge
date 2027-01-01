@@ -625,6 +625,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     SkyforgeAutomatedAcceptanceHarness.record(audit.water.evidence(s.label));
                     SkyforgeAutomatedAcceptanceHarness.record(SkyforgeSurfaceComparison.evidence(s.label, audit.groundByChunk));
                     audit.recordOverlap(s.label);
+                    if (s.aquiferForecast != null) s.aquiferForecast.compareShell(s.keys);
                     SkyforgeClusterGeology.audit(level, s.label, s.keys, false);
                 }
                 tickets.addAll(s.arrival);
@@ -1077,7 +1078,6 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             }
             SkyforgeClusterLake.data(level).verifyMember(level, s.label, s.biome);
             if (s.aquiferForecast != null) {
-                s.aquiferForecast.compareShell(s.keys);
                 SkyforgeClusterLake.data(level).compareAquifer(s.label, s.aquiferForecast);
                 s.aquiferForecast = null;
             }
