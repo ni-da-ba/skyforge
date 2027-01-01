@@ -25,6 +25,8 @@ final class SkyforgeClusterLake extends SavedData {
     private Set<Long> forest = Set.of();
     private final Map<String, Set<Long>> members = new java.util.HashMap<>();
     private final Set<Long> memberWater = new HashSet<>();
+    // Fresh acceptance only. Never used to generate or restore blocks.
+    private final Map<BlockPos, net.minecraft.world.level.block.Block> spawnBed = new java.util.HashMap<>();
     private final Set<Long> protectedBanks = new HashSet<>();
 
     boolean protectsBank(BlockPos p) {
@@ -158,6 +160,8 @@ final class SkyforgeClusterLake extends SavedData {
                 for (var p : faces.keySet()) protectedBanks.add(p.asLong());
                 if (choice != null && SkyforgeAutomatedAcceptanceHarness.serverMode())
                     SkyforgeClusterLakeBed.verifyFaces(level, faces, choice.y(), label + "BeforePlants");
+                if (label.equals("member0") && SkyforgeAutomatedAcceptanceHarness.serverMode())
+                    for (var p : faces.keySet()) spawnBed.put(p.immutable(), level.getBlockState(p).getBlock());
             }
             SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "WaterBanks", phase);
             if (SkyforgeClusterSummits.hub()) hubCaves.begin(label, volume, land);
@@ -180,6 +184,16 @@ final class SkyforgeClusterLake extends SavedData {
     }
 
     void verifyMember(ServerLevel level, String label, net.minecraft.resources.ResourceKey<net.minecraft.world.level.biome.Biome> land) {
+        if (label.equals("member0") && !spawnBed.isEmpty()) {
+            for (var entry : spawnBed.entrySet()) {
+                var p = entry.getKey();
+                var actual = level.getBlockState(p);
+                if (!actual.is(entry.getValue()))
+                    throw new IllegalStateException("Starting bed changed at " + p + " from " + entry.getValue()
+                            + " to " + actual + " beneath " + level.getBlockState(p.above()));
+            }
+            spawnBed.clear();
+        }
         if (SkyforgeClusterSummits.hub()) hubCaves.verify(level, this, label);
         if (label.equals("member3") && cascade != null) cascade.verify(level, this);
         var stream = feeders.get(label);

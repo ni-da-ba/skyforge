@@ -117,6 +117,7 @@ final class SkyforgeClusterHubCaves {
         SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + (planning ? "Shell" : "Search"), searchStart);
         if (!complete) return false;
         long commitStart = System.nanoTime();
+        long commitCpu = cpuTime();
         searches.remove(label);
         if (SkyforgeAutomatedAcceptanceHarness.serverMode())
             System.out.println("Native cave selection " + label + " cells=" + search.best.size());
@@ -136,7 +137,22 @@ final class SkyforgeClusterHubCaves {
             SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Publish", publishStart);
         }
         SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Commit", commitStart);
+        recordCpu(label + "CommitCpuUs", commitCpu);
         return true;
+    }
+
+    // Diagnostic only. Never enable thread timing or change JVM settings on behalf of a server.
+    private static long cpuTime() {
+        if (!SkyforgeAutomatedAcceptanceHarness.serverMode()) return -1;
+        var bean = java.lang.management.ManagementFactory.getThreadMXBean();
+        return bean.isCurrentThreadCpuTimeSupported() && bean.isThreadCpuTimeEnabled()
+                ? bean.getCurrentThreadCpuTime() : -1;
+    }
+
+    private static void recordCpu(String key, long begin) {
+        if (begin < 0) return;
+        long end = cpuTime();
+        if (end >= begin) SkyforgeAutomatedAcceptanceHarness.record(Map.of(key, (end - begin) / 1000));
     }
 
     // Keep whole dry components, including vertical shafts and sealed chambers.
@@ -504,6 +520,7 @@ final class SkyforgeClusterHubCaves {
             if (checkedAdapter != SkyforgeNeoForge1211SurfaceStage.activeAdapter())
                 throw new IllegalStateException("Cave ownership binding changed");
             String label = "member" + volume.id().groupOrdinal();
+            long validateCpu = cpuTime();
             long start = System.nanoTime();
             var prepared = geometry.join();
             var plan = prepared.plan();
@@ -544,6 +561,8 @@ final class SkyforgeClusterHubCaves {
             }
             SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "PoolCheck", poolStart);
             SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "Validate", start);
+            recordCpu(label + "ValidateCpuUs", validateCpu);
+            long writeCpu = cpuTime();
             start = System.nanoTime();
             var written = new HashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
             var order = plan.order();
@@ -570,6 +589,7 @@ final class SkyforgeClusterHubCaves {
                         throw new IllegalStateException("Failed native passage write at " + p);
                     if (saved == plan.wetCount()) {
                         SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "WetWrite", start);
+                        recordCpu(label + "WetWriteCpuUs", writeCpu);
                         dryStartNanos = System.nanoTime();
                     }
                 }

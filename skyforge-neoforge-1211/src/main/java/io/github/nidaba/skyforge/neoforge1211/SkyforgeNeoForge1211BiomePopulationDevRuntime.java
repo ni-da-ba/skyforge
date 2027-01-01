@@ -161,6 +161,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         tickProfile = null;
         returnProof = null;
         connectedFinish = null;
+        routeRandomTicks = null;
         firstApproach = null;
         preparedForecast = null;
         protectedTrunks.clear();
@@ -523,6 +524,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     private static final List<Satellite> satellites = new ArrayList<>();
     private static volatile SkyforgeClusterReturn returnProof;
     private static SkyforgeClusterDelivery connectedFinish;
+    private static Integer routeRandomTicks;
     private static volatile SkyforgeClusterApproach firstApproach;
     private static volatile SkyforgeClusterWaterForecast preparedForecast;
 
@@ -622,6 +624,13 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 connectedFinish = new SkyforgeClusterDelivery(level, target.keys);
             }
             if (!connectedFinish.advance(level)) return false;
+            if (routeRandomTicks != null) {
+                var rule = level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_RANDOMTICKING);
+                rule.set(routeRandomTicks, level.getServer());
+                if (rule.get() != routeRandomTicks) throw new IllegalStateException("Route random tick restore failed");
+                SkyforgeAutomatedAcceptanceHarness.record(Map.of("connectedRandomTicksRestored", rule.get()));
+                routeRandomTicks = null;
+            }
         }
         return returnProof.advance();
     }
@@ -705,6 +714,11 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     if (!SkyforgeClusterApproach.acknowledged("ready")) {
                         selectHubSpawn(level);
                         if (!hubSpawnReady) throw new IllegalStateException("No connected route spawn");
+                        // The parked client can decay grass beneath trunks before the bed audit.
+                        // Isolate random evolution only for this automated client comparison.
+                        var rule = level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_RANDOMTICKING);
+                        routeRandomTicks = rule.get();
+                        rule.set(0, level.getServer());
                         SkyforgeClusterApproach.signal("ready");
                     }
                     if (!SkyforgeClusterApproach.acknowledged("joined")) return false;
