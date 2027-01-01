@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1658 — trial loaded chunk source writes in large accepted development aquifers only on recognized host rock. Preserve chunk lighting and placement hooks, NeoForge notifications, provenance and rollback. Fall back during capture, scoped generation or unsupported hosts. Other mods intercepting Level.setBlock directly remain a compatibility risk.
+
 After #1657 — distribute first updates for large aquifers after drainage and live shell checks, counting only water sources in the rotation. Compare against the previous interior-only schedule. Preserve physical writes, later updates, and normal placement for small pools. Player edits during the initial 15 ticks of added delay and interrupted saves remain untested.
 
 After #1656 — 163 of 164 samples in the longest two arrival ticks included CatSpawner.tick. Vanilla checks chunk tickets before a synchronous spawn column read. Skip only the current attempt if that column is unavailable in the alpha Overworld. Preserve vanilla placement rules and future attempts. Sampling cannot prove absence of other stalls.

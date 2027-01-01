@@ -47,15 +47,38 @@ public final class SkyforgeGeneratedFluidPropagationStage {
     private static final ThreadLocal<InitialSource> INITIAL = new ThreadLocal<>();
     private record InitialSource(Object queue, BlockPos position, long due, int offset) {}
 
-    static boolean placeSealedSource(ServerLevel level, BlockPos position, int flags, int offset) {
+    static boolean placeSealedSource(ServerLevel level, BlockPos position, int flags, int offset,
+            net.minecraft.world.level.chunk.LevelChunk host) {
+        if (offset == 0) return writeSource(level, position, flags, host);
         if (INITIAL.get() != null) throw new IllegalStateException("Nested aquifer source");
         INITIAL.set(new InitialSource(level.getFluidTicks(), position,
                 level.getGameTime() + Fluids.WATER.getTickDelay(level), offset));
         try {
-            return level.setBlock(position, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), flags);
+            return writeSource(level, position, flags, host);
         } finally {
             INITIAL.remove();
         }
+    }
+
+    // Only for validated rock in the synchronous development aquifer commit.
+    // LevelChunk runs light, heightmap and onPlace hooks. Retain NeoForge's
+    // notification phase and the provenance observation normally supplied by Level.
+    private static boolean writeSource(ServerLevel level, BlockPos position, int flags,
+            net.minecraft.world.level.chunk.LevelChunk host) {
+        var water = net.minecraft.world.level.block.Blocks.WATER.defaultBlockState();
+        if (host == null || level.captureBlockSnapshots || level.isDebug() || ACTIVE.get() != null
+                || SkyforgeWorldGenRegionDomainBridge.active() || SkyforgeCarverExecutionStage.active()
+                || level.isOutsideBuildHeight(position))
+            return level.setBlock(position, water, flags);
+        if (host.getLevel() != level || host.getPos().x != position.getX() >> 4
+                || host.getPos().z != position.getZ() >> 4)
+            throw new IllegalStateException("Aquifer host changed at " + position);
+        if (!acceptWrite(position) || !SkyforgeWorldGenRegionDomainBridge.acceptWrite(position, water)) return false;
+        var old = host.setBlockState(position, water, false);
+        if (old == null) return false;
+        level.markAndNotifyBlock(position, host, old, water, flags, 512);
+        observeCommittedBlockWrite(level, position, water, true);
+        return true;
     }
 
     public static <T> net.minecraft.world.ticks.ScheduledTick<T> initialTick(
