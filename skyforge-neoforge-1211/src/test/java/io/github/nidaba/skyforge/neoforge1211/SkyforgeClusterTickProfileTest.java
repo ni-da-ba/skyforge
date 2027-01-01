@@ -10,6 +10,20 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterTickProfileTest {
     @Test
+    void missingCountersAndMeasurementSkewDoNotInventWaits() {
+        assertEquals(-1L, SkyforgeClusterTickProfile.delta(-1, 5));
+        assertEquals(-1L, SkyforgeClusterTickProfile.delta(9, 2));
+        assertEquals(6L, SkyforgeClusterTickProfile.delta(9, 15));
+        var result = new HashMap<String, Object>();
+        new SkyforgeClusterTickProfile.Tick(1, 3000, 1000, 4000, 1, 2, "Other", 0, 2, 2000).record(result, "a");
+        assertEquals(2L, result.get("aWaterSpanUs"));
+        assertEquals(0L, result.get("aNonCpuUs"));
+        new SkyforgeClusterTickProfile.Tick(2, 3000, 1000, -1, -1, -1, "Other", 0, 0, 0).record(result, "b");
+        assertEquals(-1L, result.get("bCpuUs"));
+        assertEquals(-1L, result.get("bNonCpuUs"));
+    }
+
+    @Test
     void populationAlwaysFinishesAnOriginAndYieldsAtEitherLimit() {
         assertEquals(false, SkyforgeClusterTickProfile.yieldPopulation(0, 60_000_000L));
         assertEquals(true, SkyforgeClusterTickProfile.yieldPopulation(1, 30_000_000L));

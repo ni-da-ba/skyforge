@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1653 — retain the five longest exploration ticks in two instrumented connected runs. Record server thread CPU, elapsed time before the acceptance handler and JVM collector counter changes. Stop measurement before the return audit. Residual time can include waits, pauses and scheduling delays. Collector counters cannot establish pause duration or causality.
+
 After #1652 — prepare dry shell membership in batches during adaptive site sampling. Invalidate by ground and water identity on replacement or mutation. Keep live material, fluid, collision, daylight and wet shell checks at commit. Compare connected revisions and report actual reuse. The earlier starting bed change was grass becoming dirt under a birch log. Automated travel pauses random ticks and restores them on departure.
 
 After #1651 — withdrew the water index and soil lookup trial after mixed validation timings. Capture server thread CPU for validation, wet writes and the whole commit alongside elapsed time. Fresh acceptance reports the first changed starting bed block. The intermittent bed digest mismatch also occurred on the unchanged control. Preserve strict material checks and synchronous rollback.

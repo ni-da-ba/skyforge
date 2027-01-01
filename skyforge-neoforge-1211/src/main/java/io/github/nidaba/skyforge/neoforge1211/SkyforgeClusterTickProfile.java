@@ -70,7 +70,82 @@ final class SkyforgeClusterTickProfile {
 
     void finish() { done = true; }
 
-    boolean sample(long begin, long end) {
+    // Collector counters are JVM-wide, with millisecond precision. Their delta
+    // provides context only and must not be subtracted from thread CPU or wall time.
+    static final class Timing {
+        private final java.lang.management.ThreadMXBean thread = java.lang.management.ManagementFactory.getThreadMXBean();
+        private final List<java.lang.management.GarbageCollectorMXBean> collectors =
+                java.lang.management.ManagementFactory.getGarbageCollectorMXBeans();
+        private long start, post;
+        private long firstWater, lastWater;
+        private int waterTicks;
+
+        void waterTick() {
+            if (post != 0) return;
+            lastWater = System.nanoTime();
+            if (++waterTicks == 1) firstWater = lastWater;
+        }
+        private Counters first, cutoff;
+
+        private Counters read() {
+            long cpu = thread.isCurrentThreadCpuTimeSupported() && thread.isThreadCpuTimeEnabled()
+                    ? thread.getCurrentThreadCpuTime() : -1;
+            long count = 0, millis = 0;
+            for (var collector : collectors) {
+                long n = collector.getCollectionCount(), time = collector.getCollectionTime();
+                if (n < 0 || time < 0) return new Counters(cpu, -1, -1);
+                count += n;
+                millis += time;
+            }
+            return new Counters(cpu, count, millis);
+        }
+
+        void begin(long now) {
+            start = now;
+            post = 0;
+            waterTicks = 0;
+            firstWater = lastWater = 0;
+            first = read();
+            cutoff = null;
+        }
+        void enterPost() { post = System.nanoTime(); }
+        void beforeAudit() { cutoff = read(); }
+        Tick finish(int ordinal, long elapsed, String step, long cost) {
+            var last = cutoff == null ? read() : cutoff;
+            return new Tick(ordinal, elapsed, post == 0 ? -1 : post - start,
+                    delta(first.cpu(), last.cpu()), delta(first.collections(), last.collections()),
+                    delta(first.millis(), last.millis()), step, cost, waterTicks, lastWater - firstWater);
+        }
+    }
+
+    private record Counters(long cpu, long collections, long millis) {}
+
+    static long delta(long from, long to) {
+        return from < 0 || to < from ? -1 : to - from;
+    }
+
+    record Tick(int ordinal, long elapsed, long prePost, long cpu, long collections, long millis,
+                String step, long cost, int waterTicks, long waterSpan) {
+        void record(Map<String, Object> out, String prefix) {
+            out.put(prefix + "Ordinal", ordinal);
+            out.put(prefix + "WallUs", elapsed / 1000);
+            out.put(prefix + "BeforeHandlerUs", prePost < 0 ? -1 : prePost / 1000);
+            out.put(prefix + "CpuUs", cpu < 0 ? -1 : cpu / 1000);
+            out.put(prefix + "NonCpuUs", cpu < 0 ? -1 : Math.max(0, elapsed - cpu) / 1000);
+            out.put(prefix + "GcCount", collections);
+            out.put(prefix + "GcMillis", millis);
+            out.put(prefix + "Step", step);
+            out.put(prefix + "StepUs", cost / 1000);
+            out.put(prefix + "WaterTicks", waterTicks);
+            out.put(prefix + "WaterSpanUs", waterSpan / 1000);
+        }
+    }
+
+    private final List<Tick> slow = new ArrayList<>();
+    private Tick busiestWater;
+    private int caveCommitOrdinal;
+
+    boolean sample(long begin, long end, Timing timing) {
         if (previous != 0) intervals.add(begin - previous);
         previous = begin;
         long duration = end - begin;
@@ -79,6 +154,16 @@ final class SkyforgeClusterTickProfile {
         // measurement at the start of the harness-only return inspection.
         long elapsed = (auditBegin == 0 ? end : auditBegin) - begin;
         exploration.add(elapsed);
+        if (peaks.containsKey("member7Commit") && caveCommitOrdinal == 0) caveCommitOrdinal = exploration.size();
+        if (timing.waterTicks > 0 && (busiestWater == null || timing.waterTicks > busiestWater.waterTicks()))
+            busiestWater = timing.finish(exploration.size(), elapsed, auditBegin == 0 ? largestStep : beforeAuditStep,
+                    auditBegin == 0 ? largestCost : beforeAuditCost);
+        if (slow.size() < 5 || elapsed > slow.getLast().elapsed()) {
+            slow.add(timing.finish(exploration.size(), elapsed, auditBegin == 0 ? largestStep : beforeAuditStep,
+                    auditBegin == 0 ? largestCost : beforeAuditCost));
+            slow.sort(java.util.Comparator.comparingLong(Tick::elapsed).reversed());
+            if (slow.size() > 5) slow.removeLast();
+        }
         if (elapsed > exploreMax) {
             exploreMax = elapsed;
             exploreCost = auditBegin == 0 ? largestCost : beforeAuditCost;
@@ -97,6 +182,9 @@ final class SkyforgeClusterTickProfile {
         largestCost = 0;
         if (!done) return false;
         var result = new HashMap<String, Object>();
+        result.put("tickCaveCommitOrdinal", caveCommitOrdinal);
+        if (busiestWater != null) busiestWater.record(result, "tickBusiest");
+        for (int i = 0; i < slow.size(); i++) slow.get(i).record(result, "tickSlow" + (i + 1));
         summarize(result, "tickActive", active);
         summarize(result, "tickExplore", exploration);
         summarize(result, "tickApproach", approach);

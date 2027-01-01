@@ -159,6 +159,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     static synchronized void resetClusterWorld() {
         regionalClock = null;
         tickProfile = null;
+        tickTiming = null;
         returnProof = null;
         connectedFinish = null;
         routeRandomTicks = null;
@@ -539,6 +540,11 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         return ordinal >= 5 && tickProfile != null && tickProfile.adaptive;
     }
     private static long tickStart;
+    private static SkyforgeClusterTickProfile.Timing tickTiming;
+
+    static void observeWaterTick(ServerLevel level) {
+        if (tickProfile != null && level.getServer().isSameThread()) tickTiming.waterTick();
+    }
 
     static void regionalStep(String name, long begin) {
         if (tickProfile != null) tickProfile.step(name, begin);
@@ -546,12 +552,17 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
 
     @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
     static void startRegionalTick(ServerTickEvent.Pre event) {
-        if (SkyforgeAutomatedAcceptanceHarness.serverMode()) tickStart = System.nanoTime();
+        if (!SkyforgeAutomatedAcceptanceHarness.serverMode()) return;
+        tickStart = System.nanoTime();
+        if (SkyforgeAlphaClusterCatalog.regionalPairEnabled()) {
+            if (tickTiming == null) tickTiming = new SkyforgeClusterTickProfile.Timing();
+            tickTiming.begin(tickStart);
+        }
     }
 
     @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
     static void endRegionalTick(ServerTickEvent.Post event) {
-        if (tickProfile != null && tickProfile.sample(tickStart, System.nanoTime())) tickProfile = null;
+        if (tickProfile != null && tickProfile.sample(tickStart, System.nanoTime(), tickTiming)) tickProfile = null;
     }
 
     private record RegionalClock(long start, int launch) {
@@ -597,6 +608,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     private static boolean returnReady(ServerLevel level) {
         if (!SkyforgeAlphaClusterCatalog.regionalPairEnabled()) return true;
         if (returnProof == null) {
+            if (tickTiming != null) tickTiming.beforeAudit();
             long auditStart = System.nanoTime();
             var tickets = new LinkedHashSet<Long>();
             var owned = new LinkedHashSet<Long>();
@@ -1092,6 +1104,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
 
     @SubscribeEvent
     static synchronized void completeServerAcceptance(ServerTickEvent.Post event) {
+        if (tickTiming != null) tickTiming.enterPost();
         if (!enabled()
                 || !SkyforgeAutomatedAcceptanceHarness.serverMode()
                 || acceptanceCompletionRequested) {
