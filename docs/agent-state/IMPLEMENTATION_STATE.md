@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1655 — opt in to bounded stack sampling during exploration on two connected runs. Exclude the return audit. Compare placement counts against saved aquifer counts and preserve client, timing, water and reopen checks. Trace samples show observed locations only. Pauses can also prevent the sampler from running.
+
 After #1654 — vary the first scheduled source tick by 0–15 ticks only during a large development aquifer interior write. Require six source neighbors in the sealed plan and match queue, position, fluid and due time outside provenance capture. Check the 16-tick window against the original connected route, saved digests and client samples. No changes to later scheduling or to physical commit boundaries.
 
 After #1653 — retain the five longest exploration ticks in two instrumented connected runs. Record server thread CPU, elapsed time before the acceptance handler and JVM collector counter changes. Stop measurement before the return audit. Residual time can include waits, pauses and scheduling delays. Collector counters cannot establish pause duration or causality.

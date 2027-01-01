@@ -1,6 +1,6 @@
 # Skyforge current project state
 
-#1654 observed 27,050 water callbacks five ticks after cave commit twice. Trial spreading initial interior aquifer callbacks across 16 ticks, preserving boundary timing and checking delivery, containment and persistence. A separate arrival stall remains unexplained.
+#1655 reduced the peak from 27,050 to 11,088 water callbacks. Sample the server thread on slow connected ticks and split aquifer placement costs into interior sources, edge sources and headroom. The separate arrival stall remains unexplained.
 
 #1647 isolated cave commit as the dominant work in both worst exploration ticks. Test sampling placement candidates before commit while retaining live biome and block checks.
 

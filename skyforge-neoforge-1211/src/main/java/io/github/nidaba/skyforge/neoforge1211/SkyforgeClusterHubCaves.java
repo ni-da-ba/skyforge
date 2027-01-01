@@ -617,6 +617,9 @@ final class SkyforgeClusterHubCaves {
             int saved = 0;
             long dryStartNanos = start;
             int late = order.length - plan.wetCount();
+            boolean profileWrites = plan.wetCount() > 0 && SkyforgeAutomatedAcceptanceHarness.serverMode()
+                    && Boolean.parseBoolean(System.getenv("SF_STALL_PROBE"));
+            long interiorNanos = 0, boundaryNanos = 0, headNanos = 0;
             if (verified != early.size() || verified + late != best.size())
                 throw new IllegalStateException("Early cave partition mismatch");
             try {
@@ -631,14 +634,28 @@ final class SkyforgeClusterHubCaves {
                     } else old[i] = level.getBlockState(p);
                     saved = i + 1;
                     var block = plan.sources().get(i) ? Blocks.WATER : Blocks.CAVE_AIR;
+                    long before = profileWrites && i < plan.wetCount() ? System.nanoTime() : 0;
                     boolean placed = plan.interior().get(i)
                             ? SkyforgeGeneratedFluidPropagationStage.placeInterior(level, p, FLAGS, i & 15)
                             : level.setBlock(p, block.defaultBlockState(), FLAGS);
                     if (!placed)
                         throw new IllegalStateException("Failed native passage write at " + p);
+                    if (profileWrites && i < plan.wetCount()) {
+                        long cost = System.nanoTime() - before;
+                        if (plan.interior().get(i)) interiorNanos += cost;
+                        else if (plan.sources().get(i)) boundaryNanos += cost;
+                        else headNanos += cost;
+                    }
                     if (saved == plan.wetCount()) {
                         SkyforgeNeoForge1211BiomePopulationDevRuntime.regionalStep(label + "WetWrite", start);
                         recordCpu(label + "WetWriteCpuUs", writeCpu);
+                        if (profileWrites) SkyforgeAutomatedAcceptanceHarness.record(Map.of(
+                                label + "InnerSourceUs", interiorNanos / 1000,
+                                label + "InnerSourceCount", plan.interior().cardinality(),
+                                label + "EdgeSourceUs", boundaryNanos / 1000,
+                                label + "EdgeSourceCount", plan.sources().cardinality() - plan.interior().cardinality(),
+                                label + "HeadAirUs", headNanos / 1000,
+                                label + "HeadAirCount", plan.wetCount() - plan.sources().cardinality()));
                         dryStartNanos = System.nanoTime();
                     }
                 }
