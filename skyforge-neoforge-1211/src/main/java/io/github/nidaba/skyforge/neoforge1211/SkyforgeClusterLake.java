@@ -281,6 +281,7 @@ final class SkyforgeClusterLake extends SavedData {
 
     static boolean fence(ServerLevel level, BlockPos pos) {
         if (!enabled(level)) return false;
+        SkyforgeNeoForge1211BiomePopulationDevRuntime.observeWaterTick(level);
         var lake = data(level);
         if (!lake.contains(pos) && !lake.cave.water(pos)) return false;
         lake.fenced++;

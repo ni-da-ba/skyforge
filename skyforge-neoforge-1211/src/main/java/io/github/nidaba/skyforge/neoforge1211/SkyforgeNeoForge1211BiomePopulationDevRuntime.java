@@ -542,6 +542,10 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     private static long tickStart;
     private static SkyforgeClusterTickProfile.Timing tickTiming;
 
+    static void observeWaterTick(ServerLevel level) {
+        if (tickProfile != null && level.getServer().isSameThread()) tickTiming.waterTick();
+    }
+
     static void regionalStep(String name, long begin) {
         if (tickProfile != null) tickProfile.step(name, begin);
     }
