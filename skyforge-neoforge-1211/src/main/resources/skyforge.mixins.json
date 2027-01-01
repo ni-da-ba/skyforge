@@ -4,6 +4,7 @@
   "package": "io.github.nidaba.skyforge.neoforge1211.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "SkyforgeCatSpawnerMixin",
     "SkyforgeClusterCaveLightMixin",
     "SkyforgeWorldGenRegionDomainMixin",
     "SkyforgeLevelDomainMixin",

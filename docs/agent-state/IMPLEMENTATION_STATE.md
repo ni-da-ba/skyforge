@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1656 — 163 of 164 samples in the longest two arrival ticks included CatSpawner.tick. Vanilla checks chunk tickets before a synchronous spawn column read. Skip only the current attempt if that column is unavailable in the alpha Overworld. Preserve vanilla placement rules and future attempts. Sampling cannot prove absence of other stalls.
+
 After #1655 — opt in to bounded stack sampling during exploration on two connected runs. Exclude the return audit. Compare placement counts against saved aquifer counts and preserve client, timing, water and reopen checks. Trace samples show observed locations only. Pauses can also prevent the sampler from running.
 
 After #1654 — vary the first scheduled source tick by 0–15 ticks only during a large development aquifer interior write. Require six source neighbors in the sealed plan and match queue, position, fluid and due time outside provenance capture. Check the 16-tick window against the original connected route, saved digests and client samples. No changes to later scheduling or to physical commit boundaries.

@@ -1,6 +1,6 @@
 # Skyforge current project state
 
-#1655 reduced the peak from 27,050 to 11,088 water callbacks. Sample the server thread on slow connected ticks and split aquifer placement costs into interior sources, edge sources and headroom. The separate arrival stall remains unexplained.
+#1656 caught blocking cat placement reads in both long arrival ticks. Check immediate candidate chunk availability before vanilla cat placement on the alpha Overworld. Retain connected route and aquifer evidence.
 
 #1647 isolated cave commit as the dominant work in both worst exploration ticks. Test sampling placement candidates before commit while retaining live biome and block checks.
 
