@@ -15,6 +15,7 @@ final class SkyforgeClusterWaterForecast {
     interface Edge { double distance(int x, int z); }
     private final Map<Long, Integer> floors = new HashMap<>();
     private final int datum;
+    final SkyforgeClusterAquiferForecast shadow;
     private final SkyIslandWorldVolumeId owner;
     private final NoiseBasedChunkGenerator provider;
     private final RandomState state;
@@ -42,6 +43,8 @@ final class SkyforgeClusterWaterForecast {
     SkyforgeClusterWaterForecast(ServerLevel level, SkyIslandWorldVolumeId owner, Set<Long> keys) {
         this.owner = owner;
         int ordinal = owner.groupOrdinal();
+        shadow = ordinal == 7 && Boolean.parseBoolean(System.getenv("SF_AQUIFER_FORECAST"))
+                ? new SkyforgeClusterAquiferForecast() : null;
         datum = SkyforgeClusterSummits.water(ordinal);
         var generator = (SkyforgeNoiseBasedChunkGenerator) level.getChunkSource().getGenerator();
         provider = generator.terrainProviderGenerator();
@@ -87,16 +90,23 @@ final class SkyforgeClusterWaterForecast {
                 int bed = surface.get().worldY();
                 int depth = tile.waterDepth(i & 15, i >> 4);
                 sampled++;
+                int translated = bed + datum - (provider.getSeaLevel() - 1);
+                if (shadow != null) {
+                    adapter.integerSolidRange(owner, x, z).ifPresent(range ->
+                            shadow.column(x, z, range.minimumY(),
+                                    projectedBed(datum, translated, depth, distance, range.minimumY())));
+                }
                 if (depth <= 0) continue;
                 rawWet++;
-                int translated = bed + datum - (provider.getSeaLevel() - 1);
                 var range = adapter.integerSolidRange(owner, x, z).orElseThrow();
                 int floor = projectedBed(datum, translated, depth, distance, range.minimumY());
                 if (floor < datum) floors.put(BlockPos.asLong(x, 0, z), floor);
             }
+            if (shadow != null && tile != null) shadow.tile(chunk, tile.caveSample);
             maxStepNanos = Math.max(maxStepNanos, System.nanoTime() - step);
         }
         if (floors.isEmpty()) throw new IllegalStateException("Empty pre-arrival water forecast");
+        if (!cancelled && shadow != null) shadow.finish(datum - (provider.getSeaLevel() - 1));
     }
 
     // One worker per staged massif. Never wait for provider futures on the tick thread.

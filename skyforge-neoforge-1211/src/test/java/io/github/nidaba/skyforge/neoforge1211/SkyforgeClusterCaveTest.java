@@ -10,6 +10,31 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterCaveTest {
     @Test
+    void forecastRequiresTheEntireShellAcrossChunkEdges() {
+        var forecast = new SkyforgeClusterAquiferForecast();
+        var p = new BlockPos(-16, 70, 15);
+        int radius = SkyforgeClusterCave.SHELL;
+        for (int x = -radius; x <= radius; x++)
+            for (int z = -radius; z <= radius; z++)
+                if (Math.abs(x) + Math.abs(z) <= radius && x != radius)
+                    forecast.column(p.getX() + x, p.getZ() + z, 70 - radius, 70 + radius);
+        assertFalse(forecast.buried(p));
+        forecast.column(p.getX() + radius, p.getZ(), 70, 70);
+        assertTrue(forecast.buried(p));
+        assertFalse(forecast.buried(p.above()));
+        assertFalse(forecast.buried(p.below()));
+    }
+
+    @Test
+    void equalCountsDoNotConcealMovedWater() {
+        var result = new java.util.HashMap<String, Long>();
+        var p = BlockPos.ZERO;
+        SkyforgeClusterAquiferForecast.measure(result, "water", Set.of(p, p.above()), Set.of(p, p.below()));
+        assertEquals(java.util.Map.of("waterHits", 1L, "waterExtra", 1L,
+                "waterMissed", 1L, "waterPredicted", 2L), result);
+    }
+
+    @Test
     void interiorSourceMetricsExcludeEveryExposedFace() {
         var center = new BlockPos(-16, 64, 15);
         var water = new java.util.HashSet<BlockPos>();

@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+After #1659 — hub acceptance only. Reuse the water forecast's provider samples and projected interior columns to predict dry networks and sealed pools. Compare exact cells against completed geometry, including a separate retrospective seal with final passages. No authority to write earlier or bypass live shell, fluid or persistence checks.
+
 After #1658 — withdrew direct loaded chunk writes after mixed timing and a Level hook compatibility concern. Reuse one scheduling slot per thread and clear position and queue in finally. Preserve vanilla writes, callback totals and peak, client evidence and rollback.
 
 After #1657 — distribute first updates for large aquifers after drainage and live shell checks, counting only water sources in the rotation. Compare against the previous interior-only schedule. Preserve physical writes, later updates, and normal placement for small pools. Player edits during the initial 15 ticks of added delay and interrupted saves remain untested.

@@ -829,6 +829,10 @@ final class SkyforgeClusterHubCaves {
         return count;
     }
 
+    void compareAquifer(String label, SkyforgeClusterAquiferForecast prediction) {
+        prediction.compare(pools.get(label), passages.get(label));
+    }
+
     void verify(ServerLevel level, SkyforgeClusterLake lake, String label) {
         var air = passages.getOrDefault(label, Set.of());
         var sky = openings.getOrDefault(label, Set.of());

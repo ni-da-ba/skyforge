@@ -668,6 +668,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         private java.util.concurrent.CompletableFuture<SkyforgeClusterWaterPlan.Prepared> waterGeometry;
         private int geometryWaitTicks;
         private SkyforgeClusterWaterForecast forecast;
+        private SkyforgeClusterAquiferForecast aquiferForecast;
         private long demandNanos;
 
         private void startForecast(ServerLevel level) {
@@ -843,6 +844,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 SkyforgeClusterWaterPlan.Prepared geometry = null;
                 if (partialSamples > 0) {
                     forecast.compare(choice, audit.water);
+                    aquiferForecast = forecast.shadow;
                     preparedForecast = null;
                     forecast = null;
                     geometry = waterGeometry.join();
@@ -1074,6 +1076,10 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 audit.recordOverlap(s.label);
             }
             SkyforgeClusterLake.data(level).verifyMember(level, s.label, s.biome);
+            if (s.aquiferForecast != null) {
+                SkyforgeClusterLake.data(level).compareAquifer(s.label, s.aquiferForecast);
+                s.aquiferForecast = null;
+            }
             SkyforgeAutomatedAcceptanceHarness.record(Map.of(s.label + "Chunks", s.keys.size(),
                     s.label + "Logs", logs, s.label + "Biome", s.biome.location(),
                     s.label + "Height", s.volume.compiledVolume().descriptor().suspensionElevation(),
