@@ -149,12 +149,17 @@ final class SkyforgeClusterGround {
         }
     }
 
+    // Opaque identity changes on replacement or any edit to the ownership ceiling.
+    private Object ownershipStamp = new Object();
+    Object ownershipStamp() { return ownershipStamp; }
+
     // The biome support mask represents the original authored volume. Physical
     // attachment and terrain queries use the newly exposed top after a bank cut.
     void lowerBank(BlockPos p) {
         int column = (p.getX() & 15) + 16 * (p.getZ() & 15);
         if (!owns(owner, p)) throw new IllegalStateException("Unowned valley floor " + p);
         tops[column] = p.getY();
+        ownershipStamp = new Object();
     }
 
     // The rigid cave translation uses relief before stream erosion. Ownership

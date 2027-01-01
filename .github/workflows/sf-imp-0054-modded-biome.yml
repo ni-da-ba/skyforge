@@ -81,14 +81,14 @@ jobs:
         run: |
           set -euo pipefail
           script=scripts/sf-imp-0054-modded-biome-acceptance.sh
-          if [[ "$GITHUB_HEAD_REF" != codex/cluster-cave-water-index || "$SF_BIOME_FIXTURE" != hub ]]; then
+          if [[ "$GITHUB_HEAD_REF" != codex/cluster-stage-shell || "$SF_BIOME_FIXTURE" != hub ]]; then
             exec bash "$script"
           fi
-          # Compare the real client against simulated travel on the same generation code.
+          # Exercise the same connected route on both revisions.
           control=$(mktemp -d "$RUNNER_TEMP/cave.XXXXXXXX")
-          git archive HEAD | tar -x -C "$control"
-          export SF_ADAPTIVE_POPULATION=true
-          SF_CONNECTED_TEST=true bash "$script"
+          git worktree add --detach "$control" "${{ github.event.pull_request.base.sha }}"
+          export SF_ADAPTIVE_POPULATION=true SF_CONNECTED_TEST=true
+          bash "$script"
           (cd "$control" && bash "$script")
           evidence=skyforge-neoforge-1211/build/acceptance/sf-imp-0054-modded-biome
           cp "$control/$evidence/server.properties" "$evidence/cave-base.properties"
@@ -105,6 +105,9 @@ jobs:
           grep -E "$fields" "$evidence/server.properties" | sort > "$RUNNER_TEMP/long.fields"
           grep -E "$fields" "$evidence/cave-base.properties" | sort > "$RUNNER_TEMP/short.fields"
           diff -u "$RUNNER_TEMP/short.fields" "$RUNNER_TEMP/long.fields"
+          diff -u <(grep '^connectedSample' "$evidence/cave-base.properties" | sort) <(grep '^connectedSample' "$evidence/server.properties" | sort)
+          awk -F= '/^member7StagedShellCells=/ {used=$2} /^member7TotalShellCells=/ {total=$2}
+                   END {exit !(used>0 && used+0<=total+0)}' "$evidence/server.properties"
           grep -Fxq 'connectedRandomTicksRestored=3' "$evidence/server.properties"
           test "$(grep -c '^connectedSample' "$evidence/server.properties")" -eq 3
           awk -F= '/^member7WetChunkRuns=/ {runs=$2} /^member7AquiferCells=/ {cells=$2}

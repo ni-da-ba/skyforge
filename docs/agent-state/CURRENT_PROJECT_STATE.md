@@ -1,6 +1,6 @@
 # Skyforge current project state
 
-#1651 grouped large aquifer edits. The water index trial produced inconsistent timings and was withdrawn. Compare server thread CPU and elapsed time before changing the synchronous cave commit.
+#1652 measured 213 ms of server CPU in a 231 ms cave commit. Stage dry shell ownership and water checks during site sampling. Preserve live collision checks and synchronous rollback.
 
 #1647 isolated cave commit as the dominant work in both worst exploration ticks. Test sampling placement candidates before commit while retaining live biome and block checks.
 
