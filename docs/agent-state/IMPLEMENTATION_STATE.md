@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+#1660 — replace the separate SavedData fixture with isolated Anvil records. Each chunk embeds its original rock and planned positions alongside vanilla block sections. Reopen from the region index and decode partial states exclusively from section palettes. No live chunk hooks or crash guarantees.
+
 #1660 — carry detached partial writes and original rock through acceptance-only SavedData. On the second server boot require all affected chunks, exact partial states, rollback, retry and agreement with reopened live sources. This tests a persisted snapshot, not abrupt termination or published early writes.
 
 #1660 — 12,225 local sources qualified across 39 alpine chunks. Compare neighbor pre-carve rock masks for the outer shell only, keeping all immediate faces local. These masks cannot prove neighbors remain sealed after carving.
