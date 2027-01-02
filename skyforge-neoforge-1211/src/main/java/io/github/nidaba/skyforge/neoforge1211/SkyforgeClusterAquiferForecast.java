@@ -20,6 +20,20 @@ final class SkyforgeClusterAquiferForecast {
     private SkyforgeClusterAquiferForecast interior;
     private final Map<BlockPos, String> rejected = new HashMap<>();
     private SkyforgeClusterAquifer admitted;
+    private SkyforgeClusterAquifer mantle;
+    private long mantleNanos;
+
+    // A raised provider column can leave the original authored soil deep underground.
+    // Ask the original palette only for candidate cells. No destination state is available.
+    void predictMantle(java.util.function.Predicate<BlockPos> soil) {
+        long start = System.nanoTime();
+        var failures = new HashMap<BlockPos, String>();
+        for (var p : raw.water) if (soil.test(p)) failures.put(p, "Soil");
+        for (var p : raw.head) if (soil.test(p)) failures.put(p, "Soil");
+        mantle = replay(raw, failures, new HashMap<>());
+        mantle.seal(dry);
+        mantleNanos = System.nanoTime() - start;
+    }
 
     void reject(BlockPos p, String reason) {
         if (raw.water.contains(p) || raw.head.contains(p)) rejected.put(p, reason);
@@ -153,6 +167,9 @@ final class SkyforgeClusterAquiferForecast {
     void compare(SkyforgeClusterAquifer actual, Set<BlockPos> air) {
         var report = new TreeMap<String, Long>();
         explain(report, actual);
+        report.put("mantlePlanNanos", mantleNanos);
+        measure(report, "mantleWater", mantle.water, actual.water);
+        measure(report, "mantleHead", mantle.head, actual.head);
         report.put("shadowInteriorNanos", interior.planNanos);
         measure(report, "shadowInteriorWater", interior.sealed.water, actual.water);
         measure(report, "shadowInteriorHead", interior.sealed.head, actual.head);

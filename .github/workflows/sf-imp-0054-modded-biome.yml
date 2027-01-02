@@ -94,6 +94,15 @@ jobs:
           cp "$control/$evidence/server.properties" "$evidence/cave-base.properties"
           grep '^shadow' "$evidence/server.properties" | sort
           grep '^veto' "$evidence/server.properties" | sort
+          grep '^mantle' "$evidence/server.properties" | sort
+          awk -F= '/^mantle/ {a[$1]=$2} /^member7AquiferCells=/ {water=$2} /^member7AquiferHead=/ {head=$2}
+                   END {
+                     for (i=0; i<2; i++) {
+                       key=i ? "mantleWater" : "mantleHead"
+                       if (!(a[key "Hits"]>0 && a[key "Hits"]+a[key "Missed"]==(i ? water : head) &&
+                             a[key "Hits"]+a[key "Extra"]==a[key "Predicted"])) exit 1
+                     }
+                   }' "$evidence/server.properties"
           awk -F= '/^vetoExtraWater_/ {w+=$2} /^vetoExtraHead_/ {h+=$2}
                    /^shadowWaterExtra=/ {water=$2} /^shadowHeadExtra=/ {head=$2}
                    /^vetoReplayWaterHits=/ {hits=$2}

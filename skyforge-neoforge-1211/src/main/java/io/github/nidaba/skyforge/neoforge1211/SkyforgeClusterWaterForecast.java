@@ -129,7 +129,11 @@ final class SkyforgeClusterWaterForecast {
             maxStepNanos = Math.max(maxStepNanos, System.nanoTime() - step);
         }
         if (floors.isEmpty()) throw new IllegalStateException("Empty pre-arrival water forecast");
-        if (!cancelled && shadow != null) shadow.finish(datum - (provider.getSeaLevel() - 1));
+        if (!cancelled && shadow != null) {
+            shadow.finish(datum - (provider.getSeaLevel() - 1));
+            shadow.predictMantle(p -> SkyforgeMinecraftBlockPalette.DIRT.equals(
+                    adapter.originalTerrainBlockKey(owner, p.getX(), p.getY(), p.getZ())));
+        }
     }
 
     // One worker per staged massif. Never wait for provider futures on the tick thread.

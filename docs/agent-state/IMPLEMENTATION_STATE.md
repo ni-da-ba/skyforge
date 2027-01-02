@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+#1660 — live veto replay matched both sets. Dirt vetoes directly accounted for 2,912 extra water cells, with 2,915 lost through component checks. Test the original terrain palette on raw candidates before destination arrival, without consulting the live veto map.
+
 #1660 — the full envelope matched 41,445 columns and recovered all water, with 5,827 extra cells. Attribute excess cells to the first live veto per vertical run or subsequent component loss. Require an exact candidate replay before interpreting reasons.
 
 #1660 — compare shaped interior and full-footprint predictions from one shared tile set. Audit envelope endpoints against written columns and compare sealed water sets directly after substituting completed passages. Both forecasts remain diagnostic.
