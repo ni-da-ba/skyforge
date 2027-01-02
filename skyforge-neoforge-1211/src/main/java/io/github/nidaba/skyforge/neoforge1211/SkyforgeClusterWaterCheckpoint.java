@@ -78,11 +78,36 @@ final class SkyforgeClusterWaterCheckpoint extends SavedData {
         return data;
     }
 
+    // Only an unpublished trial chunk with a complete, matching plan may use this.
+    // Infer applied edits from the saved blocks. A separately saved cursor can be stale.
+    static <T> Set<BlockPos> applied(Map<BlockPos, T> original, Set<BlockPos> plan,
+                                     java.util.function.Function<BlockPos, T> read, T source) {
+        if (!original.keySet().containsAll(plan)) throw new IllegalStateException("Missing original block");
+        var written = new HashSet<BlockPos>();
+        for (var e : original.entrySet()) {
+            var current = read.apply(e.getKey());
+            if (e.getValue().equals(current)) continue;
+            if (!plan.contains(e.getKey()) || !source.equals(current))
+                throw new IllegalStateException("Conflicting trial block " + e.getKey());
+            written.add(e.getKey());
+        }
+        return written;
+    }
+
+    private static int restore(ProtoChunk copy, Map<BlockPos, BlockState> original, Set<BlockPos> plan) {
+        var written = applied(original, plan, copy::getBlockState, Blocks.WATER.defaultBlockState());
+        for (var p : written) copy.setBlockState(p, original.get(p), false);
+        for (var e : original.entrySet()) if (copy.getBlockState(e.getKey()) != e.getValue())
+            throw new IllegalStateException("Reopen rollback failed at " + e.getKey());
+        return written.size();
+    }
+
     static void reopen(ServerLevel level) {
         var data = level.getDataStorage().computeIfAbsent(FACTORY, NAME);
         if (!data.loaded || data.seed != level.getSeed() || data.chunks.isEmpty())
             throw new IllegalStateException("Missing or foreign water checkpoint");
         int restored = 0, retried = 0;
+        int sparse = 0, conflicts = 0;
         var seen = new HashSet<Long>();
         for (int i = 0; i < data.chunks.size(); i++) {
             var tag = data.chunks.getCompound(i);
@@ -127,15 +152,37 @@ final class SkyforgeClusterWaterCheckpoint extends SavedData {
                     throw new IllegalStateException("Unexpected partial state at " + e.getKey());
             }
             SkyforgeClusterWaterTrial.verifyFaces(copy, plan, stop);
-            for (var p : written) copy.setBlockState(p, original.get(p), false);
-            for (var e : original.entrySet()) if (copy.getBlockState(e.getKey()) != e.getValue())
-                throw new IllegalStateException("Reopen rollback failed at " + e.getKey());
+            if (restore(copy, original, unique) != stop || restore(copy, original, unique) != 0)
+                throw new IllegalStateException("Partial recovery was not idempotent");
+            // Simulate a non-prefix subset and an unexpected edit. Reject the entire
+            // batch before touching any of its other sources.
+            if (!plan.isEmpty()) {
+                for (int j = 0; j < plan.size(); j += 2) SkyforgeClusterWaterTrial.write(copy, plan.get(j));
+                var target = plan.getFirst();
+                copy.setBlockState(target, Blocks.GLASS.defaultBlockState(), false);
+                boolean refused = false;
+                try {
+                    applied(original, unique, copy::getBlockState, Blocks.WATER.defaultBlockState());
+                } catch (IllegalStateException expected) {
+                    refused = true;
+                }
+                if (!refused || !copy.getBlockState(target).is(Blocks.GLASS))
+                    throw new IllegalStateException("Conflict accepted");
+                conflicts++;
+                SkyforgeClusterWaterTrial.write(copy, target);
+                int count = restore(copy, original, unique);
+                if (count != stop) throw new IllegalStateException("Sparse recovery mismatch");
+                sparse += count;
+            }
             for (var p : plan) SkyforgeClusterWaterTrial.write(copy, p);
             SkyforgeClusterWaterTrial.verifyFaces(copy, plan, plan.size());
+            if (restore(copy, original, unique) != plan.size())
+                throw new IllegalStateException("Full recovery mismatch");
             restored += stop;
             retried += plan.size();
         }
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("checkpointChunks", seen.size(),
-                "checkpointRestored", restored, "checkpointRetried", retried));
+                "checkpointRestored", restored, "checkpointRetried", retried,
+                "checkpointSparse", sparse, "checkpointConflicts", conflicts));
     }
 }

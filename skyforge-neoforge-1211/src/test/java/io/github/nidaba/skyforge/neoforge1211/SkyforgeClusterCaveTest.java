@@ -10,6 +10,23 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterCaveTest {
     @Test
+    void recoveryRequiresOriginalsAndRejectsChangesOutsideThePlan() {
+        var p = new BlockPos(-5, 70, -3);
+        var original = java.util.Map.of(p, "rock", p.above(), "rock", p.below(), "rock");
+        var targets = Set.of(p, p.above());
+        var snapshot = new java.util.HashMap<>(original);
+        snapshot.put(p.above(), "water");
+        assertEquals(Set.of(p.above()), SkyforgeClusterWaterCheckpoint.applied(
+                original, targets, snapshot::get, "water"));
+        snapshot.put(p.below(), "water");
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> SkyforgeClusterWaterCheckpoint.applied(original, targets, snapshot::get, "water"));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> SkyforgeClusterWaterCheckpoint.applied(original, Set.of(p.east()), original::get, "water"));
+        assertEquals("water", snapshot.get(p.above()));
+    }
+
+    @Test
     void waterTrialRejectsMissingRockCarvesAndCrossChunkShells() {
         for (int x = -16; x < 0; x++) for (int z = 0; z < 16; z++) {
             var point = new BlockPos(x, 60, z);

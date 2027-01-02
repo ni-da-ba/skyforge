@@ -1,6 +1,6 @@
 # Skyforge current project state
 
-#1660 predicts all 31,271 water and 3,479 headroom positions on the staged alpine island using original soil classification. Require exact agreement there and compare staged hills and highlands before changing placement or callbacks.
+#1660 matches water and headroom across three staged profiles. Detached pre-light trials recovered 11,269 partial writes and retried 22,518 sources after a clean restart. Check conflicting edits and interrupted batches before advancing to chunk-local recovery. Published early water and crash recovery remain unproved.
 
 #1647 isolated cave commit as the dominant work in both worst exploration ticks. Test sampling placement candidates before commit while retaining live biome and block checks.
 

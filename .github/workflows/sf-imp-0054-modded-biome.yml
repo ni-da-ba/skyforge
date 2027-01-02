@@ -99,6 +99,7 @@ jobs:
           grep '^checkpoint' "$evidence/reopen.properties" | sort
           awk -F= '/^(trial|checkpoint)/ {a[$1]=$2}
                    END {exit !(a["checkpointChunks"]>0 && a["checkpointChunks"]==a["trialChunks"] &&
+                     a["checkpointSparse"]==a["trialRestored"] && a["checkpointConflicts"]>0 &&
                      a["checkpointRestored"]==a["trialRestored"] && a["checkpointRetried"]==a["trialSources"])}' \
                    "$evidence/server.properties" "$evidence/reopen.properties"
           awk -F= '/^trial/ {a[$1]=$2} /^member7AquiferCells=/ {total=$2}
