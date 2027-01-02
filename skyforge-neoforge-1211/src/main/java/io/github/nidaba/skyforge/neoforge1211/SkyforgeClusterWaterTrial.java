@@ -89,7 +89,7 @@ final class SkyforgeClusterWaterTrial {
             }
         }
         original.forEach((p, state) -> copy.setBlockState(p, state, false));
-        int stop = (eligible.size() + 1) / 2;
+        int stop = checkpointSize(pos, eligible.size());
         try {
             for (int i = 0; i < stop; i++) write(copy, eligible.get(i));
             verifyFaces(copy, eligible, stop);
@@ -107,6 +107,16 @@ final class SkyforgeClusterWaterTrial {
         verifyFaces(copy, eligible, eligible.size());
         if (results.putIfAbsent(key, new Result(eligible, rim, shell, conflict, stop, extended, incomplete)) != null)
             throw new IllegalStateException("Duplicate trial chunk " + key);
+    }
+
+    // Model different save progress in adjacent chunks. Used only to create and
+    // independently check the fixture. Recovery derives edits from block states.
+    static int checkpointSize(ChunkPos pos, int size) {
+        return switch (Math.floorMod(pos.x + pos.z, 3)) {
+            case 0 -> 0;
+            case 1 -> (size + 1) / 2;
+            default -> size;
+        };
     }
 
     static void write(ProtoChunk copy, BlockPos p) {

@@ -1,6 +1,6 @@
 # Skyforge current project state
 
-#1660 matches water and headroom across three staged profiles. Detached pre-light trials recovered 11,269 partial writes and retried 22,518 sources after a clean restart. Check conflicting edits and interrupted batches before advancing to chunk-local recovery. Published early water and crash recovery remain unproved.
+#1660 matches water and headroom across three staged profiles. Isolated Anvil entries recovered 11,269 partial writes and retried 22,518 sources on restart. Test mixed save progress and reject mismatched recovery records. Published early water, fluid behavior and crash recovery remain unproved.
 
 #1647 isolated cave commit as the dominant work in both worst exploration ticks. Test sampling placement candidates before commit while retaining live biome and block checks.
 

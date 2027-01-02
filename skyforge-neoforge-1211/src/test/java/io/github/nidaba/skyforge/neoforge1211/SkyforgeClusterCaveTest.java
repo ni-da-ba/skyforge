@@ -10,6 +10,35 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterCaveTest {
     @Test
+    void trialJournalMustMatchSeedFormatAndBothChunkCoordinates() {
+        var pos = new net.minecraft.world.level.ChunkPos(-1, 0);
+        var chunk = new net.minecraft.nbt.CompoundTag();
+        chunk.putInt("xPos", -1);
+        chunk.putInt("zPos", 0);
+        chunk.put("sections", new net.minecraft.nbt.ListTag());
+        assertFalse(SkyforgeClusterWaterCheckpoint.matches(chunk, pos, 0));
+        var journal = new net.minecraft.nbt.CompoundTag();
+        journal.putInt("version", 1);
+        journal.putLong("seed", 0);
+        journal.putLong("chunk", pos.toLong());
+        journal.putLongArray("positions", new long[0]);
+        journal.putLongArray("plan", new long[0]);
+        journal.putIntArray("original", new int[0]);
+        journal.put("states", new net.minecraft.nbt.ListTag());
+        chunk.put("skyforge_trial_water_v1", journal);
+        assertTrue(SkyforgeClusterWaterCheckpoint.matches(chunk, pos, 0));
+        assertFalse(SkyforgeClusterWaterCheckpoint.matches(chunk, pos, 1));
+        journal.putLong("chunk", 0);
+        assertFalse(SkyforgeClusterWaterCheckpoint.matches(chunk, pos, 0));
+        journal.putLong("chunk", pos.toLong());
+        chunk.remove("zPos");
+        assertFalse(SkyforgeClusterWaterCheckpoint.matches(chunk, pos, 0));
+        chunk.putInt("zPos", 0);
+        journal.putInt("version", 2);
+        assertFalse(SkyforgeClusterWaterCheckpoint.matches(chunk, pos, 0));
+    }
+
+    @Test
     void recoveryRequiresOriginalsAndRejectsChangesOutsideThePlan() {
         var p = new BlockPos(-5, 70, -3);
         var original = java.util.Map.of(p, "rock", p.above(), "rock", p.below(), "rock");

@@ -104,6 +104,7 @@ final class SkyforgeClusterWaterCheckpoint {
                     var chunk = ChunkSerializer.write(level, copy);
                     // The journal has no progress cursor or copy of the edited states.
                     tag.remove("partial");
+                    tag.putInt("version", 1);
                     tag.putLong("seed", level.getSeed());
                     chunk.put(NAME, tag);
                     try (var out = region.getChunkDataOutputStream(pos)) { NbtIo.write(chunk, out); }
@@ -112,6 +113,17 @@ final class SkyforgeClusterWaterCheckpoint {
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
         }
+    }
+
+    static boolean matches(CompoundTag chunk, ChunkPos pos, long seed) {
+        var journal = chunk.getCompound(NAME);
+        return journal.getInt("version") == 1 && journal.contains("seed", Tag.TAG_LONG)
+                && journal.getLong("seed") == seed && journal.contains("chunk", Tag.TAG_LONG)
+                && journal.getLong("chunk") == pos.toLong() && !journal.contains("partial")
+                && journal.contains("plan", Tag.TAG_LONG_ARRAY) && journal.contains("positions", Tag.TAG_LONG_ARRAY)
+                && journal.contains("original", Tag.TAG_INT_ARRAY) && journal.contains("states", Tag.TAG_LIST)
+                && chunk.contains("sections", Tag.TAG_LIST) && chunk.contains("xPos", Tag.TAG_INT)
+                && chunk.contains("zPos", Tag.TAG_INT) && chunk.getInt("xPos") == pos.x && chunk.getInt("zPos") == pos.z;
     }
 
     // Read native section palettes directly. Deserializing a synthetic chunk into the
@@ -128,10 +140,7 @@ final class SkyforgeClusterWaterCheckpoint {
                     try (var in = region.getChunkDataInputStream(pos)) {
                         if (in == null) throw new IllegalStateException("Unreadable trial chunk " + pos);
                         var chunk = NbtIo.read(in);
-                        var journal = chunk.getCompound(NAME);
-                        if (!journal.contains("seed") || journal.getLong("seed") != level.getSeed()
-                                || journal.getLong("chunk") != pos.toLong() || journal.contains("partial")
-                                || chunk.getInt("xPos") != pos.x || chunk.getInt("zPos") != pos.z)
+                        if (!matches(chunk, pos, level.getSeed()))
                             throw new IllegalStateException("Wrong water journal " + pos);
                         chunks.add(chunk);
                     }
@@ -172,6 +181,7 @@ final class SkyforgeClusterWaterCheckpoint {
         if (chunks.isEmpty()) throw new IllegalStateException("Missing trial chunks");
         int restored = 0, retried = 0;
         int sparse = 0, conflicts = 0;
+        int untouched = 0, partial = 0, complete = 0;
         var seen = new HashSet<Long>();
         for (var chunk : chunks) {
             var tag = chunk.getCompound(NAME);
@@ -205,7 +215,12 @@ final class SkyforgeClusterWaterCheckpoint {
             }
             var plan = java.util.Arrays.stream(tag.getLongArray("plan")).mapToObj(BlockPos::of).toList();
             var unique = new HashSet<BlockPos>();
-            int stop = (plan.size() + 1) / 2;
+            int stop = SkyforgeClusterWaterTrial.checkpointSize(pos, plan.size());
+            if (!plan.isEmpty()) {
+                if (stop == 0) untouched++;
+                else if (stop == plan.size()) complete++;
+                else partial++;
+            }
             for (var p : plan) {
                 if (!unique.add(p) || !original.containsKey(p) || !SkyforgeClusterWaterTrial.localFaces(p))
                     throw new IllegalStateException("Invalid trial target " + p);
@@ -241,7 +256,7 @@ final class SkyforgeClusterWaterCheckpoint {
                 conflicts++;
                 SkyforgeClusterWaterTrial.write(copy, target);
                 int count = restore(copy, original, unique);
-                if (count != stop) throw new IllegalStateException("Sparse recovery mismatch");
+                if (count != (plan.size() + 1) / 2) throw new IllegalStateException("Sparse recovery mismatch");
                 sparse += count;
             }
             for (var p : plan) SkyforgeClusterWaterTrial.write(copy, p);
@@ -253,6 +268,7 @@ final class SkyforgeClusterWaterCheckpoint {
         }
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("checkpointChunks", seen.size(),
                 "checkpointRestored", restored, "checkpointRetried", retried,
-                "checkpointSparse", sparse, "checkpointConflicts", conflicts));
+                "checkpointSparse", sparse, "checkpointConflicts", conflicts, "checkpointUntouched", untouched,
+                "checkpointPartial", partial, "checkpointComplete", complete));
     }
 }
