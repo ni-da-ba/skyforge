@@ -16,6 +16,9 @@ final class SkyforgeClusterWaterForecast {
     private final Map<Long, Integer> floors = new HashMap<>();
     private final int datum;
     private SkyforgeClusterAquiferForecast shadow;
+    private SkyforgeClusterWaterTrial trial;
+
+    SkyforgeClusterWaterTrial trial() { return trial; }
 
     SkyforgeClusterAquiferForecast takeShadow() {
         var result = shadow;
@@ -138,6 +141,7 @@ final class SkyforgeClusterWaterForecast {
             shadow.finish(datum - (provider.getSeaLevel() - 1));
             shadow.predictMantle(p -> SkyforgeMinecraftBlockPalette.DIRT.equals(
                     adapter.originalTerrainBlockKey(owner, p.getX(), p.getY(), p.getZ())));
+            if (!comparison) trial = shadow.startTrial();
         }
     }
 

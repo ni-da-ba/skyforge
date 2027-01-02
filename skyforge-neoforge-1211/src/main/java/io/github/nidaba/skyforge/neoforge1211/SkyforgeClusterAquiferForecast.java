@@ -23,6 +23,12 @@ final class SkyforgeClusterAquiferForecast {
     private SkyforgeClusterAquifer mantle;
     private long mantleNanos;
     private SkyforgeClusterAquifer.SurveyPlan surveyPlan;
+    private SkyforgeClusterWaterTrial trial;
+
+    SkyforgeClusterWaterTrial startTrial() {
+        trial = new SkyforgeClusterWaterTrial(mantle.water);
+        return trial;
+    }
 
     SkyforgeClusterAquifer.SurveyPlan surveyPlan() { return surveyPlan; }
 
@@ -181,6 +187,7 @@ final class SkyforgeClusterAquiferForecast {
             return;
         }
         explain(report, actual);
+        trial.compare(actual.water);
         report.put("mantlePlanNanos", mantleNanos);
         measure(report, "mantleWater", mantle.water, actual.water);
         measure(report, "mantleHead", mantle.head, actual.head);

@@ -10,6 +10,16 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterCaveTest {
     @Test
+    void waterTrialRejectsMissingRockCarvesAndCrossChunkShells() {
+        var p = new BlockPos(-13, 60, -4);
+        assertTrue(SkyforgeClusterWaterTrial.enclosed(p, q -> true, Set.of()));
+        assertFalse(SkyforgeClusterWaterTrial.enclosed(p.west(), q -> true, Set.of()));
+        assertFalse(SkyforgeClusterWaterTrial.enclosed(p.south(), q -> true, Set.of()));
+        assertFalse(SkyforgeClusterWaterTrial.enclosed(p, q -> !q.equals(p.below(3)), Set.of()));
+        assertFalse(SkyforgeClusterWaterTrial.enclosed(p, q -> true, Set.of(p.above())));
+    }
+
+    @Test
     void surveyReuseRequiresSameOrderedCandidatesAndStillChecksLiveDrainage() {
         var pool = new SkyforgeClusterAquifer();
         for (int x = 0; x < 32; x++) {

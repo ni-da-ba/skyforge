@@ -95,6 +95,10 @@ jobs:
           grep '^shadow' "$evidence/server.properties" | sort
           grep '^veto' "$evidence/server.properties" | sort
           grep '^mantle' "$evidence/server.properties" | sort
+          grep '^trial' "$evidence/server.properties" | sort
+          awk -F= '/^trial/ {a[$1]=$2} /^member7AquiferCells=/ {total=$2}
+                   END {exit !(a["trialSources"]>0 && a["trialRestored"]>0 && a["trialRim"]>0 &&
+                     a["trialSources"]+a["trialRim"]+a["trialShell"]+a["trialConflict"]==total)}' "$evidence/server.properties"
           grep -E '^member[56]Forecast' "$evidence/server.properties" | sort
           grep -E '^member[567]SurveyReused=' "$evidence/server.properties" | sort
           test "$(grep -Ec '^member[567]SurveyReused=[01]$' "$evidence/server.properties")" -eq 3

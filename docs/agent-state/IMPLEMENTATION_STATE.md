@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+#1660 — test fully local member 7 sources in detached protochunks before light. Require buried rock and current rock throughout the shell and exclude planned early air. Verify partial placement, restoration, retry and final membership. This does not exercise save interruption, fluid ticks or published early writes.
+
 #1660 — hills (1,390 water, 825 headroom), highlands (dry) and alpine (31,271 water, 3,479 headroom) matched exact positions. Require all three. Trial reuse only for ordered pre-seal water equality on the survey worker. Live drainage, shell checks, placement and rollback remain authoritative.
 
 #1660 — original soil prediction was exact on member 7. Compare staged hills and highlands before arrival, using completed western samples when available. Diagnostic waits count against this experiment, so regional timing is unsuitable for a speedup claim.

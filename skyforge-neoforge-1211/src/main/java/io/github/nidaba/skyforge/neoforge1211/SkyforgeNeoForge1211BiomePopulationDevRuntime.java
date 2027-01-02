@@ -530,6 +530,11 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     private static volatile SkyforgeClusterApproach firstApproach;
     private static volatile SkyforgeClusterWaterForecast preparedForecast;
 
+    static SkyforgeClusterWaterTrial waterTrial() {
+        var forecast = preparedForecast;
+        return forecast == null ? null : forecast.trial();
+    }
+
     static boolean earlyCaveFixture(SkyIslandWorldVolumeId owner) {
         return preparedForecast != null && owner.groupOrdinal() == 7
                 && SkyforgeAutomatedAcceptanceHarness.serverMode() && SkyforgeAlphaClusterCatalog.regionalPairEnabled()
