@@ -1,6 +1,6 @@
 # Skyforge current project state
 
-After #1659, measure pre-arrival prediction of member 7 aquifers and caves against completed geometry. Keep placement and callbacks unchanged until the prediction errors are understood.
+#1660 predicts all 31,271 water and 3,479 headroom positions on the staged alpine island using original soil classification. Require exact agreement there and compare staged hills and highlands before changing placement or callbacks.
 
 #1647 isolated cave commit as the dominant work in both worst exploration ticks. Test sampling placement candidates before commit while retaining live biome and block checks.
 

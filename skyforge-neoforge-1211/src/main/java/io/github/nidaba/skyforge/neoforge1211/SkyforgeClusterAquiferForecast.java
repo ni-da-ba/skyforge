@@ -88,7 +88,7 @@ final class SkyforgeClusterAquiferForecast {
         if (inside) interior.column(x, z, bottom, top);
     }
 
-    void compareShell(Set<Long> keys) {
+    void compareShell(Set<Long> keys, String label) {
         var actual = new HashMap<Long, SkyforgeClusterShell.Column>();
         for (long key : keys)
             SkyforgeNeoForge1211SurfaceStage.clusterGround(new ChunkPos(key)).orElseThrow().shellColumns(actual);
@@ -99,10 +99,11 @@ final class SkyforgeClusterAquiferForecast {
             if (c.bottom != e.getValue().low()) bottom++;
             if (c.top != e.getValue().high()) top++;
         }
-        SkyforgeAutomatedAcceptanceHarness.record(Map.of("shadowColumns", columns.size(),
-                "shadowInteriorColumns", interior.columns.size(), "shadowMissingColumns", missing,
-                "shadowExtraColumns", columns.size() - actual.size() + missing,
-                "shadowBottomErrors", bottom, "shadowTopErrors", top));
+        String prefix = label.equals("member7") ? "shadow" : label + "Forecast";
+        SkyforgeAutomatedAcceptanceHarness.record(Map.of(prefix + "Columns", columns.size(),
+                prefix + "InteriorColumns", interior.columns.size(), prefix + "MissingColumns", missing,
+                prefix + "ExtraColumns", columns.size() - actual.size() + missing,
+                prefix + "BottomErrors", bottom, prefix + "TopErrors", top));
     }
 
     void column(int x, int z, int bottom, int top) {
@@ -164,8 +165,17 @@ final class SkyforgeClusterAquiferForecast {
         report.put(key + "Missed", actual.size() - hits);
     }
 
-    void compare(SkyforgeClusterAquifer actual, Set<BlockPos> air) {
+    void compare(String label, SkyforgeClusterAquifer actual, Set<BlockPos> air) {
         var report = new TreeMap<String, Long>();
+        if (!label.equals("member7")) {
+            String prefix = label + "Forecast";
+            measure(report, prefix + "Water", mantle.water, actual.water);
+            measure(report, prefix + "Head", mantle.head, actual.head);
+            measure(report, prefix + "Dry", dry, air);
+            measure(report, prefix + "Raw", raw.water, actual.water);
+            SkyforgeAutomatedAcceptanceHarness.record(report);
+            return;
+        }
         explain(report, actual);
         report.put("mantlePlanNanos", mantleNanos);
         measure(report, "mantleWater", mantle.water, actual.water);

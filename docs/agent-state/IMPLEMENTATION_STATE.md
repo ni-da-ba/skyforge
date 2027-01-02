@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+#1660 — original soil prediction was exact on member 7. Compare staged hills and highlands before arrival, using completed western samples when available. Diagnostic waits count against this experiment, so regional timing is unsuitable for a speedup claim.
+
 #1660 — live veto replay matched both sets. Dirt vetoes directly accounted for 2,912 extra water cells, with 2,915 lost through component checks. Test the original terrain palette on raw candidates before destination arrival, without consulting the live veto map.
 
 #1660 — the full envelope matched 41,445 columns and recovered all water, with 5,827 extra cells. Attribute excess cells to the first live veto per vertical run or subsequent component loss. Require an exact candidate replay before interpreting reasons.

@@ -868,7 +868,7 @@ final class SkyforgeClusterHubCaves {
     }
 
     void compareAquifer(String label, SkyforgeClusterAquiferForecast prediction) {
-        prediction.compare(pools.get(label), passages.get(label));
+        prediction.compare(label, pools.get(label), passages.get(label));
     }
 
     void verify(ServerLevel level, SkyforgeClusterLake lake, String label) {

@@ -625,7 +625,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     SkyforgeAutomatedAcceptanceHarness.record(audit.water.evidence(s.label));
                     SkyforgeAutomatedAcceptanceHarness.record(SkyforgeSurfaceComparison.evidence(s.label, audit.groundByChunk));
                     audit.recordOverlap(s.label);
-                    if (s.aquiferForecast != null) s.aquiferForecast.compareShell(s.keys);
+                    if (s.aquiferForecast != null) s.aquiferForecast.compareShell(s.keys, s.label);
                     SkyforgeClusterGeology.audit(level, s.label, s.keys, false);
                 }
                 tickets.addAll(s.arrival);
@@ -767,11 +767,19 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     satellites.stream().filter(s -> s.volume.id().groupOrdinal() == 7)
                             .findFirst().orElseThrow().startForecast(level);
                 }
+                if (!reopen && ordinal < 7 && Boolean.parseBoolean(System.getenv("SF_AQUIFER_FORECAST")))
+                    forecast = new SkyforgeClusterWaterForecast(level, volume, keys);
                 if (!reopen && ordinal == 7) {
                     if (forecast == null) throw new IllegalStateException("Missing forecast at arrival");
                     demandNanos = System.nanoTime();
                     regionalClock.mark("Demand");
                 }
+            }
+            if (ordinal < 7 && forecast != null) {
+                // Diagnostic only. Finish before ticketing and retain normal provider cache behavior.
+                if (!forecast.advance()) return false;
+                aquiferForecast = forecast.takeShadow();
+                forecast = null;
             }
             if (forecast != null && preparedForecast == null) {
                 if (!forecast.advance()) return false;
@@ -870,7 +878,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 }
                 long installStart = System.nanoTime();
                 lake.installMember(level, volume, label, choice, audit.water, audit, biome, geometry);
-                if (aquiferForecast != null) lake.traceAquifer(label, aquiferForecast);
+                if (aquiferForecast != null && volume.id().groupOrdinal() == 7) lake.traceAquifer(label, aquiferForecast);
                 regionalStep(label + "Install", installStart);
                 // The complete water transaction is now visible. Resume via
                 // lake.resolved next tick without replaying the survey.

@@ -95,6 +95,24 @@ jobs:
           grep '^shadow' "$evidence/server.properties" | sort
           grep '^veto' "$evidence/server.properties" | sort
           grep '^mantle' "$evidence/server.properties" | sort
+          grep -E '^member[56]Forecast' "$evidence/server.properties" | sort
+          for field in WaterExtra WaterMissed HeadExtra HeadMissed; do
+            grep -Fxq "mantle${field}=0" "$evidence/server.properties"
+          done
+          for member in member5 member6; do
+            awk -F= -v m="$member" '{a[$1]=$2}
+              END {
+                p=m "Forecast"
+                if (!(a[p "Columns"]>0 && a[p "DryHits"]>0)) exit 1
+                for (i=0; i<2; i++) {
+                  key=p (i ? "Water" : "Head")
+                  actual=m (i ? "AquiferCells" : "AquiferHead")
+                  if (!(actual in a) || !((key "Predicted") in a) ||
+                      a[key "Hits"]+a[key "Missed"]!=a[actual] ||
+                      a[key "Hits"]+a[key "Extra"]!=a[key "Predicted"]) exit 1
+                }
+              }' "$evidence/server.properties"
+          done
           awk -F= '/^mantle/ {a[$1]=$2} /^member7AquiferCells=/ {water=$2} /^member7AquiferHead=/ {head=$2}
                    END {
                      for (i=0; i<2; i++) {
