@@ -22,7 +22,8 @@ import net.minecraft.world.level.chunk.UpgradeData;
 final class SkyforgeClusterWaterTrial {
     private final Map<Long, List<BlockPos>> batches = new HashMap<>();
     private final Map<Long, Result> results = new ConcurrentHashMap<>();
-    private record Result(List<BlockPos> placed, int rim, int shell, int conflict, int restored) {}
+    private record Result(List<BlockPos> placed, int rim, int shell, int conflict, int restored,
+                          int extended, int incomplete) {}
 
     SkyforgeClusterWaterTrial(Set<BlockPos> water) {
         for (var p : water) batches.computeIfAbsent(ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4),
@@ -35,10 +36,15 @@ final class SkyforgeClusterWaterTrial {
     }
 
     static boolean enclosed(BlockPos p, Predicate<BlockPos> rock, Set<BlockPos> air) {
-        return local(p) && SkyforgeClusterCave.buffered(p, q -> !air.contains(q) && rock.test(q));
+        return localFaces(p) && SkyforgeClusterCave.buffered(p, q -> !air.contains(q) && rock.test(q));
     }
 
-    void inspect(ServerLevel level, ChunkAccess source, SkyforgeClusterGround ground, Set<BlockPos> air) {
+    static boolean localFaces(BlockPos p) {
+        int x = p.getX() & 15, z = p.getZ() & 15;
+        return x > 0 && x < 15 && z > 0 && z < 15;
+    }
+
+    void inspect(ServerLevel level, ChunkAccess source, SkyforgeClusterGround[] ring, Set<BlockPos> air) {
         long key = source.getPos().toLong();
         var batch = batches.get(key);
         if (batch == null) return;
@@ -46,14 +52,28 @@ final class SkyforgeClusterWaterTrial {
                 level.registryAccess().registryOrThrow(Registries.BIOME), null);
         var original = new HashMap<BlockPos, BlockState>();
         var eligible = new ArrayList<BlockPos>();
-        int rim = 0, shell = 0, conflict = 0;
+        int rim = 0, shell = 0, conflict = 0, extended = 0, incomplete = 0;
+        var pos = source.getPos();
+        // Neighbor masks describe rock before carving, not a guarantee about later air.
+        // Never read adjacent live chunks. Keep all six immediate faces local.
+        Predicate<BlockPos> rock = q -> {
+            int dx = (q.getX() >> 4) - pos.x, dz = (q.getZ() >> 4) - pos.z;
+            var neighbor = ring[4 + dx + 3 * dz];
+            return neighbor != null && neighbor.buriedRock(q);
+        };
         for (var p : batch) {
-            if (!local(p)) { rim++; continue; }
-            if (!enclosed(p, ground::buriedRock, air)) { shell++; continue; }
-            if (!enclosed(p, q -> SkyforgeClusterGeology.host(source.getBlockState(q)), air)) {
+            if (!localFaces(p)) { rim++; continue; }
+            if (!enclosed(p, rock, air)) {
+                if (local(p)) shell++;
+                else incomplete++;
+                continue;
+            }
+            if (!SkyforgeClusterCave.buffered(p, q -> (q.getX() >> 4) != pos.x || (q.getZ() >> 4) != pos.z
+                    || SkyforgeClusterGeology.host(source.getBlockState(q)))) {
                 conflict++;
                 continue;
             }
+            if (!local(p)) extended++;
             eligible.add(p);
             original.put(p, source.getBlockState(p));
             for (var d : Direction.values()) {
@@ -77,7 +97,7 @@ final class SkyforgeClusterWaterTrial {
         });
         for (var p : eligible) write(copy, p);
         verifyFaces(copy, eligible, eligible.size());
-        if (results.putIfAbsent(key, new Result(eligible, rim, shell, conflict, stop)) != null)
+        if (results.putIfAbsent(key, new Result(eligible, rim, shell, conflict, stop, extended, incomplete)) != null)
             throw new IllegalStateException("Duplicate trial chunk " + key);
     }
 
@@ -97,6 +117,7 @@ final class SkyforgeClusterWaterTrial {
 
     void compare(Set<BlockPos> actual) {
         int placed = 0, rim = 0, shell = 0, conflict = 0, restored = 0;
+        int extended = 0, incomplete = 0;
         if (!results.keySet().equals(batches.keySet())) throw new IllegalStateException("Missing trial chunks");
         for (var r : results.values()) {
             if (!actual.containsAll(r.placed)) throw new IllegalStateException("Trial source outside final pool");
@@ -105,8 +126,11 @@ final class SkyforgeClusterWaterTrial {
             shell += r.shell;
             conflict += r.conflict;
             restored += r.restored;
+            extended += r.extended;
+            incomplete += r.incomplete;
         }
         SkyforgeAutomatedAcceptanceHarness.record(Map.of("trialSources", placed, "trialChunks", results.size(),
-                "trialRim", rim, "trialShell", shell, "trialConflict", conflict, "trialRestored", restored));
+                "trialRim", rim, "trialShell", shell, "trialConflict", conflict, "trialRestored", restored,
+                "trialExtended", extended, "trialIncomplete", incomplete));
     }
 }

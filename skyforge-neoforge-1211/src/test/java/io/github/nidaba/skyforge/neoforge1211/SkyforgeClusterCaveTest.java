@@ -11,10 +11,15 @@ import org.junit.jupiter.api.Test;
 final class SkyforgeClusterCaveTest {
     @Test
     void waterTrialRejectsMissingRockCarvesAndCrossChunkShells() {
+        for (int x = -16; x < 0; x++) for (int z = 0; z < 16; z++) {
+            var point = new BlockPos(x, 60, z);
+            assertEquals(x > -16 && x < -1 && z > 0 && z < 15, SkyforgeClusterWaterTrial.localFaces(point));
+        }
         var p = new BlockPos(-13, 60, -4);
         assertTrue(SkyforgeClusterWaterTrial.enclosed(p, q -> true, Set.of()));
-        assertFalse(SkyforgeClusterWaterTrial.enclosed(p.west(), q -> true, Set.of()));
-        assertFalse(SkyforgeClusterWaterTrial.enclosed(p.south(), q -> true, Set.of()));
+        assertTrue(SkyforgeClusterWaterTrial.enclosed(p.west(), q -> true, Set.of()));
+        assertFalse(SkyforgeClusterWaterTrial.enclosed(p.west(), q -> q.getX() >= -16, Set.of()));
+        assertFalse(SkyforgeClusterWaterTrial.enclosed(p.south(3), q -> true, Set.of()));
         assertFalse(SkyforgeClusterWaterTrial.enclosed(p, q -> !q.equals(p.below(3)), Set.of()));
         assertFalse(SkyforgeClusterWaterTrial.enclosed(p, q -> true, Set.of(p.above())));
     }

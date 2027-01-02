@@ -58,7 +58,7 @@ public final class SkyforgeClusterEarlyCave {
                 p -> SkyforgeClusterSourceCarvers.outsideSpawn(p) && buried.test(p), cuts);
         SkyforgeClusterSourceCarvers.integrate(selected, cuts, null);
         var trial = SkyforgeNeoForge1211BiomePopulationDevRuntime.waterTrial();
-        if (trial != null) trial.inspect(level, chunk, ground, selected);
+        if (trial != null) trial.inspect(level, chunk, ring, selected);
         var original = new HashMap<BlockPos, BlockState>();
         for (var p : selected) {
             original.put(p, chunk.getBlockState(p));
