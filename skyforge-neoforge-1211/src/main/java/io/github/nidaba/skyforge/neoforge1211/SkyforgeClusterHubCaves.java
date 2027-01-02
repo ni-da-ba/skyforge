@@ -460,7 +460,7 @@ final class SkyforgeClusterHubCaves {
                     }
                 } else if (survey == null) {
                     if (trace != null) trace.captureCandidates(pool);
-                    survey = pool.survey();
+                    survey = trace == null ? pool.survey() : pool.survey(trace.surveyPlan());
                 } else if (!remaining.isEmpty()) {
                     networks.consider(SkyforgeClusterProviderPassage.take(remaining, Integer.MAX_VALUE));
                 } else {
@@ -607,6 +607,8 @@ final class SkyforgeClusterHubCaves {
             long validateCpu = cpuTime();
             long start = System.nanoTime();
             var prepared = geometry.join();
+            if (trace != null) SkyforgeAutomatedAcceptanceHarness.record(Map.of(
+                    label + "SurveyReused", trace.surveyPlan().reused(survey.join()) ? 1 : 0));
             var plan = prepared.plan();
             if (SkyforgeAutomatedAcceptanceHarness.serverMode())
                 SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "PoolSurveyUs", prepared.surveyNanos() / 1000,

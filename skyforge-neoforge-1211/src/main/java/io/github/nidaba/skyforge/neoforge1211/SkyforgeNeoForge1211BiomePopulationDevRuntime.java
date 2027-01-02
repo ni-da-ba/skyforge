@@ -878,7 +878,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 }
                 long installStart = System.nanoTime();
                 lake.installMember(level, volume, label, choice, audit.water, audit, biome, geometry);
-                if (aquiferForecast != null && volume.id().groupOrdinal() == 7) lake.traceAquifer(label, aquiferForecast);
+                if (aquiferForecast != null) lake.traceAquifer(label, aquiferForecast);
                 regionalStep(label + "Install", installStart);
                 // The complete water transaction is now visible. Resume via
                 // lake.resolved next tick without replaying the survey.

@@ -10,6 +10,35 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterCaveTest {
     @Test
+    void surveyReuseRequiresSameOrderedCandidatesAndStillChecksLiveDrainage() {
+        var pool = new SkyforgeClusterAquifer();
+        for (int x = 0; x < 32; x++) {
+            pool.water.add(new BlockPos(x, 8, 0));
+            pool.head.add(new BlockPos(x, 9, 0));
+        }
+        var plan = new SkyforgeClusterAquifer.SurveyPlan(pool);
+        var cached = plan.resolve(pool);
+        org.junit.jupiter.api.Assertions.assertSame(cached, plan.resolve(pool));
+        assertEquals(1, cached.pools().size());
+        var first = new BlockPos(0, 8, 0);
+        pool.water.remove(first);
+        pool.water.add(first);
+        assertFalse(plan.matches(pool.water));
+        pool.water.remove(first);
+        pool.water.add(first.west());
+        assertFalse(plan.matches(pool.water));
+        assertTrue(plan.resolve(pool).pools().isEmpty());
+        pool.water.remove(first.west());
+        pool.water.add(first);
+        var live = new SkyforgeClusterAquifer();
+        live.water.addAll(pool.water.stream().sorted(java.util.Comparator.comparingInt(BlockPos::getX)).toList());
+        live.head.addAll(pool.head);
+        assertTrue(plan.matches(live.water));
+        live.seal(Set.of(first.below()), plan.resolve(live));
+        assertTrue(live.water.isEmpty());
+    }
+
+    @Test
     void vetoAtCeilingRejectsOnlyItsOwnWaterRun() {
         var input = new SkyforgeClusterAquifer();
         var p = new BlockPos(-16, 57, 31);

@@ -22,6 +22,9 @@ final class SkyforgeClusterAquiferForecast {
     private SkyforgeClusterAquifer admitted;
     private SkyforgeClusterAquifer mantle;
     private long mantleNanos;
+    private SkyforgeClusterAquifer.SurveyPlan surveyPlan;
+
+    SkyforgeClusterAquifer.SurveyPlan surveyPlan() { return surveyPlan; }
 
     // A raised provider column can leave the original authored soil deep underground.
     // Ask the original palette only for candidate cells. No destination state is available.
@@ -31,7 +34,8 @@ final class SkyforgeClusterAquiferForecast {
         for (var p : raw.water) if (soil.test(p)) failures.put(p, "Soil");
         for (var p : raw.head) if (soil.test(p)) failures.put(p, "Soil");
         mantle = replay(raw, failures, new HashMap<>());
-        mantle.seal(dry);
+        surveyPlan = new SkyforgeClusterAquifer.SurveyPlan(mantle);
+        surveyPlan.sealForecast(mantle, dry);
         mantleNanos = System.nanoTime() - start;
     }
 

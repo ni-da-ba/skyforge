@@ -96,10 +96,15 @@ jobs:
           grep '^veto' "$evidence/server.properties" | sort
           grep '^mantle' "$evidence/server.properties" | sort
           grep -E '^member[56]Forecast' "$evidence/server.properties" | sort
+          grep -E '^member[567]SurveyReused=' "$evidence/server.properties" | sort
+          test "$(grep -Ec '^member[567]SurveyReused=[01]$' "$evidence/server.properties")" -eq 3
           for field in WaterExtra WaterMissed HeadExtra HeadMissed; do
             grep -Fxq "mantle${field}=0" "$evidence/server.properties"
           done
           for member in member5 member6; do
+            for field in WaterExtra WaterMissed HeadExtra HeadMissed; do
+              grep -Fxq "${member}Forecast${field}=0" "$evidence/server.properties"
+            done
             awk -F= -v m="$member" '{a[$1]=$2}
               END {
                 p=m "Forecast"
