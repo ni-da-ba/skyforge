@@ -1093,6 +1093,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
             SkyforgeClusterLake.data(level).verifyMember(level, s.label, s.biome);
             if (s.aquiferForecast != null) {
                 SkyforgeClusterLake.data(level).compareAquifer(s.label, s.aquiferForecast);
+                s.aquiferForecast.stageTrial(level);
                 s.aquiferForecast = null;
             }
             SkyforgeAutomatedAcceptanceHarness.record(Map.of(s.label + "Chunks", s.keys.size(),
@@ -1147,6 +1148,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 verifySatellites(event.getServer().overworld());
                 if (SkyforgeClusterSummits.hub()) {
                     var level = event.getServer().overworld();
+                    if (Boolean.parseBoolean(System.getenv("SF_AQUIFER_FORECAST")))
+                        SkyforgeClusterWaterCheckpoint.reopen(level);
                     var spawn = level.getSharedSpawnPos();
                     var chunk = level.getChunkSource().getChunkNow(spawn.getX() >> 4, spawn.getZ() >> 4);
                     if (Math.abs(spawn.getX()) > 64 || Math.abs(spawn.getZ()) > 64 || chunk == null

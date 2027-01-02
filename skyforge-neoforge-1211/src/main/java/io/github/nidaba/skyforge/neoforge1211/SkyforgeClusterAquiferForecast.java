@@ -25,6 +25,10 @@ final class SkyforgeClusterAquiferForecast {
     private SkyforgeClusterAquifer.SurveyPlan surveyPlan;
     private SkyforgeClusterWaterTrial trial;
 
+    void stageTrial(net.minecraft.server.level.ServerLevel level) {
+        if (trial != null) trial.stage(level);
+    }
+
     SkyforgeClusterWaterTrial startTrial() {
         trial = new SkyforgeClusterWaterTrial(mantle.water);
         return trial;

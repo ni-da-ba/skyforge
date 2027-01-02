@@ -22,6 +22,13 @@ import net.minecraft.world.level.chunk.UpgradeData;
 final class SkyforgeClusterWaterTrial {
     private final Map<Long, List<BlockPos>> batches = new HashMap<>();
     private final Map<Long, Result> results = new ConcurrentHashMap<>();
+    private final Map<Long, net.minecraft.nbt.CompoundTag> checkpoints = new ConcurrentHashMap<>();
+
+    void stage(ServerLevel level) {
+        if (!checkpoints.keySet().equals(batches.keySet())) throw new IllegalStateException("Missing water snapshot");
+        SkyforgeClusterWaterCheckpoint.stage(level, List.copyOf(checkpoints.values()));
+        checkpoints.clear();
+    }
     private record Result(List<BlockPos> placed, int rim, int shell, int conflict, int restored,
                           int extended, int incomplete) {}
 
@@ -86,6 +93,7 @@ final class SkyforgeClusterWaterTrial {
         try {
             for (int i = 0; i < stop; i++) write(copy, eligible.get(i));
             verifyFaces(copy, eligible, stop);
+            checkpoints.put(key, SkyforgeClusterWaterCheckpoint.capture(copy, original, eligible));
         } finally {
             for (int i = stop - 1; i >= 0; i--) {
                 var p = eligible.get(i);
@@ -101,13 +109,13 @@ final class SkyforgeClusterWaterTrial {
             throw new IllegalStateException("Duplicate trial chunk " + key);
     }
 
-    private static void write(ProtoChunk copy, BlockPos p) {
+    static void write(ProtoChunk copy, BlockPos p) {
         copy.setBlockState(p, Blocks.WATER.defaultBlockState(), false);
         if (!copy.getBlockState(p).is(Blocks.WATER) || !copy.getFluidState(p).isSource())
             throw new IllegalStateException("Missing trial source " + p);
     }
 
-    private static void verifyFaces(ProtoChunk copy, List<BlockPos> sources, int count) {
+    static void verifyFaces(ProtoChunk copy, List<BlockPos> sources, int count) {
         for (int i = 0; i < count; i++) for (var d : Direction.values()) {
             var state = copy.getBlockState(sources.get(i).relative(d));
             if (!SkyforgeClusterGeology.host(state) && !state.is(Blocks.WATER))

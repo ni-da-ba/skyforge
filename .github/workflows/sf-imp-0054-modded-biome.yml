@@ -96,6 +96,11 @@ jobs:
           grep '^veto' "$evidence/server.properties" | sort
           grep '^mantle' "$evidence/server.properties" | sort
           grep '^trial' "$evidence/server.properties" | sort
+          grep '^checkpoint' "$evidence/reopen.properties" | sort
+          awk -F= '/^(trial|checkpoint)/ {a[$1]=$2}
+                   END {exit !(a["checkpointChunks"]>0 && a["checkpointChunks"]==a["trialChunks"] &&
+                     a["checkpointRestored"]==a["trialRestored"] && a["checkpointRetried"]==a["trialSources"])}' \
+                   "$evidence/server.properties" "$evidence/reopen.properties"
           awk -F= '/^trial/ {a[$1]=$2} /^member7AquiferCells=/ {total=$2}
                    END {exit !(a["trialSources"]>0 && a["trialRestored"]>0 && a["trialRim"]>0 &&
                      a["trialExtended"]>0 && a["trialSources"]-a["trialExtended"]==12225 &&

@@ -1,5 +1,7 @@
 # Skyforge Implementation lane state
 
+#1660 — carry detached partial writes and original rock through acceptance-only SavedData. On the second server boot require all affected chunks, exact partial states, rollback, retry and agreement with reopened live sources. This tests a persisted snapshot, not abrupt termination or published early writes.
+
 #1660 — 12,225 local sources qualified across 39 alpine chunks. Compare neighbor pre-carve rock masks for the outer shell only, keeping all immediate faces local. These masks cannot prove neighbors remain sealed after carving.
 
 #1660 — test fully local member 7 sources in detached protochunks before light. Require buried rock and current rock throughout the shell and exclude planned early air. Verify partial placement, restoration, retry and final membership. This does not exercise save interruption, fluid ticks or published early writes.
