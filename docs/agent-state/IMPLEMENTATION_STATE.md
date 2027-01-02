@@ -1,5 +1,25 @@
 # Skyforge Implementation lane state
 
+#1660 — replace the separate SavedData fixture with isolated Anvil records. Each chunk embeds its original rock and planned positions alongside vanilla block sections. Reopen from the region index and decode partial states exclusively from section palettes. No live chunk hooks or crash guarantees.
+
+#1660 — carry detached partial writes and original rock through acceptance-only SavedData. On the second server boot require all affected chunks, exact partial states, rollback, retry and agreement with reopened live sources. This tests a persisted snapshot, not abrupt termination or published early writes.
+
+#1660 — 12,225 local sources qualified across 39 alpine chunks. Compare neighbor pre-carve rock masks for the outer shell only, keeping all immediate faces local. These masks cannot prove neighbors remain sealed after carving.
+
+#1660 — test fully local member 7 sources in detached protochunks before light. Require buried rock and current rock throughout the shell and exclude planned early air. Verify partial placement, restoration, retry and final membership. This does not exercise save interruption, fluid ticks or published early writes.
+
+#1660 — hills (1,390 water, 825 headroom), highlands (dry) and alpine (31,271 water, 3,479 headroom) matched exact positions. Require all three. Trial reuse only for ordered pre-seal water equality on the survey worker. Live drainage, shell checks, placement and rollback remain authoritative.
+
+#1660 — original soil prediction was exact on member 7. Compare staged hills and highlands before arrival, using completed western samples when available. Diagnostic waits count against this experiment, so regional timing is unsuitable for a speedup claim.
+
+#1660 — live veto replay matched both sets. Dirt vetoes directly accounted for 2,912 extra water cells, with 2,915 lost through component checks. Test the original terrain palette on raw candidates before destination arrival, without consulting the live veto map.
+
+#1660 — the full envelope matched 41,445 columns and recovered all water, with 5,827 extra cells. Attribute excess cells to the first live veto per vertical run or subsequent component loss. Require an exact candidate replay before interpreting reasons.
+
+#1660 — compare shaped interior and full-footprint predictions from one shared tile set. Audit envelope endpoints against written columns and compare sealed water sets directly after substituting completed passages. Both forecasts remain diagnostic.
+
+After #1659 — hub acceptance only. Reuse the water forecast's provider samples and projected interior columns to predict dry networks and sealed pools. Compare exact cells against completed geometry, including a separate retrospective seal with final passages. No authority to write earlier or bypass live shell, fluid or persistence checks.
+
 After #1658 — withdrew direct loaded chunk writes after mixed timing and a Level hook compatibility concern. Reuse one scheduling slot per thread and clear position and queue in finally. Preserve vanilla writes, callback totals and peak, client evidence and rollback.
 
 After #1657 — distribute first updates for large aquifers after drainage and live shell checks, counting only water sources in the rotation. Compare against the previous interior-only schedule. Preserve physical writes, later updates, and normal placement for small pools. Player edits during the initial 15 ticks of added delay and interrupted saves remain untested.

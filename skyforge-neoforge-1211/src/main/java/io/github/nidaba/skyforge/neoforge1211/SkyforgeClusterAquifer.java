@@ -43,6 +43,35 @@ final class SkyforgeClusterAquifer {
     // Component membership is independent of dry passages and their entrances.
     record Components(java.util.List<Set<BlockPos>> pools, long nanos) {}
 
+    // Components depend only on the pre-seal water. Preserve the traversal order too,
+    // since small pools retain iteration order through placement.
+    static final class SurveyPlan {
+        private final java.util.List<BlockPos> candidates;
+        private final Components components;
+
+        SurveyPlan(SkyforgeClusterAquifer forecast) {
+            candidates = java.util.List.copyOf(forecast.water);
+            components = forecast.components();
+        }
+
+        boolean matches(Set<BlockPos> live) {
+            if (live.size() != candidates.size()) return false;
+            int i = 0;
+            for (var p : live) if (!p.equals(candidates.get(i++))) return false;
+            return true;
+        }
+
+        Components resolve(SkyforgeClusterAquifer live) {
+            return matches(live.water) ? components : live.components();
+        }
+
+        boolean reused(Components result) { return result == components; }
+
+        void sealForecast(SkyforgeClusterAquifer forecast, Set<BlockPos> dry) {
+            forecast.seal(dry, components);
+        }
+    }
+
     Components components() {
         long start = System.nanoTime();
         var todo = new LinkedHashSet<>(water);
@@ -55,7 +84,12 @@ final class SkyforgeClusterAquifer {
     }
 
     java.util.concurrent.CompletableFuture<Components> survey() {
-        return java.util.concurrent.CompletableFuture.supplyAsync(this::components,
+        return survey(null);
+    }
+
+    java.util.concurrent.CompletableFuture<Components> survey(SurveyPlan plan) {
+        return java.util.concurrent.CompletableFuture.supplyAsync(
+                () -> plan == null ? components() : plan.resolve(this),
                 task -> Thread.ofVirtual().name("skyforge-aquifer-components").start(task));
     }
 

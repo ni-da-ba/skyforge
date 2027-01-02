@@ -99,6 +99,10 @@ final class SkyforgeClusterHubCaves {
 
     // No tickets or retained level/chunk references. A missing fresh sample
     // on reopen never authorizes excavation in an existing save.
+    void traceAquifer(String label, SkyforgeClusterAquiferForecast forecast) {
+        searches.get(label).trace = forecast;
+    }
+
     void begin(String label, SkyIslandWorldVolume volume, ResourceKey<Biome> land) {
         searches.put(label, new Search(volume, land));
     }
@@ -187,6 +191,7 @@ final class SkyforgeClusterHubCaves {
         private final Set<BlockPos> approach = new LinkedHashSet<>();
         private final Set<BlockPos> cuts = new LinkedHashSet<>();
         private final SkyforgeClusterAquifer pool = new SkyforgeClusterAquifer();
+        private SkyforgeClusterAquiferForecast trace;
         private final Set<BlockPos> decorated = new HashSet<>();
         private Map<BlockPos, Integer> candidateSites;
         private java.util.Iterator<Long> siteOrigins;
@@ -236,6 +241,40 @@ final class SkyforgeClusterHubCaves {
             this.volume = volume;
             int ordinal = volume.id().groupOrdinal();
             water = SkyforgeClusterSummits.water(ordinal);
+        }
+
+        private boolean aquiferSafe(ServerLevel level, SkyforgeClusterLake lake, SkyforgeClusterGround ground,
+                                    LevelChunk chunk, BlockPos p, Map<BlockPos, Boolean> checked) {
+            if (!ground.owns(volume.id(), p)) {
+                if (trace != null) trace.reject(p, "Ownership");
+                return false;
+            }
+            var state = original(p, chunk.getBlockState(p));
+            if (!SkyforgeClusterGeology.host(state)) {
+                if (trace != null) trace.reject(p, "Host_" + material(state));
+                return false;
+            }
+            return SkyforgeClusterCave.buffered(p, q -> {
+                if (checked.computeIfAbsent(q, key -> solid(level, lake, key))) return true;
+                if (trace != null) trace.reject(p, shellReason(level, lake, q));
+                return false;
+            });
+        }
+
+        private static String material(BlockState state) {
+            return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock())
+                    .toString().replace(':', '_');
+        }
+
+        private String shellReason(ServerLevel level, SkyforgeClusterLake lake, BlockPos p) {
+            var pos = new ChunkPos(p);
+            if (!footprint.contains(pos.toLong())) return "Footprint";
+            var ground = SkyforgeNeoForge1211SurfaceStage.clusterGround(pos).orElse(null);
+            if (ground == null || !ground.owns(volume.id(), p)) return "ShellOwnership";
+            if (lake.contains(p)) return "Lake";
+            var chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
+            if (chunk == null) return "Unavailable";
+            return "Shell_" + material(original(p, chunk.getBlockState(p)));
         }
 
         private boolean solid(ServerLevel level, SkyforgeClusterLake lake, BlockPos p) {
@@ -412,9 +451,7 @@ final class SkyforgeClusterHubCaves {
                             for (int y = free; y < free + 12; y++) approach.remove(new BlockPos(x, y, z));
                         }
                         pool.collect(ground.caveSample, pos, i, water - ground.sourceWater,
-                                p -> ground.owns(volume.id(), p) && SkyforgeClusterGeology.host(original(p, chunk.getBlockState(p)))
-                                        && SkyforgeClusterCave.buffered(p, q -> checked.computeIfAbsent(q,
-                                                key -> solid(level, lake, key))));
+                                p -> aquiferSafe(level, lake, ground, chunk, p, checked));
                         SkyforgeClusterProviderPassage.collectVolume(ground.caveSample, pos, i,
                                 water - ground.sourceWater, p -> ground.earlyAir.containsKey(p) || (ground.owns(volume.id(), p)
                                         && SkyforgeClusterGeology.host(original(p, chunk.getBlockState(p)))
@@ -422,7 +459,8 @@ final class SkyforgeClusterHubCaves {
                                                 checked.computeIfAbsent(q, key -> solid(level, lake, key)))), remaining);
                     }
                 } else if (survey == null) {
-                    survey = pool.survey();
+                    if (trace != null) trace.captureCandidates(pool);
+                    survey = trace == null ? pool.survey() : pool.survey(trace.surveyPlan());
                 } else if (!remaining.isEmpty()) {
                     networks.consider(SkyforgeClusterProviderPassage.take(remaining, Integer.MAX_VALUE));
                 } else {
@@ -569,6 +607,8 @@ final class SkyforgeClusterHubCaves {
             long validateCpu = cpuTime();
             long start = System.nanoTime();
             var prepared = geometry.join();
+            if (trace != null) SkyforgeAutomatedAcceptanceHarness.record(Map.of(
+                    label + "SurveyReused", trace.surveyPlan().reused(survey.join()) ? 1 : 0));
             var plan = prepared.plan();
             if (SkyforgeAutomatedAcceptanceHarness.serverMode())
                 SkyforgeAutomatedAcceptanceHarness.record(Map.of(label + "PoolSurveyUs", prepared.surveyNanos() / 1000,
@@ -827,6 +867,10 @@ final class SkyforgeClusterHubCaves {
         if (prefix != null) SkyforgeAutomatedAcceptanceHarness.record(Map.of(
                 prefix + "Largest", largest, prefix + "Vertical", vertical));
         return count;
+    }
+
+    void compareAquifer(String label, SkyforgeClusterAquiferForecast prediction) {
+        prediction.compare(label, pools.get(label), passages.get(label));
     }
 
     void verify(ServerLevel level, SkyforgeClusterLake lake, String label) {

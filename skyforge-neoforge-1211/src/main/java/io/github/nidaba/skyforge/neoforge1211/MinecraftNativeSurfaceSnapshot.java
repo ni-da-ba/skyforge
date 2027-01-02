@@ -557,6 +557,13 @@ final class MinecraftNativeSurfaceSnapshot {
         }
     }
 
+    // Read a completed western sample without touching the destination or changing cache lifetime.
+    static MinecraftNativeSurfaceSnapshot priorSurface(SourceInputs inputs,
+            NoiseBasedChunkGenerator generator, RandomState state, ChunkPos source) {
+        return PROVIDER_SURFACE_CHUNKS.get(new ProviderSurfaceChunkKey(generator, state,
+                inputs.height().getMinBuildHeight(), inputs.height().getMaxBuildHeight(), source.x, source.z));
+    }
+
     static MinecraftNativeSurfaceSnapshot forecastSurface(SourceInputs inputs,
             NoiseBasedChunkGenerator generator, RandomState state, ChunkPos source) {
         if (!SkyforgeClusterSummits.enabled() || !SkyforgeAutomatedAcceptanceHarness.serverMode())

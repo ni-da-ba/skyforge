@@ -10,6 +10,145 @@ import org.junit.jupiter.api.Test;
 
 final class SkyforgeClusterCaveTest {
     @Test
+    void trialJournalMustMatchSeedFormatAndBothChunkCoordinates() {
+        var pos = new net.minecraft.world.level.ChunkPos(-1, 0);
+        var chunk = new net.minecraft.nbt.CompoundTag();
+        chunk.putInt("xPos", -1);
+        chunk.putInt("zPos", 0);
+        chunk.put("sections", new net.minecraft.nbt.ListTag());
+        assertFalse(SkyforgeClusterWaterCheckpoint.matches(chunk, pos, 0));
+        var journal = new net.minecraft.nbt.CompoundTag();
+        journal.putInt("version", 1);
+        journal.putLong("seed", 0);
+        journal.putLong("chunk", pos.toLong());
+        journal.putLongArray("positions", new long[0]);
+        journal.putLongArray("plan", new long[0]);
+        journal.putIntArray("original", new int[0]);
+        journal.put("states", new net.minecraft.nbt.ListTag());
+        chunk.put("skyforge_trial_water_v1", journal);
+        assertTrue(SkyforgeClusterWaterCheckpoint.matches(chunk, pos, 0));
+        assertFalse(SkyforgeClusterWaterCheckpoint.matches(chunk, pos, 1));
+        journal.putLong("chunk", 0);
+        assertFalse(SkyforgeClusterWaterCheckpoint.matches(chunk, pos, 0));
+        journal.putLong("chunk", pos.toLong());
+        chunk.remove("zPos");
+        assertFalse(SkyforgeClusterWaterCheckpoint.matches(chunk, pos, 0));
+        chunk.putInt("zPos", 0);
+        journal.putInt("version", 2);
+        assertFalse(SkyforgeClusterWaterCheckpoint.matches(chunk, pos, 0));
+    }
+
+    @Test
+    void recoveryRequiresOriginalsAndRejectsChangesOutsideThePlan() {
+        var p = new BlockPos(-5, 70, -3);
+        var original = java.util.Map.of(p, "rock", p.above(), "rock", p.below(), "rock");
+        var targets = Set.of(p, p.above());
+        var snapshot = new java.util.HashMap<>(original);
+        snapshot.put(p.above(), "water");
+        assertEquals(Set.of(p.above()), SkyforgeClusterWaterCheckpoint.applied(
+                original, targets, snapshot::get, "water"));
+        snapshot.put(p.below(), "water");
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> SkyforgeClusterWaterCheckpoint.applied(original, targets, snapshot::get, "water"));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> SkyforgeClusterWaterCheckpoint.applied(original, Set.of(p.east()), original::get, "water"));
+        assertEquals("water", snapshot.get(p.above()));
+    }
+
+    @Test
+    void waterTrialRejectsMissingRockCarvesAndCrossChunkShells() {
+        for (int x = -16; x < 0; x++) for (int z = 0; z < 16; z++) {
+            var point = new BlockPos(x, 60, z);
+            assertEquals(x > -16 && x < -1 && z > 0 && z < 15, SkyforgeClusterWaterTrial.localFaces(point));
+        }
+        var p = new BlockPos(-13, 60, -4);
+        assertTrue(SkyforgeClusterWaterTrial.enclosed(p, q -> true, Set.of()));
+        assertTrue(SkyforgeClusterWaterTrial.enclosed(p.west(), q -> true, Set.of()));
+        assertFalse(SkyforgeClusterWaterTrial.enclosed(p.west(), q -> q.getX() >= -16, Set.of()));
+        assertFalse(SkyforgeClusterWaterTrial.enclosed(p.south(3), q -> true, Set.of()));
+        assertFalse(SkyforgeClusterWaterTrial.enclosed(p, q -> !q.equals(p.below(3)), Set.of()));
+        assertFalse(SkyforgeClusterWaterTrial.enclosed(p, q -> true, Set.of(p.above())));
+    }
+
+    @Test
+    void surveyReuseRequiresSameOrderedCandidatesAndStillChecksLiveDrainage() {
+        var pool = new SkyforgeClusterAquifer();
+        for (int x = 0; x < 32; x++) {
+            pool.water.add(new BlockPos(x, 8, 0));
+            pool.head.add(new BlockPos(x, 9, 0));
+        }
+        var plan = new SkyforgeClusterAquifer.SurveyPlan(pool);
+        var cached = plan.resolve(pool);
+        org.junit.jupiter.api.Assertions.assertSame(cached, plan.resolve(pool));
+        assertEquals(1, cached.pools().size());
+        var first = new BlockPos(0, 8, 0);
+        pool.water.remove(first);
+        pool.water.add(first);
+        assertFalse(plan.matches(pool.water));
+        pool.water.remove(first);
+        pool.water.add(first.west());
+        assertFalse(plan.matches(pool.water));
+        assertTrue(plan.resolve(pool).pools().isEmpty());
+        pool.water.remove(first.west());
+        pool.water.add(first);
+        var live = new SkyforgeClusterAquifer();
+        live.water.addAll(pool.water.stream().sorted(java.util.Comparator.comparingInt(BlockPos::getX)).toList());
+        live.head.addAll(pool.head);
+        assertTrue(plan.matches(live.water));
+        live.seal(Set.of(first.below()), plan.resolve(live));
+        assertTrue(live.water.isEmpty());
+    }
+
+    @Test
+    void vetoAtCeilingRejectsOnlyItsOwnWaterRun() {
+        var input = new SkyforgeClusterAquifer();
+        var p = new BlockPos(-16, 57, 31);
+        input.water.addAll(Set.of(p, p.above(), p.above(4), p.east()));
+        input.head.add(p.above(2));
+        var reasons = new java.util.HashMap<BlockPos, String>();
+        var result = SkyforgeClusterAquiferForecast.replay(input,
+                java.util.Map.of(p.above(2), "Host"), reasons);
+        assertEquals(Set.of(p.above(4), p.east()), result.water);
+        assertTrue(result.head.isEmpty());
+        assertEquals("HeadHost", reasons.get(p));
+        assertEquals(3, reasons.size());
+        assertEquals(4, input.water.size());
+    }
+
+    @Test
+    void sharedSummitProfilePreservesReferenceIslandsAndShore() {
+        assertEquals(220, SkyforgeClusterLandscape.summitProfile(1, 220, 100, 136));
+        assertEquals(106, SkyforgeClusterLandscape.summitProfile(7, 106, 100, 136));
+        assertEquals(96, SkyforgeClusterLandscape.summitProfile(7, 96, 100, 136));
+        assertEquals(164, SkyforgeClusterLandscape.summitProfile(7, 220, 100, 136));
+    }
+
+    @Test
+    void forecastRequiresTheEntireShellAcrossChunkEdges() {
+        var forecast = new SkyforgeClusterAquiferForecast();
+        var p = new BlockPos(-16, 70, 15);
+        int radius = SkyforgeClusterCave.SHELL;
+        for (int x = -radius; x <= radius; x++)
+            for (int z = -radius; z <= radius; z++)
+                if (Math.abs(x) + Math.abs(z) <= radius && x != radius)
+                    forecast.column(p.getX() + x, p.getZ() + z, 70 - radius, 70 + radius);
+        assertFalse(forecast.buried(p));
+        forecast.column(p.getX() + radius, p.getZ(), 70, 70);
+        assertTrue(forecast.buried(p));
+        assertFalse(forecast.buried(p.above()));
+        assertFalse(forecast.buried(p.below()));
+    }
+
+    @Test
+    void equalCountsDoNotConcealMovedWater() {
+        var result = new java.util.HashMap<String, Long>();
+        var p = BlockPos.ZERO;
+        SkyforgeClusterAquiferForecast.measure(result, "water", Set.of(p, p.above()), Set.of(p, p.below()));
+        assertEquals(java.util.Map.of("waterHits", 1L, "waterExtra", 1L,
+                "waterMissed", 1L, "waterPredicted", 2L), result);
+    }
+
+    @Test
     void interiorSourceMetricsExcludeEveryExposedFace() {
         var center = new BlockPos(-16, 64, 15);
         var water = new java.util.HashSet<BlockPos>();

@@ -530,6 +530,11 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
     private static volatile SkyforgeClusterApproach firstApproach;
     private static volatile SkyforgeClusterWaterForecast preparedForecast;
 
+    static SkyforgeClusterWaterTrial waterTrial() {
+        var forecast = preparedForecast;
+        return forecast == null ? null : forecast.trial();
+    }
+
     static boolean earlyCaveFixture(SkyIslandWorldVolumeId owner) {
         return preparedForecast != null && owner.groupOrdinal() == 7
                 && SkyforgeAutomatedAcceptanceHarness.serverMode() && SkyforgeAlphaClusterCatalog.regionalPairEnabled()
@@ -625,6 +630,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     SkyforgeAutomatedAcceptanceHarness.record(audit.water.evidence(s.label));
                     SkyforgeAutomatedAcceptanceHarness.record(SkyforgeSurfaceComparison.evidence(s.label, audit.groundByChunk));
                     audit.recordOverlap(s.label);
+                    if (s.aquiferForecast != null) s.aquiferForecast.compareShell(s.keys, s.label);
                     SkyforgeClusterGeology.audit(level, s.label, s.keys, false);
                 }
                 tickets.addAll(s.arrival);
@@ -668,11 +674,12 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
         private java.util.concurrent.CompletableFuture<SkyforgeClusterWaterPlan.Prepared> waterGeometry;
         private int geometryWaitTicks;
         private SkyforgeClusterWaterForecast forecast;
+        private SkyforgeClusterAquiferForecast aquiferForecast;
         private long demandNanos;
 
         private void startForecast(ServerLevel level) {
             if (forecast != null || keys.isEmpty()) throw new IllegalStateException("Invalid lookahead " + label);
-            forecast = new SkyforgeClusterWaterForecast(level, volume.id(), keys);
+            forecast = new SkyforgeClusterWaterForecast(level, volume, keys);
             tickProfile.track(forecast);
             forecast.advance();
         }
@@ -765,11 +772,19 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                     satellites.stream().filter(s -> s.volume.id().groupOrdinal() == 7)
                             .findFirst().orElseThrow().startForecast(level);
                 }
+                if (!reopen && ordinal < 7 && Boolean.parseBoolean(System.getenv("SF_AQUIFER_FORECAST")))
+                    forecast = new SkyforgeClusterWaterForecast(level, volume, keys);
                 if (!reopen && ordinal == 7) {
                     if (forecast == null) throw new IllegalStateException("Missing forecast at arrival");
                     demandNanos = System.nanoTime();
                     regionalClock.mark("Demand");
                 }
+            }
+            if (ordinal < 7 && forecast != null) {
+                // Diagnostic only. Finish before ticketing and retain normal provider cache behavior.
+                if (!forecast.advance()) return false;
+                aquiferForecast = forecast.takeShadow();
+                forecast = null;
             }
             if (forecast != null && preparedForecast == null) {
                 if (!forecast.advance()) return false;
@@ -843,6 +858,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 SkyforgeClusterWaterPlan.Prepared geometry = null;
                 if (partialSamples > 0) {
                     forecast.compare(choice, audit.water);
+                    aquiferForecast = forecast.takeShadow();
                     preparedForecast = null;
                     forecast = null;
                     geometry = waterGeometry.join();
@@ -867,6 +883,7 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 }
                 long installStart = System.nanoTime();
                 lake.installMember(level, volume, label, choice, audit.water, audit, biome, geometry);
+                if (aquiferForecast != null) lake.traceAquifer(label, aquiferForecast);
                 regionalStep(label + "Install", installStart);
                 // The complete water transaction is now visible. Resume via
                 // lake.resolved next tick without replaying the survey.
@@ -1074,6 +1091,11 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 audit.recordOverlap(s.label);
             }
             SkyforgeClusterLake.data(level).verifyMember(level, s.label, s.biome);
+            if (s.aquiferForecast != null) {
+                SkyforgeClusterLake.data(level).compareAquifer(s.label, s.aquiferForecast);
+                s.aquiferForecast.stageTrial(level);
+                s.aquiferForecast = null;
+            }
             SkyforgeAutomatedAcceptanceHarness.record(Map.of(s.label + "Chunks", s.keys.size(),
                     s.label + "Logs", logs, s.label + "Biome", s.biome.location(),
                     s.label + "Height", s.volume.compiledVolume().descriptor().suspensionElevation(),
@@ -1126,6 +1148,8 @@ final class SkyforgeNeoForge1211BiomePopulationDevRuntime {
                 verifySatellites(event.getServer().overworld());
                 if (SkyforgeClusterSummits.hub()) {
                     var level = event.getServer().overworld();
+                    if (Boolean.parseBoolean(System.getenv("SF_AQUIFER_FORECAST")))
+                        SkyforgeClusterWaterCheckpoint.reopen(level);
                     var spawn = level.getSharedSpawnPos();
                     var chunk = level.getChunkSource().getChunkNow(spawn.getX() >> 4, spawn.getZ() >> 4);
                     if (Math.abs(spawn.getX()) > 64 || Math.abs(spawn.getZ()) > 64 || chunk == null

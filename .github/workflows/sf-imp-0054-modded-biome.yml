@@ -81,17 +81,82 @@ jobs:
         run: |
           set -euo pipefail
           script=scripts/sf-imp-0054-modded-biome-acceptance.sh
-          if [[ "$GITHUB_HEAD_REF" != codex/cluster-loaded-aquifer || "$SF_BIOME_FIXTURE" != hub ]]; then
+          if [[ "$GITHUB_HEAD_REF" != codex/cluster-upstream-aquifer || "$SF_BIOME_FIXTURE" != hub ]]; then
             exec bash "$script"
           fi
-          # Compare reusable scheduling state against per-source allocation.
+          # Compare the diagnostic forecast against unchanged realization.
           control=$(mktemp -d "$RUNNER_TEMP/cave.XXXXXXXX")
           git worktree add --detach "$control" "${{ github.event.pull_request.base.sha }}"
           export SF_ADAPTIVE_POPULATION=true SF_CONNECTED_TEST=true SF_STALL_PROBE=true
-          bash "$script"
+          SF_AQUIFER_FORECAST=true bash "$script"
           (cd "$control" && bash "$script")
           evidence=skyforge-neoforge-1211/build/acceptance/sf-imp-0054-modded-biome
           cp "$control/$evidence/server.properties" "$evidence/cave-base.properties"
+          grep '^shadow' "$evidence/server.properties" | sort
+          grep '^veto' "$evidence/server.properties" | sort
+          grep '^mantle' "$evidence/server.properties" | sort
+          grep '^trial' "$evidence/server.properties" | sort
+          grep '^checkpoint' "$evidence/reopen.properties" | sort
+          awk -F= '/^(trial|checkpoint)/ {a[$1]=$2}
+                   END {exit !(a["checkpointChunks"]>0 && a["checkpointChunks"]==a["trialChunks"] &&
+                     a["checkpointSparse"]==11269 && a["checkpointConflicts"]>0 &&
+                     a["checkpointUntouched"]>0 && a["checkpointPartial"]>0 && a["checkpointComplete"]>0 &&
+                     a["checkpointUntouched"]+a["checkpointPartial"]+a["checkpointComplete"]==a["checkpointConflicts"] &&
+                     a["checkpointRestored"]==a["trialRestored"] && a["checkpointRetried"]==a["trialSources"])}' \
+                   "$evidence/server.properties" "$evidence/reopen.properties"
+          awk -F= '/^trial/ {a[$1]=$2} /^member7AquiferCells=/ {total=$2}
+                   END {exit !(a["trialSources"]>0 && a["trialRestored"]>0 && a["trialRim"]>0 &&
+                     a["trialExtended"]>0 && a["trialSources"]-a["trialExtended"]==12225 &&
+                     a["trialSources"]+a["trialRim"]+a["trialShell"]+a["trialIncomplete"]+a["trialConflict"]==total)}' "$evidence/server.properties"
+          grep -E '^member[56]Forecast' "$evidence/server.properties" | sort
+          grep -E '^member[567]SurveyReused=' "$evidence/server.properties" | sort
+          test "$(grep -Ec '^member[567]SurveyReused=[01]$' "$evidence/server.properties")" -eq 3
+          for field in WaterExtra WaterMissed HeadExtra HeadMissed; do
+            grep -Fxq "mantle${field}=0" "$evidence/server.properties"
+          done
+          for member in member5 member6; do
+            for field in WaterExtra WaterMissed HeadExtra HeadMissed; do
+              grep -Fxq "${member}Forecast${field}=0" "$evidence/server.properties"
+            done
+            awk -F= -v m="$member" '{a[$1]=$2}
+              END {
+                p=m "Forecast"
+                if (!(a[p "Columns"]>0 && a[p "DryHits"]>0)) exit 1
+                for (i=0; i<2; i++) {
+                  key=p (i ? "Water" : "Head")
+                  actual=m (i ? "AquiferCells" : "AquiferHead")
+                  if (!(actual in a) || !((key "Predicted") in a) ||
+                      a[key "Hits"]+a[key "Missed"]!=a[actual] ||
+                      a[key "Hits"]+a[key "Extra"]!=a[key "Predicted"]) exit 1
+                }
+              }' "$evidence/server.properties"
+          done
+          awk -F= '/^mantle/ {a[$1]=$2} /^member7AquiferCells=/ {water=$2} /^member7AquiferHead=/ {head=$2}
+                   END {
+                     for (i=0; i<2; i++) {
+                       key=i ? "mantleWater" : "mantleHead"
+                       if (!(a[key "Hits"]>0 && a[key "Hits"]+a[key "Missed"]==(i ? water : head) &&
+                             a[key "Hits"]+a[key "Extra"]==a[key "Predicted"])) exit 1
+                     }
+                   }' "$evidence/server.properties"
+          awk -F= '/^vetoExtraWater_/ {w+=$2} /^vetoExtraHead_/ {h+=$2}
+                   /^shadowWaterExtra=/ {water=$2} /^shadowHeadExtra=/ {head=$2}
+                   /^vetoReplayWaterHits=/ {hits=$2}
+                   END {exit !(hits>0 && w==water && h==head)}' "$evidence/server.properties"
+          awk -F= '/^shadow/ {a[$1]=$2} /^member7AquiferCells=/ {water=$2} /^member7AquiferHead=/ {head=$2}
+                   /^member7PassageCells=/ {dry=$2} /^member7ShellColumns=/ {columns=$2}
+                   END {
+                     for (key in a) if (key ~ /Hits$/) {
+                       sub(/Hits$/, "", key)
+                       if (a[key "Hits"] + a[key "Extra"] != a[key "Predicted"]) exit 1
+                       actual = key ~ /Dry$/ ? dry : (key ~ /Head$/ ? head : water)
+                       if (key=="shadowSealDiff") actual=a["shadowWaterPredicted"]
+                       if (a[key "Hits"] + a[key "Missed"] != actual) exit 1
+                     }
+                     if (!(a["shadowInteriorWaterHits"]>0 && a["shadowColumns"]+0>a["shadowInteriorColumns"]+0)) exit 1
+                     if (a["shadowColumns"]-a["shadowExtraColumns"]+a["shadowMissingColumns"] != columns) exit 1
+                     exit !(a["shadowWaterHits"]>0 && a["shadowDryHits"]>0 && a["shadowPlanNanos"]>0)
+                   }' "$evidence/server.properties"
           awk -F= '/^tickSourceWindowPeak=/ {if (NR==FNR) base=$2; else trial=$2}
                    END {exit !(trial>0 && trial==base)}' "$evidence/cave-base.properties" "$evidence/server.properties"
           for root in . "$control"; do

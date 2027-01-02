@@ -76,6 +76,13 @@ final class SkyforgeClusterLake extends SavedData {
     private final Map<String, SkyforgeClusterStream> feeders = new java.util.HashMap<>();
 
     private final SkyforgeClusterHubCaves hubCaves = new SkyforgeClusterHubCaves();
+    void traceAquifer(String label, SkyforgeClusterAquiferForecast forecast) {
+        hubCaves.traceAquifer(label, forecast);
+    }
+
+    void compareAquifer(String label, SkyforgeClusterAquiferForecast prediction) {
+        hubCaves.compareAquifer(label, prediction);
+    }
 
     boolean protectsPassage(BlockPos p) { return hubCaves.protects(p); }
 
